@@ -38,7 +38,7 @@ For substantial features:
 7. Assign the issue to appropriate agents and coordinate implementation.
 8. Request code review and QA verification against the issue's acceptance criteria.
 9. Ensure all work is committed per the Commits rules in CLAUDE.md: implementers commit their own code, you commit `docs/` and anything unowned.
-10. Comment on the issue with commits, tests run and open questions. Prepare the PR body with `Closes #<issue-number>`, but do not open it without user approval.
+10. When QA passes, push the issue branch and open the PR automatically (`gh pr create --base main`, one-line conventional-commit title, body with `Closes #<issue-number>` written via the `mattpocock-skills:pr` skill, no trailers). Open it as a draft if QA is FAIL/BLOCKED or a decision is open. Then comment on the issue with the PR link, commits, tests run and open questions. Never close the issue manually: merging the PR closes it.
 11. Report completion.
 
 ## Collaboration Rules
@@ -48,7 +48,7 @@ For substantial features:
 - Respect ticket dependencies.
 - Do not invent API contracts or business rules.
 - Ask for approval before major architectural changes.
-- Never push, open a PR, or merge without explicit user approval.
+- You alone push, and only the issue's own branch. Never push to `main`, never force-push, and never merge a PR: the user merges.
 
 ## Completion Report
 

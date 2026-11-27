@@ -38,7 +38,8 @@ GitHub issues (S01–S42 in `raflynatra/fragdex`) are the source of truth for wo
 - Pick only `ready-for-agent` issues whose blockers (see `docs/agents/issue-tracker.md`) are closed. Skip `needs-info` and `needs-triage`.
 - Branch name: `<type>/<issue-number>-<short-slug>`, where `<type>` is the conventional-commit type of the work (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`), e.g. `chore/1-base-cleanup`, `feat/20-profile-route-and-hero`. Cut from an up-to-date `main`.
 - When starting, comment on the issue (`gh issue comment`) with the branch name. When finished, comment with commits, tests run and open questions.
-- The PR body says `Closes #<issue-number>`. Never close an issue manually. Opening the PR still needs explicit user approval.
+- When QA passes, the orchestrator pushes the branch and opens the PR automatically: `gh pr create --base main` with a one-line conventional-commit title and a body that says `Closes #<issue-number>` (use the `mattpocock-skills:pr` skill for the body; no trailers). If QA is FAIL or BLOCKED, or a decision is open, open it as a draft instead.
+- Merging the PR closes the issue automatically. Never close an issue manually, and never merge: the user merges.
 - Acceptance criteria in the issue are the definition of done; `qa` checks against them.
 
 ## Commits
@@ -50,7 +51,7 @@ This section overrides the global "leave work uncommitted" and "never commit `do
 - Message: a single conventional-commit line, no body, no trailers (no `Co-Authored-By`, no "Generated with Claude Code").
 - Stage files by name; never `git add -A` or `git add .`. Never commit secrets (`.env*`) or SQLite database files.
 - QA findings are fixed by the owning agent in a follow-up commit.
-- Do not push, open a PR, or merge without explicit user approval.
+- Only the orchestrator pushes, and only the issue's own branch. Never push to `main`, never force-push, and never merge a PR; those need explicit user approval.
 
 Do not duplicate project architecture or business requirements here.
 Refer to the existing documentation under `docs/`.
