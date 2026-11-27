@@ -1,0 +1,5 @@
+# Raw match JSON is the source of truth; relational tables are derived
+
+Every fetched Match's full HenrikDev response is stored verbatim, and the relational tables (matches, match players, rounds, kills) are a projection rebuilt from those blobs by a pure normalize step. Older Matches fall out of the API's history window and can never be refetched, so anything not extracted on day one would otherwise be lost; keeping the blob means a new stat, a fixed stat definition, or a HenrikDev response-shape change is handled by re-running normalize, not refetching. ~~Cost: roughly double storage, which is negligible at friend-group scale.~~
+
+**Amended 2026-11-27.** The original cost estimate was wrong. Real responses (`tests/fixtures/henrikdev/matches-v4.json`, see `docs/api/api-findings.md`) are about 370 KB of JSON per Match, so a few thousand Matches per player would reach gigabytes. The decision stands; the blob is stored gzip-compressed (`node:zlib`, no new dependency) and decompressed only by `normalize()`. A Match shared by several Tracked Players is stored once.

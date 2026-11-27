@@ -1,0 +1,3 @@
+# A separate worker owns all syncing; the web app talks to it only through a SQLite jobs table
+
+All HenrikDev calls, Syncs, Backfills, config reconciliation and Removal purges run in one long-lived worker process beside `next start`, never inside Next.js. The web app's only way to request work is inserting a row into a `sync_job` table, which the worker polls; progress and errors are written back to the same rows. One process making every upstream call keeps the shared rate limit and Match de-duplication trivially correct, and avoids Next.js dev hot-reload duplicating background timers. Rejected: running the loop via `instrumentation.ts` (timer lifecycle tied to Next internals) and a worker HTTP endpoint (a second server, and job state still needs persisting).

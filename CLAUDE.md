@@ -1,0 +1,70 @@
+# Claude Code Project Instructions
+
+@AGENTS.md
+
+## Claude Code Agent Configuration
+
+The primary development workflow uses the Orchestrator.
+
+Custom agents:
+
+- orchestrator
+- frontend
+- backend
+- qa
+- ui-architect
+
+Detailed agent instructions are located in:
+`.claude/agents/`
+
+## Development Workflow
+
+For substantial feature development:
+
+1. Review existing requirements and ADRs.
+2. Use Matt Pocock's skills where appropriate.
+3. Generate and review specifications.
+4. Generate implementation tickets.
+5. Obtain approval before implementation.
+6. Delegate implementation to specialized agents, one GitHub issue per branch (see Issues and branches).
+7. Verify changes through code review and QA.
+8. Commit finished work (see Commits).
+
+## Issues and branches
+
+GitHub issues (S01–S42 in `raflynatra/fragdex`) are the source of truth for work. `docs/implementation/implementation-plan.md` modules (M0–M12) are background only.
+
+- One issue = one branch = one PR. Never work directly on `main`.
+- Pick only `ready-for-agent` issues whose blockers (see `docs/agents/issue-tracker.md`) are closed. Skip `needs-info` and `needs-triage`.
+- Branch name: `<type>/<issue-number>-<short-slug>`, where `<type>` is the conventional-commit type of the work (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`), e.g. `chore/1-base-cleanup`, `feat/20-profile-route-and-hero`. Cut from an up-to-date `main`.
+- When starting, comment on the issue (`gh issue comment`) with the branch name. When finished, comment with commits, tests run and open questions.
+- The PR body says `Closes #<issue-number>`. Never close an issue manually. Opening the PR still needs explicit user approval.
+- Acceptance criteria in the issue are the definition of done; `qa` checks against them.
+
+## Commits
+
+This section overrides the global "leave work uncommitted" and "never commit `docs/`" rules for this repo.
+
+- Agents commit their own finished work, including `docs/`. `frontend` and `backend` commit code; `orchestrator` commits `docs/` and anything else unowned. `qa` and `ui-architect` never commit.
+- One commit per ticket, or per logical chunk of a large ticket. Commit only after lint and tests pass.
+- Message: a single conventional-commit line, no body, no trailers (no `Co-Authored-By`, no "Generated with Claude Code").
+- Stage files by name; never `git add -A` or `git add .`. Never commit secrets (`.env*`) or SQLite database files.
+- QA findings are fixed by the owning agent in a follow-up commit.
+- Do not push, open a PR, or merge without explicit user approval.
+
+Do not duplicate project architecture or business requirements here.
+Refer to the existing documentation under `docs/`.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues in `raflynatra/fragdex` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: glossary at `docs/discovery/glossary.md`, ADRs in `docs/architecture/adr/`. See `docs/agents/domain.md`.

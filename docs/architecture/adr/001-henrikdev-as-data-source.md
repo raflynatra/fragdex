@@ -1,0 +1,3 @@
+# HenrikDev API as the match data source
+
+Riot's official VALORANT match API (`VAL-MATCH-V1`) needs an approved production key plus RSO opt-in, which a friends-only tracker won't get. We use the unofficial HenrikDev API, which wraps the game client's internal endpoints and allows small projects with player consent, instead of calling those internal endpoints ourselves (which would mean owning Riot Client token handling and every upstream change). Accepted risk: it's unofficial and can break or change limits without notice, so the tracker stores every Match it fetches rather than relying on the API for history.
