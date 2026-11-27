@@ -1,0 +1,224 @@
+import {
+  blob,
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+} from "drizzle-orm/sqlite-core"
+
+// Timestamps are epoch milliseconds. Booleans are 0/1 integers.
+
+export const players = sqliteTable("players", {
+  puuid: text("puuid").primaryKey(),
+  riotId: text("riot_id").notNull(),
+  region: text("region").notNull(),
+  isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
+  status: text("status", { enum: ["active", "removed"] })
+    .notNull()
+    .default("active"),
+  removedAt: integer("removed_at"),
+  backfillCursor: integer("backfill_cursor"),
+  backfillDoneAt: integer("backfill_done_at"),
+})
+
+export const playerAliases = sqliteTable("player_aliases", {
+  riotId: text("riot_id").primaryKey(), // lower-cased
+  puuid: text("puuid")
+    .notNull()
+    .references(() => players.puuid),
+  lastSeenAt: integer("last_seen_at").notNull(),
+})
+
+export const rawMatches = sqliteTable("raw_matches", {
+  matchId: text("match_id").primaryKey(),
+  apiVersion: text("api_version").notNull(),
+  fetchedAt: integer("fetched_at").notNull(),
+  jsonGzip: blob("json_gzip", { mode: "buffer" }).notNull(),
+})
+
+export const matches = sqliteTable(
+  "matches",
+  {
+    matchId: text("match_id").primaryKey(),
+    queueId: text("queue_id").notNull(),
+    modeType: text("mode_type"),
+    seasonId: text("season_id"),
+    mapId: text("map_id"),
+    gameVersion: text("game_version"),
+    startedAt: integer("started_at").notNull(),
+    lengthMs: integer("length_ms"),
+    roundsPlayed: integer("rounds_played").notNull(),
+    endedBySurrender: integer("ended_by_surrender", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    isRemake: integer("is_remake", { mode: "boolean" }).notNull().default(false),
+    isCustom: integer("is_custom", { mode: "boolean" }).notNull().default(false),
+    mvpPuuid: text("mvp_puuid"),
+  },
+  (table) => [
+    index("matches_queue_season_started_idx").on(table.queueId, table.seasonId, table.startedAt),
+  ],
+)
+
+export const matchTeams = sqliteTable(
+  "match_teams",
+  {
+    matchId: text("match_id")
+      .notNull()
+      .references(() => matches.matchId, { onDelete: "cascade" }),
+    teamId: text("team_id").notNull(),
+    roundsWon: integer("rounds_won").notNull(),
+    roundsLost: integer("rounds_lost").notNull(),
+    won: integer("won", { mode: "boolean" }).notNull(),
+    mvpPuuid: text("mvp_puuid"),
+  },
+  (table) => [primaryKey({ columns: [table.matchId, table.teamId] })],
+)
+
+export const matchPlayers = sqliteTable(
+  "match_players",
+  {
+    matchId: text("match_id")
+      .notNull()
+      .references(() => matches.matchId, { onDelete: "cascade" }),
+    puuid: text("puuid").notNull(),
+    riotId: text("riot_id").notNull(),
+    teamId: text("team_id").notNull(),
+    partyId: text("party_id"),
+    agentId: text("agent_id"),
+    tierId: integer("tier_id"),
+    score: integer("score").notNull(),
+    kills: integer("kills").notNull(),
+    deaths: integer("deaths").notNull(),
+    assists: integer("assists").notNull(),
+    headshots: integer("headshots").notNull(),
+    bodyshots: integer("bodyshots").notNull(),
+    legshots: integer("legshots").notNull(),
+    damageDealt: integer("damage_dealt").notNull(),
+    damageReceived: integer("damage_received").notNull(),
+    afkRounds: integer("afk_rounds"),
+    performanceScore: real("performance_score"), // null before 13.06
+  },
+  (table) => [
+    primaryKey({ columns: [table.matchId, table.puuid] }),
+    index("match_players_puuid_match_idx").on(table.puuid, table.matchId),
+    index("match_players_match_party_idx").on(table.matchId, table.partyId),
+  ],
+)
+
+export const rounds = sqliteTable(
+  "rounds",
+  {
+    matchId: text("match_id")
+      .notNull()
+      .references(() => matches.matchId, { onDelete: "cascade" }),
+    roundNo: integer("round_no").notNull(),
+    result: text("result"),
+    winningTeam: text("winning_team"),
+    ceremony: text("ceremony"),
+    ceremonyPuuid: text("ceremony_puuid"),
+    firstBloodPuuid: text("first_blood_puuid"),
+    plantSite: text("plant_site"),
+    planterPuuid: text("planter_puuid"),
+    plantMs: integer("plant_ms"),
+    defuserPuuid: text("defuser_puuid"),
+    defuseMs: integer("defuse_ms"),
+  },
+  (table) => [primaryKey({ columns: [table.matchId, table.roundNo] })],
+)
+
+export const roundEconomy = sqliteTable(
+  "round_economy",
+  {
+    matchId: text("match_id")
+      .notNull()
+      .references(() => matches.matchId, { onDelete: "cascade" }),
+    roundNo: integer("round_no").notNull(),
+    puuid: text("puuid").notNull(),
+    loadoutValue: integer("loadout_value"),
+    remaining: integer("remaining"),
+    weaponId: text("weapon_id"),
+    armorId: text("armor_id"),
+  },
+  (table) => [primaryKey({ columns: [table.matchId, table.roundNo, table.puuid] })],
+)
+
+export const kills = sqliteTable(
+  "kills",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    matchId: text("match_id")
+      .notNull()
+      .references(() => matches.matchId, { onDelete: "cascade" }),
+    roundNo: integer("round_no").notNull(),
+    timeMs: integer("time_ms").notNull(),
+    killerPuuid: text("killer_puuid"),
+    victimPuuid: text("victim_puuid"),
+    weaponId: text("weapon_id"),
+    weaponName: text("weapon_name"),
+    weaponType: text("weapon_type"),
+    distanceCm: integer("distance_cm"),
+    assistantPuuids: text("assistant_puuids", { mode: "json" }).$type<string[]>(),
+  },
+  (table) => [index("kills_match_round_time_idx").on(table.matchId, table.roundNo, table.timeMs)],
+)
+
+// Keyed by player and Match: a shared Match has one `matches` row and one row per Tracked Player here.
+export const mmrHistory = sqliteTable(
+  "mmr_history",
+  {
+    puuid: text("puuid")
+      .notNull()
+      .references(() => players.puuid, { onDelete: "cascade" }),
+    matchId: text("match_id").notNull(), // no FK: RR rows can outlive/precede derived Match rows
+    rr: integer("rr"),
+    rrChange: integer("rr_change"),
+    rrBefore: integer("rr_before"),
+    elo: integer("elo"),
+    tierId: integer("tier_id"),
+    tierBeforeId: integer("tier_before_id"),
+    seasonId: text("season_id"),
+    date: integer("date").notNull(),
+    isPlacement: integer("is_placement", { mode: "boolean" }).notNull().default(false),
+  },
+  (table) => [
+    primaryKey({ columns: [table.puuid, table.matchId] }),
+    index("mmr_history_puuid_date_idx").on(table.puuid, table.date),
+  ],
+)
+
+export const content = sqliteTable(
+  "content",
+  {
+    kind: text("kind", { enum: ["agent", "map", "tier", "weapon", "season"] }).notNull(),
+    id: text("id").notNull(),
+    name: text("name"),
+    iconUrl: text("icon_url"),
+    imageUrl: text("image_url"),
+    extra: text("extra", { mode: "json" }),
+    gameVersion: text("game_version"),
+  },
+  (table) => [primaryKey({ columns: [table.kind, table.id] })],
+)
+
+export const syncJobs = sqliteTable(
+  "sync_jobs",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    kind: text("kind", { enum: ["sync", "backfill", "purge"] }).notNull(),
+    puuid: text("puuid"),
+    status: text("status", { enum: ["pending", "running", "done", "failed"] })
+      .notNull()
+      .default("pending"),
+    progress: text("progress", { mode: "json" }).$type<{
+      page: number
+      matchesSaved: number
+    } | null>(),
+    error: text("error"),
+    createdAt: integer("created_at").notNull(),
+    finishedAt: integer("finished_at"),
+  },
+  (table) => [index("sync_jobs_status_created_idx").on(table.status, table.createdAt)],
+)
