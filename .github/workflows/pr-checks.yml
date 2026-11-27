@@ -14,53 +14,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint:
-    name: ESLint
+  validate:
+    name: Validate Next.js Application
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      # 1. Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
+      # 3. Install dependencies
       - name: Install dependencies
         run: npm ci
 
+      # 4. ESLint
       - name: Run ESLint
         run: npm run lint
 
-  typecheck:
-    name: TypeScript
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+      # 5. TypeScript
+      - name: Run TypeScript check
+        run: npm run typecheck
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
+      # 6. Vitest
+      - name: Run unit tests
+        run: npm run test
 
-      - run: npm ci
-
-      - name: TypeScript Check
-        run: npx tsc --noEmit
-
-  build:
-    name: Production Build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci
-
-      - name: Build
+      # 7. Next.js production build
+      - name: Build Next.js application
         run: npm run build
