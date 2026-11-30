@@ -1,0 +1,7 @@
+{
+  "admin": "ExamplePlayer#0000",
+  "players": [
+    { "riotId": "ExamplePlayer#0000", "region": "ap" },
+    { "riotId": "AnotherExample#0001", "region": "ap" }
+  ]
+}

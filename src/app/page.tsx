@@ -1,3 +1,58 @@
+import { Suspense } from "react"
+import { connection } from "next/server"
+import { openDatabase } from "@/db/connection"
+import { getTrackedPlayerCards } from "@/db/stats"
+import { formatAcs, formatKd } from "@/lib/format-stat"
+
+async function TrackedPlayerCards() {
+  await connection() // request-time read: no build-time DB dependence
+  const { sqlite, db } = openDatabase()
+  const cards = getTrackedPlayerCards(db)
+  sqlite.close()
+
+  if (cards.length === 0) {
+    return (
+      <p className="text-muted-foreground">
+        No Tracked Player yet. Add a Riot ID to the config file and start the app.
+      </p>
+    )
+  }
+
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {cards.map((card) => (
+        <li key={card.puuid} className="rounded-lg border border-border bg-card p-4">
+          <p className="font-display text-lg font-semibold">
+            {card.riotId}
+            {card.isAdmin && <span className="ml-2 text-sm text-primary">You</span>}
+          </p>
+          <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+            <div>
+              <dt className="text-muted-foreground">ACS</dt>
+              <dd className="font-mono">{formatAcs(card.acs)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">K/D</dt>
+              <dd className="font-mono">{formatKd(card.kd)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Matches</dt>
+              <dd className="font-mono">{card.matchCount}</dd>
+            </div>
+          </dl>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export default function Home() {
-  return <h1 className="p-6 text-2xl font-semibold">Home</h1>;
+  return (
+    <div className="p-6">
+      <h1 className="mb-4 text-2xl font-semibold">The squad</h1>
+      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+        <TrackedPlayerCards />
+      </Suspense>
+    </div>
+  )
 }
