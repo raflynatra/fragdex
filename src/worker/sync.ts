@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm"
 import type { TrackedPlayersConfig } from "@/config/tracked-players"
 import { mmrHistory, playerAliases, players, rawMatches, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
+import { HenrikMissingApiKeyError } from "@/lib/henrikdev/errors"
 import { normalizeMatch } from "./normalize/normalize"
 import { storeRawMatch, type Database } from "./normalize/raw-store"
 
@@ -25,6 +26,7 @@ export async function registerConfigPlayers(db: Database, henrik: HenrikClient, 
     try {
       puuid = (await henrik.getAccount(name, tag)).puuid
     } catch (error) {
+      if (error instanceof HenrikMissingApiKeyError) throw error // every player would fail; surfaced as the config error
       console.warn(`[worker] could not resolve ${riotId}, keeping the known player:`, error instanceof Error ? error.message : error)
       unresolvedRiotIds.push(riotId)
       continue

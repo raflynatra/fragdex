@@ -1,14 +1,17 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { readConfigError } from "@/config/config-status"
 import { migrateDatabase, openDatabase } from "@/db/connection"
+import { HenrikMissingApiKeyError } from "@/lib/henrikdev/errors"
 import { matches, playerAliases, players } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { configStatus, reconcileConfig, startConfigReconcile } from "./reconcile"
 
 const temporaryDirectories: string[] = []
 afterEach(() => {
+  vi.unstubAllEnvs()
   for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true })
 })
 
@@ -20,6 +23,7 @@ function setup(accountsByName: Record<string, string>) {
   const directory = mkdtempSync(path.join(tmpdir(), "fragdex-config-"))
   temporaryDirectories.push(directory)
   const filePath = path.join(directory, "tracked-players.json")
+  vi.stubEnv("FRAGDEX_CONFIG_STATUS_PATH", path.join(directory, "config-status.json")) // never write the real data/ file
   const { db } = openDatabase(":memory:")
   migrateDatabase(db)
   const getAccount = vi.fn(async (name: string) => {
@@ -66,6 +70,69 @@ describe("reconcileConfig", () => {
     expect(configStatus.unresolvedRiotIds).toEqual(["ghost#1"])
     expect(db.select().from(players).all().map((player) => [player.riotId, player.status])).toEqual([["ana#1", "active"], ["bob#1", "active"]])
     warn.mockRestore()
+  })
+})
+
+describe("config status file", () => {
+  function setupStatusFile(accountsByName: Record<string, string>) {
+    const context = setup(accountsByName)
+    return { ...context, statusPath: path.join(path.dirname(context.filePath), "config-status.json") }
+  }
+
+  it("is written after a failure and cleared after a good check", async () => {
+    const { db, filePath, henrik, statusPath } = setupStatusFile({ ana: "puuid-1" })
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {})
+    writeFileSync(filePath, "{ not json")
+    await reconcileConfig(db, henrik, filePath)
+    expect(readConfigError(statusPath)).toContain("tracked-players.json")
+    writeFileSync(filePath, configFile(["ana#1"]))
+    await reconcileConfig(db, henrik, filePath)
+    expect(readConfigError(statusPath)).toBeNull()
+    expect(JSON.parse(readFileSync(statusPath, "utf8"))).toMatchObject({ error: null, unresolvedRiotIds: [] })
+    logError.mockRestore()
+  })
+
+  it("is written at start (overwriting a stale file) and when the watcher fails", async () => {
+    const { db, filePath, henrik, statusPath } = setupStatusFile({ ana: "puuid-1" })
+    writeFileSync(statusPath, JSON.stringify({ error: "stale", unresolvedRiotIds: [], checkedAt: 1 }))
+    writeFileSync(filePath, configFile(["ana#1"]))
+    const stop = await startConfigReconcile(db, henrik, { filePath, debounceMs: 50, retryMs: 10_000 })
+    expect(readConfigError(statusPath)).toBeNull()
+    stop()
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {})
+    const missingFilePath = path.join(path.dirname(filePath), "gone", "tracked-players.json")
+    const stopMissing = await startConfigReconcile(db, henrik, { filePath: missingFilePath, debounceMs: 50, retryMs: 10_000 })
+    expect(readConfigError(statusPath)).toContain("gone")
+    stopMissing()
+    logError.mockRestore()
+  })
+
+  it("a missing API key sets the error, even though no player could be registered", async () => {
+    const { db, filePath, getAccount, henrik, statusPath } = setupStatusFile({})
+    getAccount.mockRejectedValue(new HenrikMissingApiKeyError())
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {})
+    writeFileSync(filePath, configFile(["ana#1"]))
+    expect(await reconcileConfig(db, henrik, filePath)).toBe(false)
+    expect(readConfigError(statusPath)).toBe("HENRIKDEV_API_KEY is not set")
+    getAccount.mockResolvedValue({ puuid: "puuid-1", region: "ap", name: "ana", tag: "1" })
+    await reconcileConfig(db, henrik, filePath)
+    expect(readConfigError(statusPath)).toBeNull()
+    logError.mockRestore()
+  })
+
+  it("sets the error when no player resolves, but not when only some do not", async () => {
+    const { db, filePath, henrik, statusPath } = setupStatusFile({ ana: "puuid-1" })
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {})
+    writeFileSync(filePath, configFile(["ghost#1", "phantom#1"]))
+    await reconcileConfig(db, henrik, filePath)
+    expect(readConfigError(statusPath)).toBe("no Tracked Player could be resolved")
+    writeFileSync(filePath, configFile(["ana#1", "ghost#1"]))
+    await reconcileConfig(db, henrik, filePath)
+    expect(readConfigError(statusPath)).toBeNull()
+    expect(JSON.parse(readFileSync(statusPath, "utf8")).unresolvedRiotIds).toEqual(["ghost#1"])
+    warn.mockRestore()
+    logError.mockRestore()
   })
 })
 

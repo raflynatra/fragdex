@@ -1,3 +1,4 @@
+import { writeConfigStatus } from "@/config/config-status"
 import { loadTrackedPlayersConfig } from "@/config/tracked-players"
 import { refreshContentIfStale } from "@/content/cache"
 import { migrateDatabase, openDatabase } from "@/db/connection"
@@ -16,6 +17,8 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error("[worker] fatal:", error instanceof Error ? error.message : error)
+  const message = error instanceof Error ? error.message : String(error)
+  console.error("[worker] fatal:", message)
+  writeConfigStatus({ error: message, unresolvedRiotIds: [], checkedAt: Date.now() }) // overwrite a stale file so the banner shows why
   process.exit(1)
 })

@@ -1,5 +1,6 @@
 import { type FSWatcher, watch } from "node:fs"
 import path from "node:path"
+import { writeConfigStatus } from "@/config/config-status"
 import { configPath, loadTrackedPlayersConfig } from "@/config/tracked-players"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import type { Database } from "./normalize/raw-store"
@@ -18,12 +19,13 @@ export async function reconcileConfig(db: Database, henrik: HenrikClient, filePa
   try {
     const config = loadTrackedPlayersConfig(filePath)
     configStatus.unresolvedRiotIds = await registerConfigPlayers(db, henrik, config, now)
-    configStatus.error = null
+    configStatus.error = config.players.length > 0 && configStatus.unresolvedRiotIds.length === config.players.length ? "no Tracked Player could be resolved" : null
   } catch (error) {
     configStatus.error = error instanceof Error ? error.message : String(error)
     console.error("[worker] config reconcile failed, keeping the previous Tracked Players:", configStatus.error)
   }
   configStatus.checkedAt = now()
+  writeConfigStatus(configStatus)
   return configStatus.error === null
 }
 
@@ -60,6 +62,7 @@ export async function startConfigReconcile(db: Database, henrik: HenrikClient, o
     watcher = undefined
     configStatus.error = `config watcher failed: ${error instanceof Error ? error.message : String(error)}`
     console.error("[worker]", configStatus.error)
+    writeConfigStatus(configStatus)
   }
   const watchConfigDirectory = () => {
     try {
