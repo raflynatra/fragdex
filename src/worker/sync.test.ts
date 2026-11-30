@@ -5,9 +5,10 @@ import { describe, expect, it, vi } from "vitest"
 import { loadTrackedPlayersConfig, trackedPlayersConfigSchema } from "@/config/tracked-players"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { getTrackedPlayerCards } from "@/db/stats"
-import { mmrHistory, players, rawMatches, syncJobs } from "@/db/schema"
+import { matches, mmrHistory, players, rawMatches, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { matchesSchema } from "@/lib/henrikdev/schemas"
+import { buildMatch } from "./normalize/test-match"
 import { enqueueBackfillIfNeeded, enqueueSyncIfIdle, processNextJob, registerConfigPlayers, startWorkerLoop } from "./sync"
 
 const fixturePath = path.resolve(__dirname, "../../tests/fixtures/henrikdev/matches-v4.json")
@@ -68,6 +69,21 @@ describe("Sync jobs", () => {
     await processNextJob(db, henrik)
     expect(db.select().from(mmrHistory).all()).toHaveLength(30)
     expect(db.select().from(syncJobs).all().map((job) => job.status)).toEqual(["done", "done"])
+  })
+
+  it("a short surrender is flagged Remake at normalize time, then un-flagged once Sync inserts its RR change", async () => {
+    const shortSurrender = buildMatch("short", { realRounds: 2, paddedRounds: 10 })
+    const getMmrHistory = vi.fn().mockResolvedValue({ history: [mmrEntry("short")] }) // last_change 20
+    const { db, henrik } = await registered({ getMatches: vi.fn().mockResolvedValue([shortSurrender]), getMmrHistory })
+    const savedRemakeFlag = () => db.select().from(matches).get()?.isRemake
+
+    getMmrHistory.mockImplementationOnce(async () => {
+      expect(savedRemakeFlag()).toBe(true) // Match already normalized, no RR row yet
+      return { history: [mmrEntry("short")] }
+    })
+    enqueueSyncIfIdle(db)
+    await processNextJob(db, henrik)
+    expect(savedRemakeFlag()).toBe(false)
   })
 
   it("queues only one open sync, and a failed job is followed by a new pending row", async () => {
