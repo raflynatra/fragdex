@@ -1,4 +1,4 @@
-import { watch } from "node:fs"
+import { type FSWatcher, watch } from "node:fs"
 import path from "node:path"
 import { configPath, loadTrackedPlayersConfig } from "@/config/tracked-players"
 import type { HenrikClient } from "@/lib/henrikdev/client"
@@ -34,19 +34,52 @@ export async function reconcileConfig(db: Database, henrik: HenrikClient, filePa
  */
 export async function startConfigReconcile(db: Database, henrik: HenrikClient, options: { filePath?: string; debounceMs?: number; retryMs?: number; now?: () => number } = {}) {
   const { filePath = configPath(), debounceMs = CONFIG_DEBOUNCE_MS, retryMs = SYNC_INTERVAL_MS, now = Date.now } = options
-  const run = () => reconcileConfig(db, henrik, filePath, now)
+  // One run at a time; triggers during a run collapse into a single rerun, so the last write still wins.
+  let running = false
+  let rerunWanted = false
+  const run = async () => {
+    if (running) {
+      rerunWanted = true
+      return
+    }
+    running = true
+    try {
+      do {
+        rerunWanted = false
+        await reconcileConfig(db, henrik, filePath, now)
+      } while (rerunWanted)
+    } finally {
+      running = false
+    }
+  }
   await run()
   let debounceTimer: NodeJS.Timeout | undefined
-  const watcher = watch(path.dirname(path.resolve(filePath)), (_eventType, changedFileName) => {
-    if (changedFileName && changedFileName !== path.basename(filePath)) return
-    clearTimeout(debounceTimer)
-    debounceTimer = setTimeout(() => void run(), debounceMs)
-  })
+  let watcher: FSWatcher | undefined
+  const reportWatcherFailure = (error: unknown) => {
+    watcher?.close()
+    watcher = undefined
+    configStatus.error = `config watcher failed: ${error instanceof Error ? error.message : String(error)}`
+    console.error("[worker]", configStatus.error)
+  }
+  const watchConfigDirectory = () => {
+    try {
+      watcher = watch(path.dirname(path.resolve(filePath)), (_eventType, changedFileName) => {
+        if (changedFileName && changedFileName !== path.basename(filePath)) return
+        clearTimeout(debounceTimer)
+        debounceTimer = setTimeout(() => void run(), debounceMs)
+      })
+      watcher.on("error", reportWatcherFailure)
+    } catch (error) {
+      reportWatcherFailure(error)
+    }
+  }
+  watchConfigDirectory()
   const retryTimer = setInterval(() => {
+    if (!watcher) watchConfigDirectory() // the directory may be back
     if (configStatus.error || configStatus.unresolvedRiotIds.length) void run()
   }, retryMs)
   return () => {
-    watcher.close()
+    watcher?.close()
     clearTimeout(debounceTimer)
     clearInterval(retryTimer)
   }

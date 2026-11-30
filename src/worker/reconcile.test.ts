@@ -87,4 +87,34 @@ describe("startConfigReconcile", () => {
     expect(getAccount.mock.calls.length).toBeGreaterThan(callsAfterFailure)
     stop()
   })
+
+  it("a missing config directory does not throw and sets the failure", async () => {
+    const { db, filePath, henrik } = setup({})
+    const missingFilePath = path.join(path.dirname(filePath), "gone", "tracked-players.json")
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {})
+    const stop = await startConfigReconcile(db, henrik, { filePath: missingFilePath, debounceMs: 50, retryMs: 50 })
+    expect(configStatus.error).not.toBeNull()
+    stop()
+    logError.mockRestore()
+  })
+
+  it("overlapping triggers never run two reconciles at once", async () => {
+    const { db, filePath, getAccount, henrik } = setup({})
+    writeFileSync(filePath, configFile(["ghost#1"])) // stays unresolved, so the retry timer keeps firing
+    let concurrentCalls = 0
+    let maxConcurrentCalls = 0
+    getAccount.mockImplementation(async () => {
+      maxConcurrentCalls = Math.max(maxConcurrentCalls, ++concurrentCalls)
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      concurrentCalls--
+      throw new Error("account not found")
+    })
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const stop = await startConfigReconcile(db, henrik, { filePath, debounceMs: 10, retryMs: 20 })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    stop()
+    expect(getAccount.mock.calls.length).toBeGreaterThan(1)
+    expect(maxConcurrentCalls).toBe(1)
+    warn.mockRestore()
+  })
 })
