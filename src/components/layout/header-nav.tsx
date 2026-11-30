@@ -1,15 +1,17 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { Suspense } from "react"
+import { usePathname, useSearchParams } from "next/navigation"
 import { cn } from "cn"
+import { carryParams } from "@/lib/act-filter"
 
 const navItems = [
   { href: "/", label: "Home" },
   { href: "/squad", label: "Squad" },
 ]
 
-export function HeaderNav() {
+function HeaderNavLinks({ carriedParams }: { carriedParams?: URLSearchParams }) {
   const pathname = usePathname()
   return (
     <nav aria-label="Main">
@@ -19,7 +21,7 @@ export function HeaderNav() {
           return (
             <li key={navItem.href}>
               <Link
-                href={navItem.href}
+                href={carriedParams ? carryParams(navItem.href, carriedParams) : navItem.href}
                 aria-current={isCurrent ? "page" : undefined}
                 className={cn(
                   "rounded-md px-3 py-1.5 text-sm font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
@@ -33,5 +35,18 @@ export function HeaderNav() {
         })}
       </ul>
     </nav>
+  )
+}
+
+function HeaderNavWithParams() {
+  return <HeaderNavLinks carriedParams={useSearchParams()} />
+}
+
+/** Nav links carry mode/act; the plain links render while the search params resolve. */
+export function HeaderNav() {
+  return (
+    <Suspense fallback={<HeaderNavLinks />}>
+      <HeaderNavWithParams />
+    </Suspense>
   )
 }
