@@ -1,5 +1,7 @@
 import { Suspense } from "react"
 import { connection } from "next/server"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getTrackedPlayerCards } from "@/db/stats"
 import { formatAcs, formatKd } from "@/lib/format-stat"
@@ -8,6 +10,12 @@ async function TrackedPlayerCards() {
   await connection() // request-time read: no build-time DB dependence
   const { sqlite, db } = openDatabase()
   const cards = getTrackedPlayerCards(db)
+  const mainAgents = new Map(
+    [...getMainAgentIds(db)].map(([puuid, agentId]) => [
+      puuid,
+      { iconUrl: getContent(db, "agent", agentId)?.iconUrl ?? null, name: getContentName(db, "agent", agentId) ?? "?" },
+    ]),
+  )
   sqlite.close()
 
   if (cards.length === 0) {
@@ -20,12 +28,22 @@ async function TrackedPlayerCards() {
 
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {cards.map((card) => (
+      {cards.map((card) => {
+        const mainAgent = mainAgents.get(card.puuid)
+        return (
         <li key={card.puuid} className="rounded-lg border border-border bg-card p-4">
-          <p className="font-display text-lg font-semibold">
-            {card.riotId}
-            {card.isAdmin && <span className="ml-2 text-sm text-primary">You</span>}
-          </p>
+          <div className="flex items-center gap-2">
+            {mainAgent && (
+              <Avatar title={mainAgent.name}>
+                {mainAgent.iconUrl && <AvatarImage src={mainAgent.iconUrl} alt={mainAgent.name} />}
+                <AvatarFallback>{mainAgent.name.slice(0, 2)}</AvatarFallback>
+              </Avatar>
+            )}
+            <p className="font-display text-lg font-semibold">
+              {card.riotId}
+              {card.isAdmin && <span className="ml-2 text-sm text-primary">You</span>}
+            </p>
+          </div>
           <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
             <div>
               <dt className="text-muted-foreground">ACS</dt>
@@ -41,7 +59,8 @@ async function TrackedPlayerCards() {
             </div>
           </dl>
         </li>
-      ))}
+        )
+      })}
     </ul>
   )
 }

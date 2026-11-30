@@ -168,12 +168,15 @@ export async function processNextJob(db: Database, henrik: HenrikClient, now: ()
  * Rows left "running" by a crashed worker are failed first so they do not block queuing.
  * A backfill left "running" is reset to pending so it resumes at its saved cursor. Purge jobs are not claimed.
  */
-export function startWorkerLoop(db: Database, henrik: HenrikClient, options: { pollMs?: number; intervalMs?: number; now?: () => number } = {}) {
-  const { pollMs = JOB_POLL_MS, intervalMs = SYNC_INTERVAL_MS, now = Date.now } = options
+export function startWorkerLoop(db: Database, henrik: HenrikClient, options: { pollMs?: number; intervalMs?: number; now?: () => number; refreshContent?: () => Promise<unknown> } = {}) {
+  const { pollMs = JOB_POLL_MS, intervalMs = SYNC_INTERVAL_MS, now = Date.now, refreshContent } = options
   db.update(syncJobs).set({ status: "failed", error: "worker restarted", finishedAt: now() })
     .where(and(eq(syncJobs.kind, "sync"), eq(syncJobs.status, "running"))).run()
   db.update(syncJobs).set({ status: "pending" }).where(and(eq(syncJobs.kind, "backfill"), eq(syncJobs.status, "running"))).run()
   enqueueSyncIfIdle(db, now)
+  // Content refresh is a cheap game_version check; a failed fetch keeps the old cache and retries next interval.
+  const runContentRefresh = () => void refreshContent?.().catch((error) => console.error("[worker] content refresh error:", error instanceof Error ? error.message : error))
+  runContentRefresh()
   let busy = false
   const pollTimer = setInterval(async () => {
     if (busy) return
@@ -188,6 +191,7 @@ export function startWorkerLoop(db: Database, henrik: HenrikClient, options: { p
   }, pollMs)
   const syncTimer = setInterval(() => {
     enqueueSyncIfIdle(db, now)
+    runContentRefresh()
     // Retries a failed Backfill without a restart.
     for (const player of db.select({ puuid: players.puuid }).from(players).where(eq(players.status, "active")).all()) enqueueBackfillIfNeeded(db, player.puuid, now)
   }, intervalMs)
