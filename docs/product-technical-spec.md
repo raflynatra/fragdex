@@ -83,7 +83,7 @@ Five pages; the Profile is the core page and everything else leads to it or adds
 
 **Global behaviour (every page)**
 
-- Header: logo "FRAGDEX" with the tagline "Valorant squad stats" (also the browser tab title), nav (Home · Squad), Mode select, Act select, sync chip, the Admin's avatar with rank badge.
+- Header: logo "FRAGDEX" with the tagline "Valorant squad stats" (also the browser tab title), nav (Home · Squad), Mode select, Act select, sync chip, the Admin's avatar.
 - Mode and Act live in the URL (`?mode=&act=`) and carry across pages. Defaults: Competitive, and the newest Act that has at least one non-Excluded Match.
 - Sync chip: "synced 2m ago" or "syncing ana… backfill 340/~900"; click opens a popover of recent sync jobs and a "Sync now" button. A banner appears only when a job failed (e.g. "HenrikDev response changed, sync paused").
 - Live refresh: a client component checks the latest job time every 10 s and calls `router.refresh()` when it changes; scroll and tabs are kept.
