@@ -1,20 +1,20 @@
 import { loadTrackedPlayersConfig } from "@/config/tracked-players"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { createHenrikClient } from "@/lib/henrikdev/client"
-import { runTracerSync } from "@/worker/sync"
+import { registerConfigPlayers, startWorkerLoop } from "@/worker/sync"
 
 async function main() {
   const { db } = openDatabase()
   migrateDatabase(db)
   const config = loadTrackedPlayersConfig()
+  const henrik = createHenrikClient()
   try {
-    const jobId = await runTracerSync(db, createHenrikClient(), config)
-    console.log(`[worker] sync job ${jobId} finished`)
+    await registerConfigPlayers(db, henrik, config)
   } catch (error) {
-    console.error("[worker] could not resolve the Tracked Player:", error instanceof Error ? error.message : error)
+    console.error("[worker] could not resolve the Tracked Players:", error instanceof Error ? error.message : error)
   }
-  // ponytail: stay alive so `npm start` keeps both processes; the future job loop replaces this.
-  setInterval(() => {}, 1 << 30)
+  startWorkerLoop(db, henrik)
+  console.log("[worker] running: Sync at start, every 30 min and on queued jobs")
 }
 
 main().catch((error) => {
