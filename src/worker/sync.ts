@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm"
 import type { TrackedPlayersConfig } from "@/config/tracked-players"
 import { mmrHistory, playerAliases, players, rawMatches, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
-import { normalizeMatch } from "./normalize/normalize"
+import { normalizeMatch, refreshRemakeFlag } from "./normalize/normalize"
 import { storeRawMatch, type Database } from "./normalize/raw-store"
 
 const PAGE_SIZE = 10
@@ -99,6 +99,8 @@ async function syncPlayer(db: Database, henrik: HenrikClient, player: typeof pla
       date: Date.parse(entry.date),
       isPlacement: entry.is_placement_match,
     }).onConflictDoNothing().run()
+    // Matches are normalized before RR rows exist; re-evaluate the Remake flag now that this one does.
+    refreshRemakeFlag(db, entry.match_id)
   }
 }
 

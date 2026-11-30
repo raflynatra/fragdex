@@ -7,7 +7,8 @@ import { readRawMatch, type Database } from "./raw-store"
  * Remake heuristic (A-4, UNVERIFIED until the first real Remake is seen): ended by surrender,
  * at most 3 real Rounds, and no stored RR change for the Match. A Match with no mmr_history row
  * counts as "no RR change", so the flag is only reliable once RR rows are synced; call
- * refreshRemakeFlag after appending mmr_history.
+ * refreshRemakeFlag after appending mmr_history. Data limit: only the newest 20 MMR entries are ever
+ * fetched, so an older early surrender never gets RR rows and is flagged Remake even if it had an RR change.
  */
 export const REMAKE_MAX_ROUNDS = 3
 
