@@ -150,6 +150,21 @@ describe.skipIf(!hasFixture)("Sync with recorded Matches", () => {
     await processNextJob(db, henrik)
     expect(getMatches).toHaveBeenCalledTimes(2)
   })
+
+  it("caps paging at 3 pages per player even when every page is full and unknown", async () => {
+    let nextId = 0
+    const getMatches = vi.fn().mockImplementation(async () => Array.from({ length: 10 }, () => (
+      { ...fixtureMatch, metadata: { ...fixtureMatch.metadata, match_id: `cap-${nextId++}` } }
+    )))
+    const { db, henrik } = await registered({
+      getAccount: vi.fn().mockResolvedValue(account(trackedPlayer.puuid)),
+      getMatches,
+      getMmrHistory: vi.fn().mockResolvedValue({ history: [] }),
+    })
+    enqueueSyncIfIdle(db)
+    await processNextJob(db, henrik)
+    expect(getMatches).toHaveBeenCalledTimes(3)
+  })
 })
 
 describe("config", () => {

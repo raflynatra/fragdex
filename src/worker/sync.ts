@@ -6,6 +6,8 @@ import { normalizeMatch } from "./normalize/normalize"
 import { storeRawMatch, type Database } from "./normalize/raw-store"
 
 const PAGE_SIZE = 10
+// ponytail: cap exists until Backfill (T6.3/S07) owns deep history.
+export const MAX_SYNC_PAGES = 3
 export const SYNC_INTERVAL_MS = 30 * 60_000 // A-7
 export const JOB_POLL_MS = 2_000 // A-7
 
@@ -39,7 +41,7 @@ export function enqueueSyncIfIdle(db: Database, now: () => number = Date.now) {
 
 /** Syncs one player: pages matches until a page holds only known Matches, then appends MMR rows. */
 async function syncPlayer(db: Database, henrik: HenrikClient, player: typeof players.$inferSelect, jobId: number, now: () => number, progress: { page: number; matchesSaved: number }) {
-  for (let page = 0; ; page++) {
+  for (let page = 0; page < MAX_SYNC_PAGES; page++) {
     const fetchedMatches = await henrik.getMatches(player.region, player.puuid, { size: PAGE_SIZE, start: page * PAGE_SIZE })
     const matchIds = fetchedMatches.map((fetchedMatch) => fetchedMatch.metadata.match_id)
     const knownIds = new Set(
