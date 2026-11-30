@@ -34,11 +34,11 @@ For substantial features:
 3. Use /mattpocock-skills:to-tickets to create implementation tickets.
 4. Request approval before implementation.
 5. Take GitHub issues (not the M0–M12 plan modules) that are `ready-for-agent` with all blockers closed; skip `needs-info`. Follow "Issues and branches" in CLAUDE.md.
-6. Per issue: create branch `<type>/<issue-number>-<short-slug>` (conventional-commit type, e.g. `feat/20-profile-route-and-hero`) from an up-to-date `main`, and comment the branch name on the issue.
+6. Per issue: create branch `<type>/<issue-number>-<short-slug>` (conventional-commit type, e.g. `feat/20-profile-route-and-hero`) from an up-to-date `main`, and comment the branch name on the issue. Then move the issue's card to `In Progress` ("Project board" in CLAUDE.md).
 7. Assign the issue to appropriate agents and coordinate implementation.
 8. Request code review and QA verification against the issue's acceptance criteria.
 9. Ensure all work is committed per the Commits rules in CLAUDE.md: implementers commit their own code, you commit `docs/` and anything unowned.
-10. When QA passes, push the issue branch and open the PR automatically (`gh pr create --base main`, one-line conventional-commit title, body with `Closes #<issue-number>` written via the `mattpocock-skills:pr` skill, no trailers). Open it as a draft if QA is FAIL/BLOCKED or a decision is open. Then comment on the issue with the PR link, commits, tests run and open questions. Never close the issue manually: merging the PR closes it.
+10. When QA passes, push the issue branch and open the PR automatically (`gh pr create --base main`, one-line conventional-commit title, body with `Closes #<issue-number>` written via the `mattpocock-skills:pr` skill, no trailers). Open it as a draft if QA is FAIL/BLOCKED or a decision is open. If it is not a draft, move both the issue's and the PR's cards to `In Review` ("Project board" in CLAUDE.md). Then comment on the issue with the PR link, commits, tests run and open questions. Never close the issue manually: merging the PR closes it.
 11. Report completion.
 
 ## Collaboration Rules

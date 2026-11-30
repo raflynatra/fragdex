@@ -12,23 +12,39 @@ export const SYNC_INTERVAL_MS = 30 * 60_000 // A-7
 export const JOB_POLL_MS = 2_000 // A-7
 
 /**
- * Resolves every configured player to a PUUID and upserts player + alias rows.
- * Queues a Backfill for each player not yet backfilled. ponytail: no rename/removal reconcile; add with T6.2.
+ * Resolves every configured player to a PUUID and upserts player + alias rows. A known PUUID under a new Riot ID
+ * keeps its row (and Matches) and the old Riot ID stays as an alias. A player that cannot be resolved is warned
+ * about and left as it was; the rest still register. Returns the unresolved Riot IDs. Never removes anything
+ * (removal is S09). Queues a Backfill for each player not yet backfilled.
  */
 export async function registerConfigPlayers(db: Database, henrik: HenrikClient, config: TrackedPlayersConfig, now: () => number = Date.now) {
+  const unresolvedRiotIds: string[] = []
   for (const { riotId, region } of config.players) {
     const [name, tag] = riotId.split("#")
-    const account = await henrik.getAccount(name, tag)
+    let puuid: string
+    try {
+      puuid = (await henrik.getAccount(name, tag)).puuid
+    } catch (error) {
+      console.warn(`[worker] could not resolve ${riotId}, keeping the known player:`, error instanceof Error ? error.message : error)
+      unresolvedRiotIds.push(riotId)
+      continue
+    }
+    const isAdmin = riotId.toLowerCase() === config.admin.toLowerCase()
+    const knownPlayer = db.select().from(players).where(eq(players.puuid, puuid)).get()
+    if (knownPlayer && knownPlayer.riotId.toLowerCase() !== riotId.toLowerCase()) {
+      db.insert(playerAliases).values({ riotId: knownPlayer.riotId.toLowerCase(), puuid, lastSeenAt: now() }).onConflictDoNothing().run()
+    }
     db.insert(players)
-      .values({ puuid: account.puuid, riotId, region, isAdmin: riotId.toLowerCase() === config.admin.toLowerCase() })
-      .onConflictDoUpdate({ target: players.puuid, set: { riotId, region } })
+      .values({ puuid, riotId, region, isAdmin })
+      .onConflictDoUpdate({ target: players.puuid, set: { riotId, region, isAdmin } })
       .run()
     db.insert(playerAliases)
-      .values({ riotId: riotId.toLowerCase(), puuid: account.puuid, lastSeenAt: now() })
-      .onConflictDoUpdate({ target: playerAliases.riotId, set: { puuid: account.puuid, lastSeenAt: now() } })
+      .values({ riotId: riotId.toLowerCase(), puuid, lastSeenAt: now() })
+      .onConflictDoUpdate({ target: playerAliases.riotId, set: { puuid, lastSeenAt: now() } })
       .run()
-    enqueueBackfillIfNeeded(db, account.puuid, now)
+    enqueueBackfillIfNeeded(db, puuid, now)
   }
+  return unresolvedRiotIds
 }
 
 /** Queues one backfill for a player not yet backfilled, unless one is already pending/running (a failed one is retried). */
