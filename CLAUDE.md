@@ -44,12 +44,12 @@ GitHub issues (S01–S42 in `raflynatra/fragdex`) are the source of truth for wo
 
 ## Project board
 
-Issues are tracked on the GitHub Project "Fragdex" (`raflynatra` user project #3, `https://github.com/users/raflynatra/projects/3`). Status options: `Todo`, `In Progress`, `Done`.
+Issues are tracked on the GitHub Project "Fragdex" (`raflynatra` user project #3, `https://github.com/users/raflynatra/projects/3`). Status options and ids: `Todo` (`f75ad846`), `In Progress` (`47fc9ee4`), `In Review` (`c9fdd0da`), `Done` (`98236657`).
 
-- The orchestrator moves the card: set `In Progress` when it comments the branch name on the issue. Never set `Done`; the project workflows do that when the PR merges or the issue closes.
-- Move a card with `gh project item-list 3 --owner raflynatra --format json` (find the item id by issue number), then:
-  `gh project item-edit --id <item-id> --project-id PVT_kwHOA4iadM4Bt20D --field-id PVTSSF_lAHOA4iadM4Bt20Dzhr-F70 --single-select-option-id 47fc9ee4`
-- New issues land in the project through the **Auto-add to project** workflow, whose filter is `is:issue is:open`. Set in the web UI only (`gh` can't edit workflows). PRs are deliberately left off: each PR says `Closes #<n>`, so the issue card is the single card per unit of work. Auto-add only catches new or updated items; backfill older ones with `gh project item-add 3 --owner raflynatra --url <issue-url>`.
+- The orchestrator moves the cards: set the issue's card to `In Progress` when it comments the branch name on the issue, and both the issue's and the PR's cards to `In Review` right after `gh pr create` (a draft PR stays `In Progress`; the PR card is added by Auto-add, so look it up by PR number). Never set `Done`; the project workflows do that when the PR merges or the issue closes.
+- Move a card with `gh project item-list 3 --owner raflynatra --format json` (find the item id by issue number), then, with the option id of the target status:
+  `gh project item-edit --id <item-id> --project-id PVT_kwHOA4iadM4Bt20D --field-id PVTSSF_lAHOA4iadM4Bt20Dzhr-F70 --single-select-option-id <option-id>`
+- New issues land in the project through the **Auto-add to project** workflow, whose filter is `is:issue,pr is:open`. Set in the web UI only (`gh` can't edit workflows). PRs are included, so each unit of work has an issue card and a PR card (the PR says `Closes #<n>`). Auto-add only catches new or updated items; backfill older ones with `gh project item-add 3 --owner raflynatra --url <issue-url>`.
 
 ## Commits
 
