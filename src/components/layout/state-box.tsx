@@ -27,13 +27,16 @@ export function LoadingBox({ className }: { className?: string }) {
   )
 }
 
-/** Shared error state: retries by refreshing the route. */
-export function ErrorBox() {
+/**
+ * Shared error state. Retry calls `onRetry` when given (pass the error.tsx boundary's `retry`),
+ * otherwise refreshes the route.
+ */
+export function ErrorBox({ onRetry }: { onRetry?: () => void }) {
   const router = useRouter()
   return (
     <div role="alert" className={cn(boxClassName, "flex items-center justify-between gap-4")}>
       <p>Couldn&apos;t load this. Try again</p>
-      <Button variant="outline" size="sm" onClick={() => router.refresh()}>
+      <Button variant="outline" size="sm" onClick={onRetry ?? (() => router.refresh())}>
         Retry
       </Button>
     </div>
