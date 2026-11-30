@@ -18,7 +18,7 @@ async function ActSelectLoader() {
 
 export function ActSelect() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<span aria-hidden className="block h-7 w-32 rounded-lg border border-input" />}>
       <ActSelectLoader />
     </Suspense>
   )
