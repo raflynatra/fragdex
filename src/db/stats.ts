@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
+import { matchFilter } from "./match-filter"
 import { matches, matchPlayers, players } from "./schema"
 
 export interface TrackedPlayerCard {
@@ -15,11 +16,12 @@ export interface TrackedPlayerCard {
 
 /**
  * One card per active Tracked Player (Admin first) from stored data. Never mixes Modes:
- * only `queueId` Matches count; Remakes (ended by surrender, <= 3 real rounds) and custom Matches are excluded.
+ * only `queueId` Matches in the Act (or all) count; Remakes (ended by surrender, <= 3 real rounds) and custom Matches are excluded.
  */
 export function getTrackedPlayerCards(
   db: ReturnType<typeof openDatabase>["db"],
   queueId: string = "competitive",
+  seasonId: string | "all" | null = "all",
 ): TrackedPlayerCard[] {
   return db
     .select({
@@ -36,12 +38,7 @@ export function getTrackedPlayerCards(
     .leftJoin(matchPlayers, eq(matchPlayers.puuid, players.puuid))
     .leftJoin(
       matches,
-      and(
-        eq(matches.matchId, matchPlayers.matchId),
-        eq(matches.queueId, queueId),
-        eq(matches.isCustom, false),
-        eq(matches.isRemake, false),
-      ),
+      and(eq(matches.matchId, matchPlayers.matchId), matchFilter(queueId, seasonId)),
     )
     .where(eq(players.status, "active"))
     .groupBy(players.puuid)
