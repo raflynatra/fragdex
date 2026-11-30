@@ -113,14 +113,26 @@ describe("config status file", () => {
     const logError = vi.spyOn(console, "error").mockImplementation(() => {})
     writeFileSync(filePath, configFile(["ana#1"]))
     expect(await reconcileConfig(db, henrik, filePath)).toBe(false)
-    expect(readConfigError(statusPath)).toBe("HENRIKDEV_API_KEY is not set")
+    expect(readConfigError(statusPath)).toBe("HENRIKDEV_API_KEY is not set. Add it to .env and restart the worker.")
     getAccount.mockResolvedValue({ puuid: "puuid-1", region: "ap", name: "ana", tag: "1" })
     await reconcileConfig(db, henrik, filePath)
     expect(readConfigError(statusPath)).toBeNull()
     logError.mockRestore()
   })
 
-  it("sets the error when no player resolves, but not when only some do not", async () => {
+  it("does not set the error when every listed player is unresolved but one is already registered", async () => {
+    const { db, filePath, henrik, statusPath } = setupStatusFile({ ana: "puuid-1" })
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    writeFileSync(filePath, configFile(["ana#1"]))
+    await reconcileConfig(db, henrik, filePath)
+    writeFileSync(filePath, configFile(["ghost#1", "phantom#1"]))
+    expect(await reconcileConfig(db, henrik, filePath)).toBe(true)
+    expect(readConfigError(statusPath)).toBeNull()
+    expect(JSON.parse(readFileSync(statusPath, "utf8")).unresolvedRiotIds).toEqual(["ghost#1", "phantom#1"])
+    warn.mockRestore()
+  })
+
+  it("sets the error when no player resolves on a fresh database, but not when only some do not", async () => {
     const { db, filePath, henrik, statusPath } = setupStatusFile({ ana: "puuid-1" })
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     const logError = vi.spyOn(console, "error").mockImplementation(() => {})
