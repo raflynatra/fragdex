@@ -13,7 +13,7 @@ Verified against real responses recorded on 2026-11-27 (`tests/fixtures/henrikde
 - **Surrendered matches pad `rounds[]` with fake `Surrendered` rounds** (a 1–6 surrender had 14 rounds). Rounds played = rounds whose result ≠ `Surrendered`. Use that for ACS/ADR/KAST denominators.
 - `rounds[].ceremony` / `ceremony_player`: `CeremonyClutch`, `CeremonyFlawless`, `CeremonyTeamAce`, `CeremonyCloser`, `CeremonyThrifty`, `CeremonyDefault`, `""`. Riot's own clutch flag — usable for Clutches won.
 - `rounds[].first_blood`, `plant {site, player, round_time_in_ms, location}`, `defuse` present.
-- `rounds[].stats[].damage_events[]`: `player` is the **receiver**; events sum to the dealer's `players[].stats.damage.dealt` (verified 3692 = 3692).
+- `rounds[].stats[].damage_events[]`: `player` is the **receiver**; events sum to the dealer's `players[].stats.damage.dealt`: all events over real Rounds, including friendly and ordinary self damage, minus the one self event of 999 (suicide/environment, `weapon` null). Verified on all 80 player-Match rows in the fixtures.
 - `rounds[].stats[].economy`: `loadout_value`, `remaining`, `weapon`, `armor`.
 - `kills[]`: `round` (0-based), `time_in_round_in_ms`, `killer`, `victim`, `assistants[]`, `location` (= victim position), `player_locations[]` (killer position by puuid), `weapon {id, name, type}` or **null** (environment/spike), `secondary_fire_mode`. **No headshot flag.**
 - Kill distance: map units are **centimetres** (median 17.5 m, max 63 m) → longest kill works.

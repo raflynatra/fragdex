@@ -156,7 +156,7 @@ All Match and rank data comes from the unofficial HenrikDev API, which wraps the
 3. **No headshot flag on kills.** HS% comes from per-player shot counts; there is no HS% per weapon.
 4. `rounds[].result` values seen: `Elimination`, `Defuse`, `Detonate`, `Surrendered` (timer expiry assumed `""`).
 5. `rounds[].ceremony` marks Riot's own `CeremonyClutch`, `CeremonyFlawless`, `CeremonyTeamAce`, `CeremonyThrifty`.
-6. `damage_events[].player` is the **receiver**; events sum to the dealer's `stats.damage.dealt`.
+6. `damage_events[].player` is the **receiver**; events sum to the dealer's `stats.damage.dealt` (all events incl. friendly and ordinary self damage, minus the 999 suicide event).
 7. Kill positions are in centimetres (killer from `player_locations[]`, victim from `location`).
 8. `kills[].weapon` can be null (environment) or an ability (Showstopper, Blade Storm); the Weapons tab keeps `weapon.type === "Weapon"` only.
 9. `kills[].round` is 0-based.

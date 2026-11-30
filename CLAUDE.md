@@ -47,7 +47,9 @@ GitHub issues (S01–S42 in `raflynatra/fragdex`) are the source of truth for wo
 Issues are tracked on the GitHub Project "Fragdex" (`raflynatra` user project #3, `https://github.com/users/raflynatra/projects/3`). Status options and ids: `Todo` (`f75ad846`), `In Progress` (`47fc9ee4`), `In Review` (`c9fdd0da`), `Done` (`98236657`).
 
 - The orchestrator moves the cards: set the issue's card to `In Progress` when it comments the branch name on the issue, and both the issue's and the PR's cards to `In Review` right after `gh pr create` (a draft PR stays `In Progress`; the PR card is added by Auto-add, so look it up by PR number). Never set `Done`; the project workflows do that when the PR merges or the issue closes.
-- Move a card with `gh project item-list 3 --owner raflynatra --format json` (find the item id by issue number), then, with the option id of the target status:
+- Find a card's item id by issue or PR number (always pass `--limit`, the default is 30 and misses cards):
+  `gh project item-list 3 --owner raflynatra --limit 200 --format json -q '.items[]|select(.content.number==<number>)|.id'`
+  If nothing comes back, add it first with `gh project item-add 3 --owner raflynatra --url <issue-or-pr-url>`. Then move it, with the option id of the target status:
   `gh project item-edit --id <item-id> --project-id PVT_kwHOA4iadM4Bt20D --field-id PVTSSF_lAHOA4iadM4Bt20Dzhr-F70 --single-select-option-id <option-id>`
 - New issues land in the project through the **Auto-add to project** workflow, whose filter is `is:issue,pr is:open`. Set in the web UI only (`gh` can't edit workflows). PRs are included, so each unit of work has an issue card and a PR card (the PR says `Closes #<n>`). Auto-add only catches new or updated items; backfill older ones with `gh project item-add 3 --owner raflynatra --url <issue-url>`.
 
