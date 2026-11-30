@@ -1,0 +1,60 @@
+"use client"
+
+import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
+import { requestSync } from "@/app/actions/sync"
+import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
+import type { SyncJobRow } from "@/db/sync-status"
+import { formatAgo, kindLabel } from "@/lib/sync-chip"
+
+type Props = { chipLabel: string; isActive: boolean; recentJobs: SyncJobRow[]; nowMs: number }
+
+export function SyncChip({ chipLabel, isActive, recentJobs, nowMs }: Props) {
+  const router = useRouter()
+  const [isPending, startTransition] = useTransition()
+  const [resultMessage, setResultMessage] = useState("")
+
+  function handleSyncNow() {
+    startTransition(async () => {
+      const { queued } = await requestSync()
+      setResultMessage(queued ? "Sync queued" : "A sync is already queued or running")
+      router.refresh()
+    })
+  }
+
+  return (
+    <Popover>
+      <PopoverTrigger
+        className="flex items-center gap-2 rounded-md px-2 py-1 font-mono text-xs text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label="Sync status"
+      >
+        <span aria-hidden className={`size-2 rounded-full ${isActive ? "animate-pulse bg-primary" : "bg-muted-foreground"}`} />
+        <span role="status" aria-live="polite">{chipLabel}</span>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80">
+        <PopoverTitle>Recent jobs</PopoverTitle>
+        <PopoverDescription className="sr-only">Latest sync and backfill jobs, with a button to sync now.</PopoverDescription>
+        {recentJobs.length === 0 ? (
+          <p className="text-muted-foreground">No jobs yet</p>
+        ) : (
+          <ul className="flex flex-col gap-1 font-mono text-xs">
+            {recentJobs.map((job) => (
+              <li key={job.id} className="flex justify-between gap-2">
+                <span>{kindLabel(job.kind)}</span>
+                <span className={job.status === "failed" ? "text-destructive" : "text-muted-foreground"}>
+                  {job.status}
+                  {job.finishedAt != null && ` · ${formatAgo(job.finishedAt, nowMs)}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Button size="sm" onClick={handleSyncNow} disabled={isPending}>
+          {isPending ? "Queueing…" : "Sync now"}
+        </Button>
+        <p role="status" aria-live="polite" className="min-h-4 text-xs text-muted-foreground">{resultMessage}</p>
+      </PopoverContent>
+    </Popover>
+  )
+}

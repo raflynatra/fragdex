@@ -1,0 +1,27 @@
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import path from "node:path"
+
+/** Cross-process channel: the worker writes its config check result here, the Next.js server reads it (S16). */
+export type ConfigStatus = { error: string | null; unresolvedRiotIds: string[]; checkedAt: number | null }
+
+export function configStatusPath() {
+  return process.env.FRAGDEX_CONFIG_STATUS_PATH ?? "data/config-status.json"
+}
+
+/** Writer for the worker: atomic replace so the reader never sees a half-written file. */
+export function writeConfigStatus(status: ConfigStatus, filePath: string = configStatusPath()) {
+  mkdirSync(path.dirname(filePath), { recursive: true })
+  const tempPath = `${filePath}.tmp`
+  writeFileSync(tempPath, JSON.stringify(status))
+  renameSync(tempPath, filePath)
+}
+
+/** Returns the worker's config error message, or null when there is none (missing/unreadable file = no problem). */
+export function readConfigError(filePath: string = configStatusPath()): string | null {
+  try {
+    const status = JSON.parse(readFileSync(filePath, "utf8")) as Partial<ConfigStatus>
+    return typeof status.error === "string" && status.error ? status.error : null
+  } catch {
+    return null
+  }
+}
