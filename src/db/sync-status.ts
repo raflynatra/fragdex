@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm"
+import { openDatabase } from "@/db/connection"
 import { syncJobs } from "@/db/schema"
 import type { Database } from "@/worker/normalize/raw-store"
 
@@ -25,11 +26,26 @@ export function getSyncStatus(db: Database): SyncStatus {
   const lastSync = db.select({ finishedAt: syncJobs.finishedAt }).from(syncJobs)
     .where(and(eq(syncJobs.kind, "sync"), eq(syncJobs.status, "done"), isNotNull(syncJobs.finishedAt)))
     .orderBy(desc(syncJobs.finishedAt)).get()
-  const newestFinished = db.select().from(syncJobs).where(inArray(syncJobs.status, ["done", "failed"])).orderBy(desc(syncJobs.id)).get()
+  const newestFinished = db.select().from(syncJobs).where(inArray(syncJobs.status, ["done", "failed"])).orderBy(desc(syncJobs.finishedAt), desc(syncJobs.id)).get()
   return {
     recentJobs,
     activeJob,
     lastSyncedAt: lastSync?.finishedAt ?? null,
     failedJob: newestFinished?.status === "failed" ? newestFinished : null,
+  }
+}
+
+/** Header-safe read: any DB problem (unmigrated, missing directory) logs and yields null instead of throwing. */
+export function readSyncStatusSafely(databasePath?: string): SyncStatus | null {
+  try {
+    const { sqlite, db } = openDatabase(databasePath)
+    try {
+      return getSyncStatus(db)
+    } finally {
+      sqlite.close()
+    }
+  } catch (error) {
+    console.error("[sync-status] could not read sync status:", error instanceof Error ? error.message : error)
+    return null
   }
 }

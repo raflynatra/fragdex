@@ -1,13 +1,13 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { readConfigError, writeConfigStatus } from "@/config/config-status"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { syncJobs } from "@/db/schema"
 import { chipText, formatAgo } from "@/lib/sync-chip"
 import { enqueueSyncIfIdle } from "@/worker/sync"
-import { getSyncStatus } from "./sync-status"
+import { getSyncStatus, readSyncStatusSafely } from "./sync-status"
 
 function setup() {
   const { db } = openDatabase(":memory:")
@@ -49,6 +49,43 @@ describe("getSyncStatus", () => {
     expect(getSyncStatus(db).failedJob?.error).toBe("API key missing or invalid")
     db.insert(syncJobs).values({ kind: "sync", status: "done", createdAt: 3, finishedAt: 4 }).run()
     expect(getSyncStatus(db).failedJob).toBeNull()
+  })
+})
+
+describe("failure banner ordering", () => {
+  it("uses finish time, not id: a re-queued backfill finishing later hides an older-finish failure", () => {
+    const db = setup()
+    db.insert(syncJobs).values({ kind: "backfill", puuid: "p", status: "done", createdAt: 1, finishedAt: 500 }).run()
+    db.insert(syncJobs).values({ kind: "sync", status: "failed", error: "boom", createdAt: 2, finishedAt: 100 }).run()
+    expect(getSyncStatus(db).failedJob).toBeNull()
+  })
+})
+
+describe("readSyncStatusSafely", () => {
+  it("returns null for an unmigrated database and a missing path", () => {
+    const directory = mkdtempSync(path.join(tmpdir(), "fragdex-safe-status-"))
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(readSyncStatusSafely(path.join(directory, "empty.db"))).toBeNull()
+      expect(readSyncStatusSafely(path.join(directory, "missing", "x.db"))).toBeNull()
+      expect(errorSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      errorSpy.mockRestore()
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
+  it("does not throw when the rename fails", () => {
+    const directory = mkdtempSync(path.join(tmpdir(), "fragdex-config-status-"))
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      mkdirSync(path.join(directory, "config-status.json")) // a directory at the target makes renameSync fail
+      expect(() => writeConfigStatus({ error: null, unresolvedRiotIds: [], checkedAt: 1 }, path.join(directory, "config-status.json"))).not.toThrow()
+      expect(errorSpy).toHaveBeenCalled()
+    } finally {
+      errorSpy.mockRestore()
+      rmSync(directory, { recursive: true, force: true })
+    }
   })
 })
 

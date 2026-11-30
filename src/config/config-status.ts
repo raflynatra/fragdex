@@ -12,8 +12,13 @@ export function configStatusPath() {
 export function writeConfigStatus(status: ConfigStatus, filePath: string = configStatusPath()) {
   mkdirSync(path.dirname(filePath), { recursive: true })
   const tempPath = `${filePath}.tmp`
-  writeFileSync(tempPath, JSON.stringify(status))
-  renameSync(tempPath, filePath)
+  try {
+    writeFileSync(tempPath, JSON.stringify(status))
+    renameSync(tempPath, filePath)
+  } catch (error) {
+    // Windows can refuse the rename while the reader has the file open; the worker's next reconcile rewrites it.
+    console.error("[config-status] could not write status file:", error instanceof Error ? error.message : error)
+  }
 }
 
 /** Returns the worker's config error message, or null when there is none (missing/unreadable file = no problem). */
