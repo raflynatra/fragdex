@@ -8,7 +8,7 @@ import { getTrackedPlayerCards } from "@/db/stats"
 import { mmrHistory, players, rawMatches, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { matchesSchema } from "@/lib/henrikdev/schemas"
-import { enqueueSyncIfIdle, processNextJob, registerConfigPlayers, startWorkerLoop } from "./sync"
+import { enqueueBackfillIfNeeded, enqueueSyncIfIdle, processNextJob, registerConfigPlayers, startWorkerLoop } from "./sync"
 
 const fixturePath = path.resolve(__dirname, "../../tests/fixtures/henrikdev/matches-v4.json")
 // tests/ is gitignored, so the recorded fixture is absent in CI; the fixture tests skip then.
@@ -39,9 +39,16 @@ function mmrEntry(matchId: string) {
   }
 }
 
-async function registered(henrik: Partial<HenrikClient>) {
+async function registeredWithBackfill(henrik: Partial<HenrikClient>) {
   const context = setup({ getAccount: vi.fn().mockResolvedValue(account("puuid-1")), ...henrik })
   await registerConfigPlayers(context.db, context.henrik, config)
+  return context
+}
+
+// Sync tests ignore the Backfill job that registration queues.
+async function registered(henrik: Partial<HenrikClient>) {
+  const context = await registeredWithBackfill(henrik)
+  context.db.delete(syncJobs).run()
   return context
 }
 
@@ -164,6 +171,121 @@ describe.skipIf(!hasFixture)("Sync with recorded Matches", () => {
     enqueueSyncIfIdle(db)
     await processNextJob(db, henrik)
     expect(getMatches).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe("Backfill jobs", () => {
+  const fakeMatch = (matchId: string) => ({ metadata: { match_id: matchId } })
+
+  it("queues exactly one backfill per new player, even when registered again", async () => {
+    const { db, henrik } = await registeredWithBackfill({})
+    await registerConfigPlayers(db, henrik, config)
+    expect(db.select().from(syncJobs).all()).toMatchObject([{ kind: "backfill", puuid: "puuid-1", status: "pending" }])
+  })
+
+  it("pages until an empty page, saves the cursor and sets the done time", async () => {
+    const getMatches = vi.fn().mockResolvedValue([])
+    const { db, henrik } = await registeredWithBackfill({ getMatches })
+    await processNextJob(db, henrik, () => 5)
+    expect(getMatches).toHaveBeenCalledWith("ap", "puuid-1", { size: 10, start: 0 })
+    expect(db.select().from(syncJobs).get()).toMatchObject({ status: "done", progress: { page: 0, matchesSaved: 0 }, finishedAt: 5 })
+    expect(db.select().from(players).get()).toMatchObject({ backfillDoneAt: 5 })
+    expect(enqueueBackfillIfNeeded(db, "puuid-1")).toBe(false)
+  })
+
+  it("a failed backfill resumes at the saved cursor via a new job", async () => {
+    const getMatches = vi.fn().mockRejectedValue(new Error("upstream down"))
+    const { db, henrik } = await registeredWithBackfill({ getMatches })
+    db.update(players).set({ backfillCursor: 30 }).run()
+    await processNextJob(db, henrik)
+    expect(db.select().from(syncJobs).get()).toMatchObject({ status: "failed", error: "upstream down" })
+    expect(getMatches).toHaveBeenLastCalledWith("ap", "puuid-1", { size: 10, start: 30 })
+    expect(enqueueBackfillIfNeeded(db, "puuid-1")).toBe(true)
+  })
+
+  it("the worker loop resets a running backfill to pending and finishes it", async () => {
+    vi.useFakeTimers()
+    try {
+      const { db, henrik } = await registeredWithBackfill({ getMatches: vi.fn().mockResolvedValue([]), getMmrHistory: vi.fn().mockResolvedValue({ history: [] }) })
+      db.update(syncJobs).set({ status: "running" }).run()
+      const stop = startWorkerLoop(db, henrik)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(db.select().from(syncJobs).all().map((job) => [job.kind, job.status])).toEqual([["backfill", "done"], ["sync", "done"]])
+      stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("claims a pending Sync before an older pending Backfill", async () => {
+    const { db, henrik } = await registeredWithBackfill({ getMatches: vi.fn().mockResolvedValue([]), getMmrHistory: vi.fn().mockResolvedValue({ history: [] }) })
+    enqueueSyncIfIdle(db)
+    await processNextJob(db, henrik)
+    expect(db.select().from(syncJobs).all().map((job) => [job.kind, job.status])).toEqual([["backfill", "pending"], ["sync", "done"]])
+  })
+
+  it("advances one page per claim, resumes at the cursor and keeps exactly one open backfill", async () => {
+    const pages = [[fakeMatch("k1")], [fakeMatch("k2")], []]
+    const getMatches = vi.fn().mockImplementation(async () => pages.shift() ?? [])
+    const { db, henrik } = await registeredWithBackfill({ getMatches })
+    // Already-known Matches, so the pages need no recorded fixture.
+    for (const matchId of ["k1", "k2"]) db.insert(rawMatches).values({ matchId, apiVersion: "v4", fetchedAt: 1, jsonGzip: Buffer.from("x") }).run()
+    const backfillJobs = () => db.select().from(syncJobs).all().filter((job) => job.kind === "backfill")
+    db.update(players).set({ backfillCursor: 20 }).run()
+
+    await processNextJob(db, henrik)
+    expect(getMatches).toHaveBeenLastCalledWith("ap", "puuid-1", { size: 10, start: 20 })
+    expect(backfillJobs()).toMatchObject([{ status: "pending", progress: { page: 2, matchesSaved: 0 } }])
+    expect(db.select().from(players).get()).toMatchObject({ backfillCursor: 30, backfillDoneAt: null })
+    expect(enqueueBackfillIfNeeded(db, "puuid-1")).toBe(false)
+
+    await processNextJob(db, henrik)
+    expect(getMatches).toHaveBeenLastCalledWith("ap", "puuid-1", { size: 10, start: 30 })
+    expect(backfillJobs()).toHaveLength(1)
+
+    await processNextJob(db, henrik)
+    expect(getMatches).toHaveBeenLastCalledWith("ap", "puuid-1", { size: 10, start: 40 })
+    expect(backfillJobs()).toMatchObject([{ status: "done" }])
+    expect(db.select().from(players).get()!.backfillDoneAt).not.toBeNull()
+    expect(await processNextJob(db, henrik)).toBe(false)
+  })
+
+  it("a failed backfill gets a new job from the timer path", async () => {
+    vi.useFakeTimers()
+    try {
+      const { db, henrik } = await registeredWithBackfill({ getMatches: vi.fn().mockRejectedValue(new Error("down")) })
+      await processNextJob(db, henrik)
+      const stop = startWorkerLoop(db, henrik, { pollMs: 1e9 })
+      await vi.advanceTimersByTimeAsync(30 * 60_000)
+      expect(db.select().from(syncJobs).all().filter((job) => job.kind === "backfill").map((job) => job.status)).toEqual(["failed", "pending"])
+      stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a malformed Match fails the backfill and leaves no raw row", async () => {
+    const { db, henrik } = await registeredWithBackfill({ getMatches: vi.fn().mockResolvedValue([fakeMatch("bad")]) })
+    await processNextJob(db, henrik)
+    expect(db.select().from(rawMatches).all()).toHaveLength(0)
+    expect(db.select().from(syncJobs).get()).toMatchObject({ status: "failed" })
+  })
+})
+
+describe.skipIf(!hasFixture)("Backfill with recorded Matches", () => {
+  it("saves each page, advances the cursor, records progress and stops at an empty page", async () => {
+    const pages = [
+      Array.from({ length: 10 }, (_, index) => ({ ...fixtureMatch, metadata: { ...fixtureMatch.metadata, match_id: `bf-${index}` } })),
+      Array.from({ length: 3 }, (_, index) => ({ ...fixtureMatch, metadata: { ...fixtureMatch.metadata, match_id: `bf-x${index}` } })),
+      [],
+    ]
+    const getMatches = vi.fn().mockImplementation(async () => pages.shift() ?? [])
+    const { db, henrik } = await registeredWithBackfill({ getAccount: vi.fn().mockResolvedValue(account(trackedPlayer.puuid)), getMatches })
+    while (await processNextJob(db, henrik));
+    expect(getMatches.mock.calls.map((call) => call[2].start)).toEqual([0, 10, 20])
+    expect(db.select().from(players).get()).toMatchObject({ backfillCursor: 20 })
+    expect(db.select().from(syncJobs).get()).toMatchObject({ status: "done", progress: { page: 2, matchesSaved: 13 } })
+    expect(db.select().from(players).get()!.backfillDoneAt).not.toBeNull()
   })
 })
 

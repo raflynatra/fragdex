@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm"
+import { and, asc, desc, eq, inArray } from "drizzle-orm"
 import type { TrackedPlayersConfig } from "@/config/tracked-players"
 import { mmrHistory, playerAliases, players, rawMatches, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
@@ -6,14 +6,14 @@ import { normalizeMatch } from "./normalize/normalize"
 import { storeRawMatch, type Database } from "./normalize/raw-store"
 
 const PAGE_SIZE = 10
-// ponytail: cap exists until Backfill (T6.3/S07) owns deep history.
+// Kept at 3: Backfill owns deep history.
 export const MAX_SYNC_PAGES = 3
 export const SYNC_INTERVAL_MS = 30 * 60_000 // A-7
 export const JOB_POLL_MS = 2_000 // A-7
 
 /**
  * Resolves every configured player to a PUUID and upserts player + alias rows.
- * ponytail: no rename/removal reconcile or backfill job; add with T6.2/T6.3.
+ * Queues a Backfill for each player not yet backfilled. ponytail: no rename/removal reconcile; add with T6.2.
  */
 export async function registerConfigPlayers(db: Database, henrik: HenrikClient, config: TrackedPlayersConfig, now: () => number = Date.now) {
   for (const { riotId, region } of config.players) {
@@ -27,7 +27,19 @@ export async function registerConfigPlayers(db: Database, henrik: HenrikClient, 
       .values({ riotId: riotId.toLowerCase(), puuid: account.puuid, lastSeenAt: now() })
       .onConflictDoUpdate({ target: playerAliases.riotId, set: { puuid: account.puuid, lastSeenAt: now() } })
       .run()
+    enqueueBackfillIfNeeded(db, account.puuid, now)
   }
+}
+
+/** Queues one backfill for a player not yet backfilled, unless one is already pending/running (a failed one is retried). */
+export function enqueueBackfillIfNeeded(db: Database, puuid: string, now: () => number = Date.now) {
+  const player = db.select().from(players).where(eq(players.puuid, puuid)).get()
+  if (!player || player.backfillDoneAt != null) return false
+  const open = db.select({ id: syncJobs.id }).from(syncJobs)
+    .where(and(eq(syncJobs.kind, "backfill"), eq(syncJobs.puuid, puuid), inArray(syncJobs.status, ["pending", "running"]))).get()
+  if (open) return false
+  db.insert(syncJobs).values({ kind: "backfill", puuid, status: "pending", createdAt: now() }).run()
+  return true
 }
 
 /** Inserts a pending sync row unless a pending/running one exists. Returns whether it queued. */
@@ -39,27 +51,33 @@ export function enqueueSyncIfIdle(db: Database, now: () => number = Date.now) {
   return true
 }
 
+/** Fetches one page and saves its unknown Matches (raw + derived). Returns the page and which ids were already known. */
+async function savePage(db: Database, henrik: HenrikClient, player: typeof players.$inferSelect, start: number, now: () => number, progress: { page: number; matchesSaved: number }) {
+  const fetchedMatches = await henrik.getMatches(player.region, player.puuid, { size: PAGE_SIZE, start })
+  const matchIds = fetchedMatches.map((fetchedMatch) => fetchedMatch.metadata.match_id)
+  const knownIds = new Set(
+    matchIds.length ? db.select({ id: rawMatches.matchId }).from(rawMatches).where(inArray(rawMatches.matchId, matchIds)).all().map((row) => row.id) : [],
+  )
+  for (const fetchedMatch of fetchedMatches) {
+    const matchId = fetchedMatch.metadata.match_id
+    if (knownIds.has(matchId)) continue
+    storeRawMatch(db, matchId, fetchedMatch, now())
+    try {
+      normalizeMatch(db, matchId)
+    } catch (error) {
+      // A stored-but-unnormalized Match would look "known" next Sync and never be derived; drop it so it is retried.
+      db.delete(rawMatches).where(eq(rawMatches.matchId, matchId)).run()
+      throw error
+    }
+    progress.matchesSaved++
+  }
+  return { fetchedMatches, matchIds, knownIds }
+}
+
 /** Syncs one player: pages matches until a page holds only known Matches, then appends MMR rows. */
 async function syncPlayer(db: Database, henrik: HenrikClient, player: typeof players.$inferSelect, jobId: number, now: () => number, progress: { page: number; matchesSaved: number }) {
   for (let page = 0; page < MAX_SYNC_PAGES; page++) {
-    const fetchedMatches = await henrik.getMatches(player.region, player.puuid, { size: PAGE_SIZE, start: page * PAGE_SIZE })
-    const matchIds = fetchedMatches.map((fetchedMatch) => fetchedMatch.metadata.match_id)
-    const knownIds = new Set(
-      matchIds.length ? db.select({ id: rawMatches.matchId }).from(rawMatches).where(inArray(rawMatches.matchId, matchIds)).all().map((row) => row.id) : [],
-    )
-    for (const fetchedMatch of fetchedMatches) {
-      const matchId = fetchedMatch.metadata.match_id
-      if (knownIds.has(matchId)) continue
-      storeRawMatch(db, matchId, fetchedMatch, now())
-      try {
-        normalizeMatch(db, matchId)
-      } catch (error) {
-        // A stored-but-unnormalized Match would look "known" next Sync and never be derived; drop it so it is retried.
-        db.delete(rawMatches).where(eq(rawMatches.matchId, matchId)).run()
-        throw error
-      }
-      progress.matchesSaved++
-    }
+    const { fetchedMatches, matchIds, knownIds } = await savePage(db, henrik, player, page * PAGE_SIZE, now, progress)
     progress.page = page
     db.update(syncJobs).set({ progress: { ...progress } }).where(eq(syncJobs.id, jobId)).run()
     if (fetchedMatches.length < PAGE_SIZE || matchIds.every((matchId) => knownIds.has(matchId))) break
@@ -101,25 +119,60 @@ export async function runSyncJob(db: Database, henrik: HenrikClient, jobId: numb
   }
 }
 
-/** Claims the oldest pending sync job (set running) and runs it. Returns false when none is pending. */
+/**
+ * Runs one claimed backfill job: fetches one page of older Matches at the saved cursor, saves the cursor and
+ * re-queues itself; an empty page sets the done time. On error the job fails with the cursor kept.
+ * ponytail: cursor is an offset; Matches played mid-Backfill shift pages, but repeats are skipped as known.
+ */
+export async function runBackfillJob(db: Database, henrik: HenrikClient, jobId: number, now: () => number = Date.now) {
+  const job = db.select().from(syncJobs).where(eq(syncJobs.id, jobId)).get()!
+  const progress = { page: 0, matchesSaved: job.progress?.matchesSaved ?? 0 }
+  try {
+    const player = db.select().from(players).where(eq(players.puuid, job.puuid ?? "")).get()
+    if (!player) throw new Error("backfill job has no player")
+    let start = player.backfillCursor ?? 0
+    progress.page = start / PAGE_SIZE
+    const { fetchedMatches } = await savePage(db, henrik, player, start, now, progress)
+    if (fetchedMatches.length) {
+      // Yield after one page: back to pending (same row, so still one open job) so a pending Sync can run between pages.
+      // Terminates: the cursor grows each claim until the API returns an empty page.
+      start += PAGE_SIZE
+      db.update(players).set({ backfillCursor: start }).where(eq(players.puuid, player.puuid)).run()
+      db.update(syncJobs).set({ status: "pending", progress: { ...progress } }).where(eq(syncJobs.id, jobId)).run()
+      return
+    }
+    db.update(players).set({ backfillDoneAt: now() }).where(eq(players.puuid, player.puuid)).run()
+    db.update(syncJobs).set({ status: "done", progress, finishedAt: now() }).where(eq(syncJobs.id, jobId)).run()
+    // Q4, observation only: how deep the API served before running dry.
+    console.log(`[worker] backfill depth for ${player.riotId}: ${start} Matches paged, ${progress.matchesSaved} saved`)
+  } catch (error) {
+    db.update(syncJobs)
+      .set({ status: "failed", error: error instanceof Error ? error.message : String(error), finishedAt: now() })
+      .where(eq(syncJobs.id, jobId))
+      .run()
+  }
+}
+
+/** Claims a pending job (set running) and runs it: Syncs first ("sync" > "backfill", so kind desc), oldest first within a kind. Returns false when none is pending. */
 export async function processNextJob(db: Database, henrik: HenrikClient, now: () => number = Date.now) {
-  const pending = db.select({ id: syncJobs.id }).from(syncJobs)
-    .where(and(eq(syncJobs.kind, "sync"), eq(syncJobs.status, "pending"))).orderBy(asc(syncJobs.createdAt), asc(syncJobs.id)).get()
+  const pending = db.select({ id: syncJobs.id, kind: syncJobs.kind }).from(syncJobs)
+    .where(and(inArray(syncJobs.kind, ["sync", "backfill"]), eq(syncJobs.status, "pending"))).orderBy(desc(syncJobs.kind), asc(syncJobs.createdAt), asc(syncJobs.id)).get()
   if (!pending) return false
   db.update(syncJobs).set({ status: "running" }).where(eq(syncJobs.id, pending.id)).run()
-  await runSyncJob(db, henrik, pending.id, now)
+  await (pending.kind === "backfill" ? runBackfillJob : runSyncJob)(db, henrik, pending.id, now)
   return true
 }
 
 /**
  * Worker loop: polls for jobs every 2 s and queues a Sync at start and every 30 min. Jobs run one at a time.
  * Rows left "running" by a crashed worker are failed first so they do not block queuing.
- * ponytail: backfill/purge jobs are not claimed here; add with T6.3/T6.5.
+ * A backfill left "running" is reset to pending so it resumes at its saved cursor. Purge jobs are not claimed.
  */
 export function startWorkerLoop(db: Database, henrik: HenrikClient, options: { pollMs?: number; intervalMs?: number; now?: () => number } = {}) {
   const { pollMs = JOB_POLL_MS, intervalMs = SYNC_INTERVAL_MS, now = Date.now } = options
   db.update(syncJobs).set({ status: "failed", error: "worker restarted", finishedAt: now() })
     .where(and(eq(syncJobs.kind, "sync"), eq(syncJobs.status, "running"))).run()
+  db.update(syncJobs).set({ status: "pending" }).where(and(eq(syncJobs.kind, "backfill"), eq(syncJobs.status, "running"))).run()
   enqueueSyncIfIdle(db, now)
   let busy = false
   const pollTimer = setInterval(async () => {
@@ -133,7 +186,11 @@ export function startWorkerLoop(db: Database, henrik: HenrikClient, options: { p
       busy = false
     }
   }, pollMs)
-  const syncTimer = setInterval(() => enqueueSyncIfIdle(db, now), intervalMs)
+  const syncTimer = setInterval(() => {
+    enqueueSyncIfIdle(db, now)
+    // Retries a failed Backfill without a restart.
+    for (const player of db.select({ puuid: players.puuid }).from(players).where(eq(players.status, "active")).all()) enqueueBackfillIfNeeded(db, player.puuid, now)
+  }, intervalMs)
   return () => {
     clearInterval(pollTimer)
     clearInterval(syncTimer)
