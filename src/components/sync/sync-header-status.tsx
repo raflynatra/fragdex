@@ -28,7 +28,7 @@ async function SyncBannerLoader() {
   const messages: string[] = []
   if (status?.failedJob) messages.push(`${kindLabel(status.failedJob.kind)} failed: ${status.failedJob.error ?? "unknown error"}`)
   const configError = readConfigError()
-  if (configError) messages.push(`Invalid config: ${configError}`)
+  if (configError) messages.push(`Setup problem: ${configError}`)
   return messages.length ? <SyncBanner messages={messages} /> : null
 }
 
