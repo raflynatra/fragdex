@@ -22,7 +22,16 @@ export function configPath() {
   return process.env.FRAGDEX_CONFIG_PATH ?? "tracked-players.json"
 }
 
-/** Reads and validates the config file; throws on a missing, malformed or invalid file. */
+/** Reads and validates the config file; throws a readable error naming the file for a missing, malformed or invalid file. */
 export function loadTrackedPlayersConfig(filePath: string = configPath()): TrackedPlayersConfig {
-  return trackedPlayersConfigSchema.parse(JSON.parse(readFileSync(filePath, "utf8")))
+  const hint = "Copy tracked-players.example.json to tracked-players.json (or set FRAGDEX_CONFIG_PATH) and fill in your players."
+  let rawConfig: unknown
+  try {
+    rawConfig = JSON.parse(readFileSync(filePath, "utf8"))
+  } catch (error) {
+    throw new Error(`Tracked players config "${filePath}" is missing or not valid JSON (${error instanceof Error ? error.message : error}). ${hint}`)
+  }
+  const parsedConfig = trackedPlayersConfigSchema.safeParse(rawConfig)
+  if (!parsedConfig.success) throw new Error(`Tracked players config "${filePath}" is invalid: ${parsedConfig.error.message}. ${hint}`)
+  return parsedConfig.data
 }
