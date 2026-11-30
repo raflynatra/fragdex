@@ -57,6 +57,7 @@ export const matchSchema = z.object({
       damage: z.object({ dealt: z.number(), received: z.number() }),
     }),
     behavior: z.object({ afk_rounds: z.number() }),
+    performance: z.object({ score: z.number().nullable() }).nullish(), // absent before 13.06
   })),
   rounds: z.array(z.object({
     id: z.number(),
