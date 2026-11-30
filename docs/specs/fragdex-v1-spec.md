@@ -72,7 +72,7 @@ Requirement IDs FR-1..FR-11 map to features F1..F11. Detail lives in the feature
 Server-only query layer `[AC] 3.5`, computed at request time per Mode and Act: `getProfileSummary`, `getAgentStats`, `getMapStats`, `getWeaponStats`, `getTeammateStats`, `getMatchHistory`, `getMatchDetail`, `getDirectory`, `getAwards`, `getRecords`, `getCompare`, `getSyncStatus`, with `filter = { queueId, seasonId | "all" }`. Formulas in section 7.
 
 ### FR-5 App shell (F5)
-- Sticky header: logo "FRAGDEX" with tagline "Valorant squad stats", nav (Home, Squad only), Mode select, Act select, sync chip with popover (recent jobs and "Sync now"), Admin avatar with rank badge. No search in v1.
+- Sticky header: logo "FRAGDEX" with tagline "Valorant squad stats", nav (Home, Squad only), Mode select, Act select, sync chip with popover (recent jobs and "Sync now"), Admin avatar. No search in v1.
 - Failure banner under the header only when a job failed. Tab title "Fragdex · Valorant squad stats". Footer: Riot "isn't endorsed by Riot Games" notice naming Fragdex, plus "Data: HenrikDev · Assets: valorant-api.com".
 - Mode and Act live in the URL (`mode`, `act`; `act=all` is All-time) and are carried across links. Defaults: `competitive`; newest Act with at least 1 non-Excluded Match.
 - Live refresh: poll the latest job time every 10 s; on change `router.refresh()` keeping scroll and tab.

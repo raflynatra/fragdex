@@ -1,0 +1,20 @@
+import Link from "next/link"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { HeaderNav } from "./header-nav"
+
+export function SiteHeader() {
+  return (
+    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-6">
+        <Link href="/" className="flex items-baseline gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span className="font-display text-xl font-bold tracking-wider">FRAGDEX</span>
+          <span className="hidden text-xs text-muted-foreground sm:inline">Valorant squad stats</span>
+        </Link>
+        <HeaderNav />
+        <Avatar className="ml-auto" role="img" aria-label="Admin">
+          <AvatarFallback>A</AvatarFallback>
+        </Avatar>
+      </div>
+    </header>
+  )
+}
