@@ -1,16 +1,17 @@
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
+import { eq } from "drizzle-orm"
 import { describe, expect, it, vi } from "vitest"
 import { loadTrackedPlayersConfig, trackedPlayersConfigSchema } from "@/config/tracked-players"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { getTrackedPlayerCards } from "@/db/stats"
-import { players, rawMatches, syncJobs } from "@/db/schema"
+import { mmrHistory, players, rawMatches, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { matchesSchema } from "@/lib/henrikdev/schemas"
-import { runTracerSync } from "./sync"
+import { enqueueSyncIfIdle, processNextJob, registerConfigPlayers, startWorkerLoop } from "./sync"
 
 const fixturePath = path.resolve(__dirname, "../../tests/fixtures/henrikdev/matches-v4.json")
-// tests/ is gitignored, so the recorded fixture is absent in CI; the runTracerSync tests skip then.
+// tests/ is gitignored, so the recorded fixture is absent in CI; the fixture tests skip then.
 const hasFixture = existsSync(fixturePath)
 const fixtureMatches = hasFixture ? matchesSchema.parse(JSON.parse(readFileSync(fixturePath, "utf8"))).data : []
 // A normal 2-Team, 18-round Match from the fixture; the tracked player is its first player.
@@ -27,42 +28,142 @@ function setup(henrik: Partial<HenrikClient>) {
   return { db, henrik: henrik as HenrikClient }
 }
 
-describe.skipIf(!hasFixture)("runTracerSync", () => {
-  it("saves raw + derived rows and marks the job done; card shows hand-computed ACS and K/D", async () => {
-    const getMatches = vi.fn().mockResolvedValue([fixtureMatch])
-    const { db, henrik } = setup({
-      getAccount: vi.fn().mockResolvedValue({ puuid: trackedPlayer.puuid, region: "ap", name: "Player1", tag: "1001" }),
-      getMatches,
-    })
-    const jobId = await runTracerSync(db, henrik, config)
+const account = (puuid: string) => ({ puuid, region: "ap", name: "Player1", tag: "1001" })
 
+function mmrEntry(matchId: string) {
+  return {
+    match_id: matchId, rr: 50, last_change: 20, rr_before_update: 30, elo: 1050,
+    tier: { id: 12, name: "Gold 1" }, tier_before_update: { id: 12, name: "Gold 1" },
+    season: { id: "s1", short: "e1a1" }, date: "2026-01-01T00:00:00Z", map: { id: "m", name: "Ascent" },
+    queue_id: "competitive", is_placement_match: false, afk_penalty: 0, rr_penalty: 0, refunded_rr: 0,
+  }
+}
+
+async function registered(henrik: Partial<HenrikClient>) {
+  const context = setup({ getAccount: vi.fn().mockResolvedValue(account("puuid-1")), ...henrik })
+  await registerConfigPlayers(context.db, context.henrik, config)
+  return context
+}
+
+describe("Sync jobs", () => {
+  it("MMR rows accumulate beyond the newest 20 and re-running adds no duplicates", async () => {
+    const histories = [
+      Array.from({ length: 20 }, (_, index) => mmrEntry(`m${index}`)),
+      Array.from({ length: 20 }, (_, index) => mmrEntry(`m${index + 10}`)), // 10 overlap, 10 new
+    ]
+    const getMmrHistory = vi.fn().mockImplementation(async () => ({ history: histories.shift() ?? [] }))
+    const { db, henrik } = await registered({ getMatches: vi.fn().mockResolvedValue([]), getMmrHistory })
+
+    expect(enqueueSyncIfIdle(db)).toBe(true)
+    await processNextJob(db, henrik)
+    expect(db.select().from(mmrHistory).all()).toHaveLength(20)
+    enqueueSyncIfIdle(db)
+    await processNextJob(db, henrik)
+    expect(db.select().from(mmrHistory).all()).toHaveLength(30)
+    expect(db.select().from(syncJobs).all().map((job) => job.status)).toEqual(["done", "done"])
+  })
+
+  it("queues only one open sync, and a failed job is followed by a new pending row", async () => {
+    const { db, henrik } = await registered({ getMatches: vi.fn().mockRejectedValue(new Error("upstream down")) })
+    expect(enqueueSyncIfIdle(db)).toBe(true)
+    expect(enqueueSyncIfIdle(db)).toBe(false)
+    await processNextJob(db, henrik)
+    expect(db.select().from(syncJobs).get()).toMatchObject({ status: "failed", error: "upstream down" })
+    expect(enqueueSyncIfIdle(db)).toBe(true)
+    expect(db.select().from(syncJobs).where(eq(syncJobs.status, "pending")).all()).toHaveLength(1)
+  })
+
+  it("a Match whose normalize throws leaves no raw row, so the next Sync retries it", async () => {
+    const malformedMatch = { metadata: { match_id: "bad" } } // fails matchSchema in normalizeMatch
+    const { db, henrik } = await registered({ getMatches: vi.fn().mockResolvedValue([malformedMatch]), getMmrHistory: vi.fn().mockResolvedValue({ history: [] }) })
+    for (let attempt = 0; attempt < 2; attempt++) {
+      enqueueSyncIfIdle(db)
+      await processNextJob(db, henrik)
+      expect(db.select().from(rawMatches).all()).toHaveLength(0)
+    }
+    // Failing twice (not "done" with 0 saved) proves the second Sync did not skip the Match as known.
+    expect(db.select().from(syncJobs).all().map((job) => job.status)).toEqual(["failed", "failed"])
+  })
+
+  it("processNextJob returns false when nothing is pending", async () => {
+    const { db, henrik } = await registered({})
+    expect(await processNextJob(db, henrik)).toBe(false)
+  })
+
+  it("the worker loop queues a Sync at start and picks up a hand-inserted job within 2 s", async () => {
+    vi.useFakeTimers()
+    try {
+      const { db, henrik } = await registered({ getMatches: vi.fn().mockResolvedValue([]), getMmrHistory: vi.fn().mockResolvedValue({ history: [] }) })
+      const stop = startWorkerLoop(db, henrik)
+      expect(db.select().from(syncJobs).all()).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(db.select().from(syncJobs).get()).toMatchObject({ status: "done" })
+
+      db.insert(syncJobs).values({ kind: "sync", status: "pending", createdAt: Date.now() }).run()
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(db.select().from(syncJobs).all().map((job) => job.status)).toEqual(["done", "done"])
+      stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe.skipIf(!hasFixture)("Sync with recorded Matches", () => {
+  it("saves raw + derived rows; a second run inserts no duplicates; card shows hand-computed ACS and K/D", async () => {
+    const getMatches = vi.fn().mockResolvedValue([fixtureMatch])
+    const { db, henrik } = await registered({
+      getAccount: vi.fn().mockResolvedValue(account(trackedPlayer.puuid)),
+      getMatches,
+      getMmrHistory: vi.fn().mockResolvedValue({ history: [] }),
+    })
+    enqueueSyncIfIdle(db)
+    await processNextJob(db, henrik)
+    // 1 Match < page size: one page only.
+    expect(getMatches).toHaveBeenCalledTimes(1)
     expect(getMatches).toHaveBeenCalledWith("ap", trackedPlayer.puuid, { size: 10, start: 0 })
-    expect(db.select().from(syncJobs).get()).toMatchObject({ id: jobId, status: "done", progress: { page: 0, matchesSaved: 1 } })
+    expect(db.select().from(syncJobs).get()).toMatchObject({ status: "done", progress: { page: 0, matchesSaved: 1 } })
     expect(db.select().from(rawMatches).all()).toHaveLength(1)
     expect(db.select().from(players).get()).toMatchObject({ riotId: "Player1#1001", isAdmin: true })
+
+    enqueueSyncIfIdle(db)
+    await processNextJob(db, henrik)
+    expect(db.select().from(rawMatches).all()).toHaveLength(1)
+    expect(db.select().from(syncJobs).all()[1]).toMatchObject({ status: "done", progress: { matchesSaved: 0 } })
 
     // Hand-computed from the raw JSON: score 2691 / 18 rounds = 149.5; kills 8 / deaths 14.
     expect(trackedPlayer.stats).toMatchObject({ score: 2691, kills: 8, deaths: 14 })
     const [card] = getTrackedPlayerCards(db)
     expect(card).toMatchObject({ riotId: "Player1#1001", acs: 149.5, kd: 8 / 14, matchCount: 1 })
-  })
-
-  it("marks the job failed when the fetch throws", async () => {
-    const { db, henrik } = setup({
-      getAccount: vi.fn().mockResolvedValue({ puuid: "x", region: "ap", name: "Player1", tag: "1001" }),
-      getMatches: vi.fn().mockRejectedValue(new Error("upstream down")),
-    })
-    await runTracerSync(db, henrik, config)
-    expect(db.select().from(syncJobs).get()).toMatchObject({ status: "failed", error: "upstream down" })
-  })
-
-  it("excludes other Modes from the card", async () => {
-    const { db, henrik } = setup({
-      getAccount: vi.fn().mockResolvedValue({ puuid: trackedPlayer.puuid, region: "ap", name: "Player1", tag: "1001" }),
-      getMatches: vi.fn().mockResolvedValue([fixtureMatch]),
-    })
-    await runTracerSync(db, henrik, config)
     expect(getTrackedPlayerCards(db, "unrated")[0]).toMatchObject({ acs: null, kd: null, matchCount: 0 })
+  })
+
+  it("keeps paging while a full page has unknown Matches and stops at a page of known ones", async () => {
+    const getMatches = vi.fn().mockResolvedValue(Array.from({ length: 10 }, () => fixtureMatch))
+    const { db, henrik } = await registered({
+      getAccount: vi.fn().mockResolvedValue(account(trackedPlayer.puuid)),
+      getMatches,
+      getMmrHistory: vi.fn().mockResolvedValue({ history: [] }),
+    })
+    // Page 0 is full and unknown; page 1 returns the same id, now known -> exactly 2 pages.
+    enqueueSyncIfIdle(db)
+    await processNextJob(db, henrik)
+    expect(getMatches).toHaveBeenCalledTimes(2)
+  })
+
+  it("caps paging at 3 pages per player even when every page is full and unknown", async () => {
+    let nextId = 0
+    const getMatches = vi.fn().mockImplementation(async () => Array.from({ length: 10 }, () => (
+      { ...fixtureMatch, metadata: { ...fixtureMatch.metadata, match_id: `cap-${nextId++}` } }
+    )))
+    const { db, henrik } = await registered({
+      getAccount: vi.fn().mockResolvedValue(account(trackedPlayer.puuid)),
+      getMatches,
+      getMmrHistory: vi.fn().mockResolvedValue({ history: [] }),
+    })
+    enqueueSyncIfIdle(db)
+    await processNextJob(db, henrik)
+    expect(getMatches).toHaveBeenCalledTimes(3)
   })
 })
 
