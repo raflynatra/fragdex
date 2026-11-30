@@ -49,7 +49,13 @@ async function syncPlayer(db: Database, henrik: HenrikClient, player: typeof pla
       const matchId = fetchedMatch.metadata.match_id
       if (knownIds.has(matchId)) continue
       storeRawMatch(db, matchId, fetchedMatch, now())
-      normalizeMatch(db, matchId)
+      try {
+        normalizeMatch(db, matchId)
+      } catch (error) {
+        // A stored-but-unnormalized Match would look "known" next Sync and never be derived; drop it so it is retried.
+        db.delete(rawMatches).where(eq(rawMatches.matchId, matchId)).run()
+        throw error
+      }
       progress.matchesSaved++
     }
     progress.page = page

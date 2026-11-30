@@ -73,6 +73,18 @@ describe("Sync jobs", () => {
     expect(db.select().from(syncJobs).where(eq(syncJobs.status, "pending")).all()).toHaveLength(1)
   })
 
+  it("a Match whose normalize throws leaves no raw row, so the next Sync retries it", async () => {
+    const malformedMatch = { metadata: { match_id: "bad" } } // fails matchSchema in normalizeMatch
+    const { db, henrik } = await registered({ getMatches: vi.fn().mockResolvedValue([malformedMatch]), getMmrHistory: vi.fn().mockResolvedValue({ history: [] }) })
+    for (let attempt = 0; attempt < 2; attempt++) {
+      enqueueSyncIfIdle(db)
+      await processNextJob(db, henrik)
+      expect(db.select().from(rawMatches).all()).toHaveLength(0)
+    }
+    // Failing twice (not "done" with 0 saved) proves the second Sync did not skip the Match as known.
+    expect(db.select().from(syncJobs).all().map((job) => job.status)).toEqual(["failed", "failed"])
+  })
+
   it("processNextJob returns false when nothing is pending", async () => {
     const { db, henrik } = await registered({})
     expect(await processNextJob(db, henrik)).toBe(false)
