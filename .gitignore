@@ -54,3 +54,4 @@ tests/
 
 # real tracked players config (copy from tracked-players.example.json)
 /tracked-players.json
+/data/
