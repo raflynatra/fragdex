@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { SyncHeaderBanner, SyncHeaderChip } from "@/components/sync/sync-header-status"
+import { ActSelect } from "./act-select"
 import { HeaderNav } from "./header-nav"
 
 export function SiteHeader() {
@@ -12,6 +13,7 @@ export function SiteHeader() {
           <span className="hidden text-xs text-muted-foreground sm:inline">Valorant squad stats</span>
         </Link>
         <HeaderNav />
+        <ActSelect />
         <div className="ml-auto"><SyncHeaderChip /></div>
         <Avatar role="img" aria-label="Admin">
           <AvatarFallback>A</AvatarFallback>
