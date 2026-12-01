@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm"
 import type { TrackedPlayersConfig } from "@/config/tracked-players"
 import { mmrHistory, playerAliases, players, rawMatches, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
+import { enqueuePurgesDue, markRemoved, purgePlayer, REMOVAL_GRACE_MS, runPurgeJob } from "./purge"
 import { HenrikMissingApiKeyError } from "@/lib/henrikdev/errors"
 import { normalizeMatch, refreshRemakeFlag } from "./normalize/normalize"
 import { storeRawMatch, type Database } from "./normalize/raw-store"
@@ -15,12 +16,31 @@ export const JOB_POLL_MS = 2_000 // A-7
 /**
  * Resolves every configured player to a PUUID and upserts player + alias rows. A known PUUID under a new Riot ID
  * keeps its row (and Matches) and the old Riot ID stays as an alias. A player that cannot be resolved is warned
- * about and left as it was; the rest still register. Returns the unresolved Riot IDs. Never removes anything
- * (removal is S09). Queues a Backfill for each player not yet backfilled.
+ * about and left as it was; the rest still register. Returns the unresolved Riot IDs. Queues a Backfill for each
+ * player not yet backfilled.
+ * Removal: once every config player resolved, active players absent from the config are marked removed (hidden, not
+ * synced; purged after 24 h). Any unresolved player skips removal entirely, so a lookup outage never removes anyone.
+ * A removed player back in the config within 24 h is restored from the DB with no API call; later, the stale data is
+ * purged first and they register as new. Callers only pass a validated config, so a bad file never reaches here.
  */
 export async function registerConfigPlayers(db: Database, henrik: HenrikClient, config: TrackedPlayersConfig, now: () => number = Date.now) {
   const unresolvedRiotIds: string[] = []
+  const configuredPuuids = new Set<string>()
   for (const { riotId, region } of config.players) {
+    const isAdmin = riotId.toLowerCase() === config.admin.toLowerCase()
+    const removedAlias = db.select({ puuid: playerAliases.puuid }).from(playerAliases)
+      .innerJoin(players, eq(players.puuid, playerAliases.puuid))
+      .where(and(eq(playerAliases.riotId, riotId.toLowerCase()), eq(players.status, "removed"))).get()
+    if (removedAlias) {
+      const removedPlayer = db.select().from(players).where(eq(players.puuid, removedAlias.puuid)).get()!
+      if (removedPlayer.removedAt != null && now() - removedPlayer.removedAt < REMOVAL_GRACE_MS) {
+        db.update(players).set({ riotId, region, isAdmin, status: "active", removedAt: null }).where(eq(players.puuid, removedAlias.puuid)).run()
+        configuredPuuids.add(removedAlias.puuid)
+        enqueueBackfillIfNeeded(db, removedAlias.puuid, now)
+        continue
+      }
+      purgePlayer(db, removedAlias.puuid, now)
+    }
     const [name, tag] = riotId.split("#")
     let puuid: string
     try {
@@ -31,14 +51,14 @@ export async function registerConfigPlayers(db: Database, henrik: HenrikClient, 
       unresolvedRiotIds.push(riotId)
       continue
     }
-    const isAdmin = riotId.toLowerCase() === config.admin.toLowerCase()
+    configuredPuuids.add(puuid)
     const knownPlayer = db.select().from(players).where(eq(players.puuid, puuid)).get()
     if (knownPlayer && knownPlayer.riotId.toLowerCase() !== riotId.toLowerCase()) {
       db.insert(playerAliases).values({ riotId: knownPlayer.riotId.toLowerCase(), puuid, lastSeenAt: now() }).onConflictDoNothing().run()
     }
     db.insert(players)
       .values({ puuid, riotId, region, isAdmin })
-      .onConflictDoUpdate({ target: players.puuid, set: { riotId, region, isAdmin } })
+      .onConflictDoUpdate({ target: players.puuid, set: { riotId, region, isAdmin, status: "active", removedAt: null } })
       .run()
     db.insert(playerAliases)
       .values({ riotId: riotId.toLowerCase(), puuid, lastSeenAt: now() })
@@ -46,13 +66,17 @@ export async function registerConfigPlayers(db: Database, henrik: HenrikClient, 
       .run()
     enqueueBackfillIfNeeded(db, puuid, now)
   }
+  if (unresolvedRiotIds.length === 0) {
+    const activePuuids = db.select({ puuid: players.puuid }).from(players).where(eq(players.status, "active")).all().map((row) => row.puuid)
+    markRemoved(db, activePuuids.filter((puuid) => !configuredPuuids.has(puuid)), now)
+  }
   return unresolvedRiotIds
 }
 
 /** Queues one backfill for a player not yet backfilled, unless one is already pending/running (a failed one is retried). */
 export function enqueueBackfillIfNeeded(db: Database, puuid: string, now: () => number = Date.now) {
   const player = db.select().from(players).where(eq(players.puuid, puuid)).get()
-  if (!player || player.backfillDoneAt != null) return false
+  if (!player || player.status !== "active" || player.backfillDoneAt != null) return false
   const open = db.select({ id: syncJobs.id }).from(syncJobs)
     .where(and(eq(syncJobs.kind, "backfill"), eq(syncJobs.puuid, puuid), inArray(syncJobs.status, ["pending", "running"]))).get()
   if (open) return false
@@ -131,7 +155,7 @@ export async function runSyncJob(db: Database, henrik: HenrikClient, jobId: numb
   const progress = { page: 0, matchesSaved: 0 }
   try {
     const targets = db.select().from(players)
-      .where(job.puuid ? eq(players.puuid, job.puuid) : eq(players.status, "active")).all()
+      .where(job.puuid ? and(eq(players.puuid, job.puuid), eq(players.status, "active")) : eq(players.status, "active")).all()
     for (const player of targets) await syncPlayer(db, henrik, player, jobId, now, progress)
     db.update(syncJobs).set({ status: "done", progress, finishedAt: now() }).where(eq(syncJobs.id, jobId)).run()
   } catch (error) {
@@ -153,6 +177,11 @@ export async function runBackfillJob(db: Database, henrik: HenrikClient, jobId: 
   try {
     const player = db.select().from(players).where(eq(players.puuid, job.puuid ?? "")).get()
     if (!player) throw new Error("backfill job has no player")
+    if (player.status !== "active") {
+      // Removed since queuing: end the job without any API call.
+      db.update(syncJobs).set({ status: "done", progress, finishedAt: now() }).where(eq(syncJobs.id, jobId)).run()
+      return
+    }
     let start = player.backfillCursor ?? 0
     progress.page = start / PAGE_SIZE
     const { fetchedMatches } = await savePage(db, henrik, player, start, now, progress)
@@ -176,20 +205,21 @@ export async function runBackfillJob(db: Database, henrik: HenrikClient, jobId: 
   }
 }
 
-/** Claims a pending job (set running) and runs it: Syncs first ("sync" > "backfill", so kind desc), oldest first within a kind. Returns false when none is pending. */
+/** Claims a pending job (set running) and runs it: Syncs first, then purges ("sync" > "purge" > "backfill", so kind desc), oldest first within a kind. Returns false when none is pending. */
 export async function processNextJob(db: Database, henrik: HenrikClient, now: () => number = Date.now) {
   const pending = db.select({ id: syncJobs.id, kind: syncJobs.kind }).from(syncJobs)
-    .where(and(inArray(syncJobs.kind, ["sync", "backfill"]), eq(syncJobs.status, "pending"))).orderBy(desc(syncJobs.kind), asc(syncJobs.createdAt), asc(syncJobs.id)).get()
+    .where(and(inArray(syncJobs.kind, ["sync", "backfill", "purge"]), eq(syncJobs.status, "pending"))).orderBy(desc(syncJobs.kind), asc(syncJobs.createdAt), asc(syncJobs.id)).get()
   if (!pending) return false
   db.update(syncJobs).set({ status: "running" }).where(eq(syncJobs.id, pending.id)).run()
-  await (pending.kind === "backfill" ? runBackfillJob : runSyncJob)(db, henrik, pending.id, now)
+  if (pending.kind === "purge") runPurgeJob(db, pending.id, now)
+  else await (pending.kind === "backfill" ? runBackfillJob : runSyncJob)(db, henrik, pending.id, now)
   return true
 }
 
 /**
  * Worker loop: polls for jobs every 2 s and queues a Sync at start and every 30 min. Jobs run one at a time.
  * Rows left "running" by a crashed worker are failed first so they do not block queuing.
- * A backfill left "running" is reset to pending so it resumes at its saved cursor. Purge jobs are not claimed.
+ * A backfill left "running" is reset to pending so it resumes at its saved cursor. Due purges are queued at start and every interval.
  */
 export function startWorkerLoop(db: Database, henrik: HenrikClient, options: { pollMs?: number; intervalMs?: number; now?: () => number; refreshContent?: () => Promise<unknown> } = {}) {
   const { pollMs = JOB_POLL_MS, intervalMs = SYNC_INTERVAL_MS, now = Date.now, refreshContent } = options
@@ -197,6 +227,7 @@ export function startWorkerLoop(db: Database, henrik: HenrikClient, options: { p
     .where(and(eq(syncJobs.kind, "sync"), eq(syncJobs.status, "running"))).run()
   db.update(syncJobs).set({ status: "pending" }).where(and(eq(syncJobs.kind, "backfill"), eq(syncJobs.status, "running"))).run()
   enqueueSyncIfIdle(db, now)
+  enqueuePurgesDue(db, now)
   // Content refresh is a cheap game_version check; a failed fetch keeps the old cache and retries next interval.
   const runContentRefresh = () => void refreshContent?.().catch((error) => console.error("[worker] content refresh error:", error instanceof Error ? error.message : error))
   runContentRefresh()
@@ -214,6 +245,7 @@ export function startWorkerLoop(db: Database, henrik: HenrikClient, options: { p
   }, pollMs)
   const syncTimer = setInterval(() => {
     enqueueSyncIfIdle(db, now)
+    enqueuePurgesDue(db, now)
     runContentRefresh()
     // Retries a failed Backfill without a restart.
     for (const player of db.select({ puuid: players.puuid }).from(players).where(eq(players.status, "active")).all()) enqueueBackfillIfNeeded(db, player.puuid, now)
