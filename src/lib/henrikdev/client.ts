@@ -74,7 +74,7 @@ export function createHenrikClient(options: HenrikClientOptions = {}) {
         blockedUntil = Math.max(blockedUntil, now() + waitSeconds * 1000)
         continue
       }
-      if (response.status === 401 || response.status === 403) throw new HenrikMissingApiKeyError("HENRIKDEV_API_KEY was rejected")
+      if (response.status === 401 || response.status === 403) throw new HenrikMissingApiKeyError("HENRIKDEV_API_KEY was rejected. Check it in .env and restart the worker.")
       if (response.status === 404) throw new HenrikNotFoundError(path)
       if (!response.ok) throw new HenrikUpstreamDownError(path, response.status, response.statusText)
       try {

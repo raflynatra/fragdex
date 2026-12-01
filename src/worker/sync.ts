@@ -3,6 +3,7 @@ import type { TrackedPlayersConfig } from "@/config/tracked-players"
 import { mmrHistory, playerAliases, players, rawMatches, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { enqueuePurgesDue, markRemoved, purgePlayer, REMOVAL_GRACE_MS, runPurgeJob } from "./purge"
+import { HenrikMissingApiKeyError } from "@/lib/henrikdev/errors"
 import { normalizeMatch, refreshRemakeFlag } from "./normalize/normalize"
 import { storeRawMatch, type Database } from "./normalize/raw-store"
 
@@ -45,6 +46,7 @@ export async function registerConfigPlayers(db: Database, henrik: HenrikClient, 
     try {
       puuid = (await henrik.getAccount(name, tag)).puuid
     } catch (error) {
+      if (error instanceof HenrikMissingApiKeyError) throw error // every player would fail; surfaced as the config error
       console.warn(`[worker] could not resolve ${riotId}, keeping the known player:`, error instanceof Error ? error.message : error)
       unresolvedRiotIds.push(riotId)
       continue
@@ -84,11 +86,14 @@ export function enqueueBackfillIfNeeded(db: Database, puuid: string, now: () => 
 
 /** Inserts a pending sync row unless a pending/running one exists. Returns whether it queued. */
 export function enqueueSyncIfIdle(db: Database, now: () => number = Date.now) {
-  const open = db.select({ id: syncJobs.id }).from(syncJobs)
-    .where(and(eq(syncJobs.kind, "sync"), inArray(syncJobs.status, ["pending", "running"]))).get()
-  if (open) return false
-  db.insert(syncJobs).values({ kind: "sync", status: "pending", createdAt: now() }).run()
-  return true
+  // IMMEDIATE takes the write lock before the SELECT, so the Next.js process and the worker cannot both insert.
+  return db.transaction((transaction) => {
+    const open = transaction.select({ id: syncJobs.id }).from(syncJobs)
+      .where(and(eq(syncJobs.kind, "sync"), inArray(syncJobs.status, ["pending", "running"]))).get()
+    if (open) return false
+    transaction.insert(syncJobs).values({ kind: "sync", status: "pending", createdAt: now() }).run()
+    return true
+  }, { behavior: "immediate" })
 }
 
 /** Fetches one page and saves its unknown Matches (raw + derived). Returns the page and which ids were already known. */
