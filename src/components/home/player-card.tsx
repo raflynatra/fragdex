@@ -39,7 +39,7 @@ function ActivityLine({ entry, nowMs }: { entry: DirectoryEntry; nowMs: number }
 export function PlayerCard({ entry, href, nowMs, mainAgent, rank, rankLabelPrefix }: PlayerCardProps) {
   const isUnderThreshold = isUnderRankThreshold(entry.matchCount)
   return (
-    <li className={cn("rounded-lg border border-border bg-card p-4", entry.isAdmin && "sm:col-span-2", isUnderThreshold && "opacity-60 grayscale")}>
+    <li className={cn("rounded-lg border border-border bg-card p-4", entry.isAdmin && "sm:col-span-2")}>
       <div className="flex items-center gap-2">
         {mainAgent && <AgentIcon iconUrl={mainAgent.iconUrl} name={mainAgent.name} />}
         <div>
@@ -55,6 +55,7 @@ export function PlayerCard({ entry, href, nowMs, mainAgent, rank, rankLabelPrefi
           </p>
         </div>
       </div>
+      <div className={cn(isUnderThreshold && "opacity-60 grayscale")}>
       <div className="mt-3 flex items-center gap-3">
         {rank ? (
           <>
@@ -75,6 +76,7 @@ export function PlayerCard({ entry, href, nowMs, mainAgent, rank, rankLabelPrefi
         ) : (
           <ResultPips results={entry.lastTen} />
         )}
+      </div>
       </div>
       {entry.isAdmin && (
         <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
