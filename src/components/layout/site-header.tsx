@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { SyncHeaderBanner, SyncHeaderChip } from "@/components/sync/sync-header-status"
 import { ActSelect } from "./act-select"
 import { HeaderNav } from "./header-nav"
 
@@ -13,10 +14,12 @@ export function SiteHeader() {
         </Link>
         <HeaderNav />
         <ActSelect />
-        <Avatar className="ml-auto" role="img" aria-label="Admin">
+        <div className="ml-auto"><SyncHeaderChip /></div>
+        <Avatar role="img" aria-label="Admin">
           <AvatarFallback>A</AvatarFallback>
         </Avatar>
       </div>
+      <SyncHeaderBanner />
     </header>
   )
 }
