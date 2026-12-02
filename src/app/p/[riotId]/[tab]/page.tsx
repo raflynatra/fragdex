@@ -6,9 +6,11 @@ import { openDatabase } from "@/db/connection"
 import { getDirectory } from "@/db/directory"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getProfileHeroData, lookupProfile } from "@/db/profile"
+import { getProfileOverviewStats } from "@/db/profile-stats"
 import { carryParams, profileHref, resolveAct } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
 import { isProfileTab } from "@/lib/profile"
+import { OverviewStatCards } from "../overview-stat-cards"
 import { ProfileHero } from "../profile-hero"
 import { ProfileTabs } from "../profile-tabs"
 
@@ -37,6 +39,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const seasonId = resolveAct(rawAct, actSeasonIds)
   const entry = getDirectory(db, currentTimeMs(), "competitive", seasonId, actSeasonIds[0] ?? null).find((candidate) => candidate.puuid === lookup.puuid)!
   const heroData = getProfileHeroData(db, lookup.puuid, "competitive", seasonId)
+  const overviewStats = tab === "overview" && entry.matchCount > 0 ? getProfileOverviewStats(db, lookup.puuid, "competitive", seasonId) : null
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 
   const mainAgentId = getMainAgentIds(db, seasonId).get(lookup.puuid)
@@ -72,7 +75,8 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
         compareHref={carryParams(`/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
       />
       <ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: tabCounts.teammates }} />
-      {/* ponytail: tab contents arrive with S21-S28; only the empty state is built here. */}
+      {/* ponytail: other tab contents arrive with S21-S28. */}
+      {overviewStats && <OverviewStatCards stats={overviewStats} />}
       {tabCount === 0 || (tab === "overview" && entry.matchCount === 0) ? (
         <EmptyBox message={`No ${tab === "overview" ? "Matches" : tab} in ${actLabel ?? (seasonId === "all" ? "All-time" : "this Act")} yet`} hint="Play a Match or switch Act → All-time." />
       ) : null}
