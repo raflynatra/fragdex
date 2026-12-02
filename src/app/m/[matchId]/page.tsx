@@ -10,7 +10,7 @@ import { MatchScoreboard } from "./scoreboard"
 export const instant = false;
 
 // PLACEHOLDER: wording for Excluded Matches is open question Q5; replace once decided.
-const EXCLUDED_MATCH_LABEL = "Excluded Match"
+const EXCLUDED_MATCH_LABEL = "Excluded from stats"
 
 const formatLength = (lengthMs: number | null) =>
   lengthMs === null ? "—" : `${Math.floor(lengthMs / 60000)}:${String(Math.floor((lengthMs % 60000) / 1000)).padStart(2, "0")}`

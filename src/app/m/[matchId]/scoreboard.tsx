@@ -68,7 +68,7 @@ export function MatchScoreboard({ match, tierNameOf }: { match: MatchDetail; tie
               <li key={player.puuid} className="rounded-lg border border-border bg-card p-3">
                 <div className="flex items-center justify-between gap-2">
                   <Link href={profileHref(player.riotId)} className="font-medium hover:underline">{player.riotId}</Link>
-                  <span className="font-mono text-sm">{formatRrChange(player.rrChange)}</span>
+                  <span className="font-mono text-sm" title={player.rrChange === null ? "RR not tracked before tracking began" : undefined}>{formatRrChange(player.rrChange)}</span>
                 </div>
                 <p className="mt-1 font-mono text-sm text-muted-foreground">
                   {player.kills}/{player.deaths}/{player.assists} · ACS {formatAcs(player.acs)}
