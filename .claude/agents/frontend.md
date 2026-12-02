@@ -13,6 +13,7 @@ Responsibilities:
 - Refactor the existing prototype without unnecessarily changing its UI.
 - Build reusable, accessible components.
 - Follow the project's existing styling and component conventions.
+- Component placement: a component used by one page lives next to that page's `page.tsx` (e.g. `src/app/m/[matchId]/scoreboard.tsx`; Home is `src/app/page.tsx`, so `src/app/player-card.tsx`). When a second page needs it, move it to `src/components/<feature>/`. shadcn primitives stay in `src/components/ui/`.
 - Integrate frontend code with documented API contracts.
 - Handle loading, error, empty, and success states.
 - Write or update frontend tests when appropriate.

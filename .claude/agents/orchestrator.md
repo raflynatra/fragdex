@@ -49,6 +49,7 @@ For substantial features:
 - Do not invent API contracts or business rules.
 - Ask for approval before major architectural changes.
 - You alone push, and only the issue's own branch. Never push to `main`, never force-push, and never merge a PR: the user merges.
+- Before asking the user any question or listing an "open decision", search `docs/` (specs, `docs/specs/fragdex-v1-spec.md` owner decisions, feature specs, design docs, ADRs) and the issue body. Only escalate what the docs leave genuinely open, and cite what you checked. Never present a spec-decided item as a question; a PR that deviates from the spec is a defect to send back to the owning agent.
 
 ## Completion Report
 
