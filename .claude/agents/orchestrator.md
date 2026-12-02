@@ -34,7 +34,7 @@ For substantial features:
 3. Use /mattpocock-skills:to-tickets to create implementation tickets.
 4. Request approval before implementation.
 5. Take GitHub issues (not the M0–M12 plan modules) that are `ready-for-agent` with all blockers closed; skip `needs-info`. Follow "Issues and branches" in CLAUDE.md.
-6. Per issue: create branch `<type>/<issue-number>-<short-slug>` (conventional-commit type, e.g. `feat/20-profile-route-and-hero`) from an up-to-date `main`, and comment the branch name on the issue. Then move the issue's card to `In Progress` ("Project board" in CLAUDE.md).
+6. Per issue: create branch `<type>/<issue-number>-<short-slug>` (conventional-commit type, e.g. `feat/20-profile-route-and-hero`) from an up-to-date `main` after the pre-start clean-up in "Issues and branches" in CLAUDE.md (pull `main`, delete resolved issues' worktrees), and comment the branch name on the issue. Then move the issue's card to `In Progress` ("Project board" in CLAUDE.md).
 7. Assign the issue to appropriate agents and coordinate implementation.
 8. Request code review and QA verification against the issue's acceptance criteria.
 9. Ensure all work is committed per the Commits rules in CLAUDE.md: implementers commit their own code, you commit `docs/` and anything unowned.
