@@ -36,6 +36,7 @@ Radius base `0.5rem`; cards `rounded-xl`, hero cards `rounded-2xl`, pills `round
 ## Components
 
 Placement: single-page components are colocated beside their `page.tsx`; once a second page uses one, move it to `src/components/<feature>/`. shadcn primitives live in `src/components/ui/`.
+
 | Component | Source | Notes |
 | --- | --- | --- |
 | Select, Popover, Tooltip, Avatar, Input, Button | shadcn/ui (Base UI) `src/components/ui/` | Triggers use `render` prop, not `asChild` |
