@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm"
+import { and, desc, eq, inArray, isNotNull, max, sql } from "drizzle-orm"
 import { openDatabase } from "@/db/connection"
 import { syncJobs } from "@/db/schema"
 import type { Database } from "@/worker/normalize/raw-store"
@@ -48,4 +48,17 @@ export function readSyncStatusSafely(databasePath?: string): SyncStatus | null {
     console.error("[sync-status] could not read sync status:", error instanceof Error ? error.message : error)
     return null
   }
+}
+
+/** Cheap change marker for live refresh: moves when a job is queued, starts or finishes. */
+export function getLatestJobMarker(db: Database): string {
+  const row = db
+    .select({
+      newestId: max(syncJobs.id),
+      newestFinishedAt: max(syncJobs.finishedAt),
+      openJobs: sql<number>`count(case when ${syncJobs.status} in ('pending', 'running') then 1 end)`,
+    })
+    .from(syncJobs)
+    .get()
+  return `${row?.newestId ?? 0}:${row?.newestFinishedAt ?? 0}:${row?.openJobs ?? 0}`
 }

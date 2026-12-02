@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { LiveRefresh } from "@/components/sync/live-refresh"
 import { SyncHeaderBanner, SyncHeaderChip } from "@/components/sync/sync-header-status"
 import { ActSelect } from "./act-select"
 import { HeaderNav } from "./header-nav"
@@ -20,6 +21,7 @@ export function SiteHeader() {
         </Avatar>
       </div>
       <SyncHeaderBanner />
+      <LiveRefresh />
     </header>
   )
 }

@@ -7,7 +7,7 @@ import { migrateDatabase, openDatabase } from "@/db/connection"
 import { syncJobs } from "@/db/schema"
 import { chipText, formatAgo } from "@/lib/sync-chip"
 import { enqueueSyncIfIdle } from "@/worker/sync"
-import { getSyncStatus, readSyncStatusSafely } from "./sync-status"
+import { getLatestJobMarker, getSyncStatus, readSyncStatusSafely } from "./sync-status"
 
 function setup() {
   const { db } = openDatabase(":memory:")
@@ -112,5 +112,18 @@ describe("config status file", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }
+  })
+})
+
+describe("getLatestJobMarker", () => {
+  it("changes when a job is queued or finishes; stable otherwise", () => {
+    const db = setup()
+    const empty = getLatestJobMarker(db)
+    expect(getLatestJobMarker(db)).toBe(empty)
+    enqueueSyncIfIdle(db)
+    const queued = getLatestJobMarker(db)
+    db.update(syncJobs).set({ status: "done", finishedAt: 5 }).run()
+    const done = getLatestJobMarker(db)
+    expect(new Set([empty, queued, done]).size).toBe(3)
   })
 })
