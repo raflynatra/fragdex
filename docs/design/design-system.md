@@ -34,6 +34,8 @@ Body sets `font-variant-numeric: tabular-nums`. Labels: 11 px uppercase, `tracki
 Radius base `0.5rem`; cards `rounded-xl`, hero cards `rounded-2xl`, pills `rounded-full`. Page width `max-w-7xl` with `px-4 sm:px-6`. Sections separated by `gap-8`.
 
 ## Components
+
+Placement: single-page components are colocated beside their `page.tsx`; once a second page uses one, move it to `src/components/<feature>/`. shadcn primitives live in `src/components/ui/`.
 | Component | Source | Notes |
 | --- | --- | --- |
 | Select, Popover, Tooltip, Avatar, Input, Button | shadcn/ui (Base UI) `src/components/ui/` | Triggers use `render` prop, not `asChild` |
