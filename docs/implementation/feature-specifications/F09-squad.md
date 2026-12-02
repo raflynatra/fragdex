@@ -22,7 +22,7 @@
    Records (all-time, each with its Match) `[SPEC §9]`: most kills in a Match · highest ACS in a Match · best day by net RR (since tracking began, C-7) · longest win streak · most First Bloods in a Match · biggest Clutch (1vX).
 4. **Business rules** — Only ranked players compete `[SPEC §9]` · Records are all-time `[SPEC §9]`; "Best day" and Climber are computed only over Matches with RR data and labelled "since tracking began" (C-7, decided 2026-11-27) · Biggest Clutch requires clutch size (1vX) from the kill timeline (**PROPOSED** derivation).
 5. **User interactions** — Click holder → profile; click Record → Match.
-6. **UI states** — Fewer than 3 ranked players / no Awards yet: shared empty state (M-5, `ui-specifications.md` States). Ties: **open** (no tie rule defined).
+6. **UI states** — Fewer than 3 ranked players / no Awards yet: shared empty state (M-5, `ui-specifications.md` States). Ties: tied players share the Award and all show as holders (Q1 decided).
 7. **API dependencies** — `getAwards`, `getRecords`.
 8. **Data models** — Derived tables, `mmr_history`.
 9. **Validation** — n/a.

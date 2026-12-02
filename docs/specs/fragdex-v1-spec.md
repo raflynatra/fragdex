@@ -189,7 +189,7 @@ Specific states:
 | Home card | under 10 Matches "n/10 to rank" (greyed); no Matches today shows "last played ..."; no players or no Matches: empty box |
 | Profile | not ranked yet; empty tab; unknown Riot ID: 404; old Riot ID: redirect |
 | Match | not found: 404; Excluded Match: shown with a label (PROPOSED); non-2-Team Match: 404 (PROPOSED) |
-| Squad | under 3 ranked players or no Awards: empty box; ties: open (Q1) |
+| Squad | under 3 ranked players or no Awards: empty box; ties share the Award, all holders shown (Q1 decided) |
 | Compare | 1 player: chips plus "Add a friend to compare"; 0-Match player: column of "—" |
 | New player | Backfill progress in sync chip; no saved Matches: empty box |
 
@@ -247,8 +247,8 @@ Status after reading `docs/product-technical-spec.md` (PTS) and the owner's answ
 
 ### Still open
 
-1. Award tie rule (F9, blocks T5.9) and tie handling in Squad MVP points.
-2. M-9: which Modes the Mode select lists and their labels (blocks T7.2). Only `competitive`, `unrated`, `abilitydraftarena` seen in fixtures; 8-team Modes are raw-only.
+1. ~~Award tie rule and tie handling in Squad MVP points.~~ Decided: tied players share the Award and all show as holders; tied MVP points are split the same way.
+2. ~~M-9: Mode select options.~~ Decided: built from played Modes. Options come from non-Excluded Matches in the DB, label from `queue.name` (known ids may get nicer names), Competitive always listed and default; 8-team Modes stay raw-only.
 3. M-6: custom-game queue id (blocks `is_custom`, T3.8) and the Round `result` when the timer expires (assumed `""`; blocks T10.3). Needs one real recorded Match of each. The Remake heuristic (3 or fewer real Rounds, `Surrendered`, no RR change) is also unverified.
 4. M-10: how far back the v4 match list pages (observe during the first Backfill).
 5. ~~Excluded Match label wording.~~ Decided: "Excluded from stats".
