@@ -251,8 +251,8 @@ Status after reading `docs/product-technical-spec.md` (PTS) and the owner's answ
 2. M-9: which Modes the Mode select lists and their labels (blocks T7.2). Only `competitive`, `unrated`, `abilitydraftarena` seen in fixtures; 8-team Modes are raw-only.
 3. M-6: custom-game queue id (blocks `is_custom`, T3.8) and the Round `result` when the timer expires (assumed `""`; blocks T10.3). Needs one real recorded Match of each. The Remake heuristic (3 or fewer real Rounds, `Surrendered`, no RR change) is also unverified.
 4. M-10: how far back the v4 match list pages (observe during the first Backfill).
-5. Excluded Match label wording.
-6. Per-Match RR change display for Matches played before tracking began (no RR data).
+5. ~~Excluded Match label wording.~~ Decided: "Excluded from stats".
+6. ~~Per-Match RR change display for Matches played before tracking began.~~ Decided: show "—" with tooltip "RR not tracked before tracking began".
 
 ## 14. Acceptance criteria
 
