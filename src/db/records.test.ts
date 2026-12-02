@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm"
 import { afterEach, describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
 import { getRecords } from "./records"
@@ -78,5 +79,40 @@ describe("getRecords", () => {
     addMatch(db, "w5", DAY_START + 5 * HOUR)
     addMatch(db, "o1", DAY_START + 6 * HOUR, { puuid: "p2" })
     expect(getRecords(db).longestWinStreak).toMatchObject({ matchId: "w5", riotId: "One#EUW", value: 3 })
+  })
+})
+
+describe("getRecords edge cases", () => {
+  it("keeps the earliest Match on ties", () => {
+    const db = createDatabase()
+    addMatch(db, "first", DAY_START, { kills: 20 })
+    addMatch(db, "second", DAY_START + HOUR, { puuid: "p2", kills: 20 })
+    expect(getRecords(db).mostKills).toMatchObject({ matchId: "first" })
+  })
+
+  it("ends a win streak on a draw", () => {
+    const db = createDatabase()
+    addMatch(db, "w1", DAY_START)
+    addMatch(db, "w2", DAY_START + HOUR)
+    addMatch(db, "draw", DAY_START + 2 * HOUR)
+    db.update(matchTeams).set({ won: false, roundsWon: 12, roundsLost: 12 }).where(eq(matchTeams.matchId, "draw")).run()
+    addMatch(db, "w3", DAY_START + 3 * HOUR)
+    expect(getRecords(db).longestWinStreak).toMatchObject({ matchId: "w2", value: 2 })
+  })
+
+  it("does not show a best day with net 0 or negative RR", () => {
+    const db = createDatabase()
+    addMatch(db, "a", DAY_START, { rr: 15 })
+    addMatch(db, "b", DAY_START + HOUR, { rr: -15 })
+    addMatch(db, "c", DAY_START + 24 * HOUR, { puuid: "p2", rr: -20 })
+    expect(getRecords(db).bestDayRr).toBeNull()
+  })
+
+  it("groups days in the local time zone", () => {
+    const db = createDatabase()
+    process.env.TZ = "Asia/Jakarta" // UTC+7: 20:00Z and 10:00Z next day are the same local day
+    addMatch(db, "late", Date.parse("2026-11-20T20:00:00Z"), { rr: 10 })
+    addMatch(db, "early", Date.parse("2026-11-21T10:00:00Z"), { rr: 10 })
+    expect(getRecords(db).bestDayRr).toMatchObject({ value: 20 })
   })
 })

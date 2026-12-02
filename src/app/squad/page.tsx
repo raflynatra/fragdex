@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import { connection } from "next/server"
 import { EmptyBox } from "@/components/layout/state-box"
-import { getContentName } from "@/content/cache"
+import { getContent } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getRecords, type SquadRecord } from "@/db/records"
 import { RecordCard } from "./record-card"
@@ -13,9 +13,11 @@ async function Records({ searchParams }: { searchParams: Promise<Record<string, 
   await connection() // request-time read: no build-time DB dependence
   const { sqlite, db } = openDatabase()
   const records = getRecords(db)
-  const mapNames = new Map<string, string | null>()
+  const maps = new Map<string, { name: string | null; imageUrl: string | null }>()
   for (const record of Object.values(records)) {
-    if (record?.mapId) mapNames.set(record.mapId, getContentName(db, "map", record.mapId))
+    if (!record?.mapId) continue
+    const mapRow = getContent(db, "map", record.mapId)
+    maps.set(record.mapId, { name: mapRow?.name ?? null, imageUrl: mapRow?.imageUrl ?? null })
   }
   sqlite.close()
 
@@ -47,7 +49,8 @@ async function Records({ searchParams }: { searchParams: Promise<Record<string, 
             value={card.format(record.value)}
             note={"note" in card ? card.note : undefined}
             record={record}
-            mapName={record.mapId ? (mapNames.get(record.mapId) ?? null) : null}
+            mapName={record.mapId ? (maps.get(record.mapId)?.name ?? null) : null}
+            mapImageUrl={record.mapId ? (maps.get(record.mapId)?.imageUrl ?? null) : null}
             href={hrefOf(record)}
           />
         )
