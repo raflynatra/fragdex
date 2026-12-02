@@ -1,3 +1,72 @@
-export default function SquadPage() {
-  return <h1 className="p-6 text-2xl font-semibold">Squad</h1>;
+import { Suspense } from "react"
+import { connection } from "next/server"
+import { EmptyBox } from "@/components/layout/state-box"
+import { getContentName } from "@/content/cache"
+import { openDatabase } from "@/db/connection"
+import { getRecords, type SquadRecord } from "@/db/records"
+import { RecordCard } from "./record-card"
+
+const SINCE_TRACKING = "since tracking began"
+
+async function Records({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { act: rawAct, mode: rawMode } = await searchParams
+  await connection() // request-time read: no build-time DB dependence
+  const { sqlite, db } = openDatabase()
+  const records = getRecords(db)
+  const mapNames = new Map<string, string | null>()
+  for (const record of Object.values(records)) {
+    if (record?.mapId) mapNames.set(record.mapId, getContentName(db, "map", record.mapId))
+  }
+  sqlite.close()
+
+  const carriedParams = new URLSearchParams()
+  if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
+  if (typeof rawAct === "string") carriedParams.set("act", rawAct)
+  const query = carriedParams.toString()
+  const hrefOf = (record: SquadRecord) => `/m/${encodeURIComponent(record.matchId)}${query ? `?${query}` : ""}`
+
+  const cards = [
+    { key: "mostKills", title: "Most kills in a Match", format: (value: number) => String(value) },
+    { key: "highestAcs", title: "Highest ACS in a Match", format: (value: number) => String(Math.round(value)) },
+    { key: "bestDayRr", title: "Best day by net RR", format: (value: number) => `+${value} RR`, note: SINCE_TRACKING },
+    { key: "longestWinStreak", title: "Longest win streak", format: (value: number) => `${value} wins` },
+    { key: "mostFirstBloods", title: "Most First Bloods in a Match", format: (value: number) => String(value) },
+  ] as const
+  const shown = cards.filter((card) => records[card.key])
+  if (shown.length === 0) {
+    return <EmptyBox message="No Records yet" hint="They appear once the squad has a Competitive Match." />
+  }
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {shown.map((card) => {
+        const record = records[card.key]!
+        return (
+          <RecordCard
+            key={card.key}
+            title={card.title}
+            value={card.format(record.value)}
+            note={"note" in card ? card.note : undefined}
+            record={record}
+            mapName={record.mapId ? (mapNames.get(record.mapId) ?? null) : null}
+            href={hrefOf(record)}
+          />
+        )
+      })}
+    </ul>
+  )
+}
+
+export default function SquadPage({ searchParams }: PageProps<"/squad">) {
+  return (
+    <div className="space-y-4 p-6">
+      <h1 className="text-2xl font-semibold">Squad</h1>
+      <section aria-labelledby="records-heading" className="space-y-3">
+        <h2 id="records-heading" className="text-lg font-semibold">Records</h2>
+        <p className="text-sm text-muted-foreground">All-time, Competitive.</p>
+        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+          <Records searchParams={searchParams} />
+        </Suspense>
+      </section>
+    </div>
+  )
 }
