@@ -1,0 +1,81 @@
+import { notFound, redirect } from "next/navigation"
+import { connection } from "next/server"
+import { EmptyBox } from "@/components/layout/state-box"
+import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
+import { openDatabase } from "@/db/connection"
+import { getDirectory } from "@/db/directory"
+import { getActSeasonIds } from "@/db/match-filter"
+import { getProfileHeroData, lookupProfile } from "@/db/profile"
+import { carryParams, profileHref, resolveAct } from "@/lib/act-filter"
+import { currentTimeMs } from "@/lib/directory"
+import { isProfileTab } from "@/lib/profile"
+import { ProfileHero } from "../profile-hero"
+import { ProfileTabs } from "../profile-tabs"
+
+// Reads params per request; nothing to prerender.
+export const instant = false;
+
+export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]">) {
+  const { riotId: riotIdSegment, tab } = await props.params;
+  const { act: rawAct, mode: rawMode } = await props.searchParams;
+  if (!isProfileTab(tab)) notFound()
+  await connection() // request-time read: no build-time DB dependence
+  const { sqlite, db } = openDatabase()
+  const carriedParams = new URLSearchParams()
+  if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
+  if (typeof rawAct === "string") carriedParams.set("act", rawAct)
+  const query = carryParams("", carriedParams)
+
+  const lookup = lookupProfile(db, riotIdSegment)
+  if (lookup.kind !== "found") {
+    sqlite.close()
+    if (lookup.kind === "redirect") redirect(`${profileHref(lookup.riotId)}/${tab}${query}`)
+    notFound()
+  }
+
+  const actSeasonIds = getActSeasonIds(db)
+  const seasonId = resolveAct(rawAct, actSeasonIds)
+  const entry = getDirectory(db, currentTimeMs(), "competitive", seasonId, actSeasonIds[0] ?? null).find((candidate) => candidate.puuid === lookup.puuid)!
+  const heroData = getProfileHeroData(db, lookup.puuid, "competitive", seasonId)
+  const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
+
+  const mainAgentId = getMainAgentIds(db, seasonId).get(lookup.puuid)
+  const agentRow = mainAgentId ? getContent(db, "agent", mainAgentId) : null
+  const tierRow = entry.rank ? getContent(db, "tier", String(entry.rank.tierId)) : null
+  const mapRow = heroData.lastMatch?.mapId ? getContent(db, "map", heroData.lastMatch.mapId) : null
+  const peakRankName = heroData.peakTierId ? getContentName(db, "tier", String(heroData.peakTierId)) : null
+  const rankName = entry.rank ? (getContentName(db, "tier", String(entry.rank.tierId)) ?? "Ranked") : null
+  sqlite.close()
+
+  const segment = lookup.riotId.replace("#", "-")
+  const { tabCounts } = heroData
+  const tabCount = tab === "overview" ? null : tabCounts[tab]
+  return (
+    <div className="space-y-4 p-6">
+      <ProfileHero
+        riotId={lookup.riotId}
+        isAdmin={entry.isAdmin}
+        matchCount={entry.matchCount}
+        isAllTime={seasonId === "all"}
+        mapSplashUrl={mapRow?.imageUrl ?? null}
+        agent={agentRow ? { name: agentRow.name ?? "?", iconUrl: agentRow.iconUrl, portraitUrl: agentRow.imageUrl } : null}
+        rank={entry.rank && rankName ? {
+          name: rankName,
+          iconUrl: tierRow?.imageUrl ?? null,
+          colour: (tierRow?.extra as { color?: string | null } | null)?.color ?? null,
+          rr: entry.rank.rr,
+          isPeak: entry.rank.isPeak,
+        } : null}
+        rankLabelPrefix={entry.rank?.isPeak ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null}
+        peakRankName={peakRankName}
+        lastTen={entry.lastTen}
+        compareHref={carryParams(`/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
+      />
+      <ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: tabCounts.teammates }} />
+      {/* ponytail: tab contents arrive with S21-S28; only the empty state is built here. */}
+      {tabCount === 0 || (tab === "overview" && entry.matchCount === 0) ? (
+        <EmptyBox message={`No ${tab === "overview" ? "Matches" : tab} in ${actLabel ?? (seasonId === "all" ? "All-time" : "this Act")} yet`} hint="Play a Match or switch Act → All-time." />
+      ) : null}
+    </div>
+  )
+}
