@@ -9,7 +9,6 @@ import { MatchScoreboard } from "./scoreboard"
 // Reads params per request; nothing to prerender.
 export const instant = false;
 
-// PLACEHOLDER: wording for Excluded Matches is open question Q5; replace once decided.
 const EXCLUDED_MATCH_LABEL = "Excluded from stats"
 
 const formatLength = (lengthMs: number | null) =>

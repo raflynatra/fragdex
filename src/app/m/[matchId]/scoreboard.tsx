@@ -5,7 +5,7 @@ import { profileHref } from "@/lib/act-filter"
 import { formatAcs, formatKd } from "@/lib/format-stat"
 
 const formatOptional = (value: number | null) => (value === null ? "—" : value.toFixed(0))
-// Q6 open: Matches played before tracking have no RR data, shown as an em dash.
+// Matches played before tracking have no RR data, shown as an em dash.
 const formatRrChange = (rrChange: number | null) => (rrChange === null ? "—" : `${rrChange > 0 ? "+" : ""}${rrChange} RR`)
 
 function PlayerName({ player }: { player: MatchDetailPlayer }) {
