@@ -41,7 +41,7 @@ function newDb() {
 const smallContent = (agentName = "Jett") => ({
   "/v1/agents": { data: [{ uuid: "agent-1", displayName: agentName, displayIcon: "https://media.valorant-api.com/a.png" }] },
   "/v1/maps": { data: [{ uuid: "map-1", displayName: "Ascent", listViewIcon: null, splash: null }] },
-  "/v1/competitivetiers": { data: [{ tiers: [{ tier: 12, tierName: "GOLD 1", smallIcon: "s", largeIcon: "l" }] }] },
+  "/v1/competitivetiers": { data: [{ tiers: [{ tier: 12, tierName: "GOLD 1", color: "d4af37ff", smallIcon: "s", largeIcon: "l" }] }] },
   "/v1/weapons": { data: [{ uuid: "weapon-1", displayName: "Vandal", displayIcon: "d", killStreamIcon: "k", category: "Rifle" }] },
   "/v1/seasons": {
     data: [
@@ -65,6 +65,7 @@ describe("refreshContentIfStale", () => {
     insertMatch(db, "m1", "v1", 1, "agent-1")
     const result = await refreshContentIfStale(db, fakeFetch(smallContent()))
     expect(result.refreshed).toBe(true)
+    expect(db.select().from(content).all().find((row) => row.kind === "tier")?.extra).toEqual({ color: "d4af37ff" })
     expect(db.select().from(content).all().map((row) => row.kind).sort()).toEqual(["agent", "map", "season", "season", "tier", "weapon"])
     expect(db.select().from(content).all().every((row) => row.gameVersion === "v1")).toBe(true)
     expect(getActLabel(db, "act-1")).toBe("V26 · ACT VI")
@@ -125,14 +126,16 @@ describe("fallbacks", () => {
 })
 
 describe("getMainAgentIds", () => {
-  it("picks the most played agent in the newest Act only", () => {
+  it("picks the most played agent within the selected Act, or across all Acts", () => {
     const db = newDb()
     insertMatch(db, "old1", "v1", 1, "agent-old", "act-old")
     insertMatch(db, "old2", "v1", 2, "agent-old", "act-old")
     insertMatch(db, "new1", "v1", 10, "agent-a")
     insertMatch(db, "new2", "v1", 11, "agent-b")
     insertMatch(db, "new3", "v1", 12, "agent-b")
-    expect(getMainAgentIds(db).get("puuid-1")).toBe("agent-b")
+    expect(getMainAgentIds(db, "act-1").get("puuid-1")).toBe("agent-b")
+    expect(getMainAgentIds(db, "act-old").get("puuid-1")).toBe("agent-old")
+    expect(getMainAgentIds(db, "all").get("puuid-1")).toBe("agent-b")
   })
 
   it("is empty with no Matches", () => {

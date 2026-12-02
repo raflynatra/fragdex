@@ -6,8 +6,8 @@ export function rrBarPercent(rr: number) {
 }
 
 /** RR in the rank colour with a glow; the bar is clamped, the number is the real RR. */
-export function RrProgress({ rr, tierId }: { rr: number; tierId: number }) {
-  const colour = rankColour(tierId)
+export function RrProgress({ rr, tierColour }: { rr: number; tierColour: string | null }) {
+  const colour = rankColour(tierColour)
   const barPercent = rrBarPercent(rr)
   return (
     <div className="flex items-center gap-2" role="meter" aria-label="RR" aria-valuenow={rr} aria-valuemin={0} aria-valuemax={Math.max(rr, 100)}>

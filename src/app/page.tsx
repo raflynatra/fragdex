@@ -9,6 +9,14 @@ import { getDirectory } from "@/db/directory"
 import { carryParams, profileHref, resolveAct } from "@/lib/act-filter"
 import { currentTimeMs, homeEmptyKind } from "@/lib/directory"
 
+/** Admin card: full portrait (content `imageUrl`); other cards: bust portrait (`extra.bustPortrait`), else the small icon. */
+function agentPortraitUrl(db: ReturnType<typeof openDatabase>["db"], agentId: string, isAdmin: boolean): string | null {
+  const agentRow = getContent(db, "agent", agentId)
+  if (!agentRow) return null
+  const bustPortrait = (agentRow.extra as { bustPortrait?: string | null } | null)?.bustPortrait
+  return (isAdmin ? agentRow.imageUrl : bustPortrait) ?? agentRow.iconUrl ?? null
+}
+
 async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
   await connection() // request-time read: no build-time DB dependence
@@ -20,15 +28,16 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
-  const mainAgents = getMainAgentIds(db)
+  const mainAgents = getMainAgentIds(db, seasonId)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
   const cardProps = new Map(
     entries.map((entry) => {
       const agentId = mainAgents.get(entry.puuid)
       const tierId = entry.rank ? String(entry.rank.tierId) : null
+      const tierRow = tierId ? getContent(db, "tier", tierId) : null
       return [entry.puuid, {
-        mainAgent: agentId ? { iconUrl: getContent(db, "agent", agentId)?.iconUrl ?? null, name: getContentName(db, "agent", agentId) ?? "?" } : null,
-        rank: tierId ? { name: getContentName(db, "tier", tierId) ?? "Ranked", iconUrl: getContent(db, "tier", tierId)?.imageUrl ?? null } : null,
+        mainAgent: agentId ? { portraitUrl: agentPortraitUrl(db, agentId, entry.isAdmin), name: getContentName(db, "agent", agentId) ?? "?" } : null,
+        rank: tierId ? { name: getContentName(db, "tier", tierId) ?? "Ranked", iconUrl: tierRow?.imageUrl ?? null, colour: (tierRow?.extra as { color?: string | null } | null)?.color ?? null } : null,
       }]
     }),
   )
@@ -55,6 +64,7 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
             entry={entry}
             href={carryParams(profileHref(entry.riotId), carriedParams)}
             nowMs={nowMs}
+            isAllTime={seasonId === "all"}
             mainAgent={cardProps.get(entry.puuid)!.mainAgent}
             rank={cardProps.get(entry.puuid)!.rank}
             rankLabelPrefix={entry.rank?.isPeak ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null}

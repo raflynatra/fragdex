@@ -1,4 +1,5 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm"
+import { matchFilter } from "@/db/match-filter"
 import { content, matches, matchPlayers, rawMatches } from "@/db/schema"
 import { readRawMatch, type Database } from "@/worker/normalize/raw-store"
 import { fetchContentRows } from "./valorant-api"
@@ -73,16 +74,12 @@ export function getActLabel(db: Database, seasonId: string): string | null {
   return episodeName ? `${episodeName} · ${season.name}` : season.name
 }
 
-/** Per player: the agent they played most in the newest Act with a counted Match (competitive, non-custom, non-remake). */
-export function getMainAgentIds(db: Database, queueId: string = "competitive"): Map<string, string> {
-  const counted = and(eq(matches.queueId, queueId), eq(matches.isCustom, false), eq(matches.isRemake, false))
-  const newestMatch = db.select({ seasonId: matches.seasonId }).from(matches)
-    .where(and(counted, isNotNull(matches.seasonId))).orderBy(desc(matches.startedAt)).get()
-  if (!newestMatch?.seasonId) return new Map()
+/** Per player: the agent they played most in `seasonId` (or every Act for "all") for `queueId`, counted Matches only. */
+export function getMainAgentIds(db: Database, seasonId: string | "all" | null = "all", queueId: string = "competitive"): Map<string, string> {
   const playCount = sql<number>`count(*)`
   const rows = db.select({ puuid: matchPlayers.puuid, agentId: matchPlayers.agentId, playCount })
     .from(matchPlayers).innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
-    .where(and(counted, eq(matches.seasonId, newestMatch.seasonId), isNotNull(matchPlayers.agentId)))
+    .where(and(matchFilter(queueId, seasonId), isNotNull(matchPlayers.agentId)))
     .groupBy(matchPlayers.puuid, matchPlayers.agentId)
     .orderBy(desc(playCount), matchPlayers.agentId).all()
   const mainAgentIds = new Map<string, string>()

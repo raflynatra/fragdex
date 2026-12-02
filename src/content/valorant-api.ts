@@ -19,7 +19,7 @@ const mapsSchema = listOf(z.object({
   uuid: z.string(), displayName: z.string(), listViewIcon: optionalText, splash: optionalText,
 }))
 const tiersSchema = listOf(z.object({
-  tiers: z.array(z.object({ tier: z.number(), tierName: z.string(), smallIcon: optionalText, largeIcon: optionalText })),
+  tiers: z.array(z.object({ tier: z.number(), tierName: z.string(), color: optionalText, smallIcon: optionalText, largeIcon: optionalText })),
 }))
 const weaponsSchema = listOf(z.object({
   uuid: z.string(), displayName: z.string(), displayIcon: optionalText, killStreamIcon: optionalText, category: optionalText,
@@ -56,6 +56,7 @@ export async function fetchContentRows(fetchImpl: FetchImpl = fetch): Promise<Co
     })),
     ...latestTierSet.map((tier): ContentRow => ({
       kind: "tier", id: String(tier.tier), name: tier.tierName, iconUrl: tier.smallIcon ?? null, imageUrl: tier.largeIcon ?? null,
+      extra: { color: tier.color ?? null },
     })),
     ...weapons.data.map((weapon): ContentRow => ({
       kind: "weapon", id: weapon.uuid, name: weapon.displayName, iconUrl: weapon.displayIcon ?? null,

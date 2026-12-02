@@ -13,8 +13,9 @@ export interface PlayerCardProps {
   entry: DirectoryEntry
   href: string
   nowMs: number
-  mainAgent: { iconUrl: string | null; name: string } | null
-  rank: { name: string; iconUrl: string | null } | null
+  isAllTime: boolean
+  mainAgent: { portraitUrl: string | null; name: string } | null
+  rank: { name: string; iconUrl: string | null; colour: string | null } | null
   /** e.g. "Peak · V26 · ACT VI" for a past Act. */
   rankLabelPrefix: string | null
 }
@@ -36,12 +37,15 @@ function ActivityLine({ entry, nowMs }: { entry: DirectoryEntry; nowMs: number }
   )
 }
 
-export function PlayerCard({ entry, href, nowMs, mainAgent, rank, rankLabelPrefix }: PlayerCardProps) {
+export function PlayerCard({ entry, href, nowMs, isAllTime, mainAgent, rank, rankLabelPrefix }: PlayerCardProps) {
   const isUnderThreshold = isUnderRankThreshold(entry.matchCount)
   return (
     <li className={cn("rounded-lg border border-border bg-card p-4", entry.isAdmin && "sm:col-span-2")}>
       <div className="flex items-center gap-2">
-        {mainAgent && <AgentIcon iconUrl={mainAgent.iconUrl} name={mainAgent.name} />}
+        {mainAgent && (entry.isAdmin && mainAgent.portraitUrl
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={mainAgent.portraitUrl} alt={mainAgent.name} className="h-24 w-16 shrink-0 rounded-md object-contain" />
+          : <AgentIcon iconUrl={mainAgent.portraitUrl} name={mainAgent.name} />)}
         <div>
           <p className="font-display text-lg font-semibold">
             <Link href={href} className="rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
@@ -50,8 +54,8 @@ export function PlayerCard({ entry, href, nowMs, mainAgent, rank, rankLabelPrefi
             {entry.isAdmin && <span className="ml-2 text-sm text-primary">You</span>}
           </p>
           <p className="text-xs text-muted-foreground">
-            {mainAgent && `plays ${mainAgent.name} · `}
-            {entry.matchCount} Matches
+            {mainAgent && `${mainAgent.name} · `}
+            {entry.matchCount} Matches {isAllTime ? "all-time" : "this Act"}
           </p>
         </div>
       </div>
@@ -62,7 +66,7 @@ export function PlayerCard({ entry, href, nowMs, mainAgent, rank, rankLabelPrefi
             <RankEmblem iconUrl={rank.iconUrl} name={rank.name} size={40} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{rankLabelPrefix ? `${rankLabelPrefix} · ${rank.name}` : rank.name}</p>
-              {entry.rank && entry.rank.rr !== null && <RrProgress rr={entry.rank.rr} tierId={entry.rank.tierId} />}
+              {entry.rank && entry.rank.rr !== null && <RrProgress rr={entry.rank.rr} tierColour={rank.colour} />}
             </div>
           </>
         ) : (
