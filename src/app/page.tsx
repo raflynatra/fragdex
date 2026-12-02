@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import { connection } from "next/server"
 import { EmptyBox } from "@/components/layout/state-box"
-import { PlayerCard } from "@/components/home/player-card"
+import { PlayerCard } from "./player-card"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getActSeasonIds } from "@/db/match-filter"
