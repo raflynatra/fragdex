@@ -9,7 +9,10 @@ export interface ModeOption {
   label: string
 }
 
-/** Nicer names for known queue ids; the Match table stores no `queue.name`, so others fall back to the stored id. */
+/**
+ * Nicer names for queue ids. Only competitive/unrated are verified (fixture `queue.name`); the rest were not verified
+ * against live Henrik data. The Match table stores no `queue.name`, so unknown ids fall back to the raw queue_id.
+ */
 const MODE_LABELS: Record<string, string> = {
   competitive: "Competitive",
   unrated: "Unrated",
