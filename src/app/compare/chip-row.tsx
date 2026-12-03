@@ -14,7 +14,7 @@ export function ChipRow({ chips, addOptions }: { chips: PlayerChip[]; addOptions
           <Link href={chip.removeHref} aria-label={`Remove ${chip.riotId}`} className="rounded-full px-2 text-muted-foreground hover:bg-muted hover:text-foreground">×</Link>
         </span>
       ))}
-      {chips.length < MAX_COMPARE_PLAYERS && <AddPlayerPopover options={addOptions} />}
+      {chips.length < MAX_COMPARE_PLAYERS && <AddPlayerPopover key={chips.map((chip) => chip.riotId).join(",")} options={addOptions} defaultOpen={chips.length === 1} />}
     </div>
   )
 }

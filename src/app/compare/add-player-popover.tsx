@@ -5,9 +5,9 @@ import { buttonVariants } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 /** "+ add" chip: lists the other active Tracked Players, each a link that adds it to the URL. */
-export function AddPlayerPopover({ options }: { options: { riotId: string; href: string }[] }) {
+export function AddPlayerPopover({ options, defaultOpen = false }: { options: { riotId: string; href: string }[]; defaultOpen?: boolean }) {
   return (
-    <Popover>
+    <Popover defaultOpen={defaultOpen}>
       <PopoverTrigger className={buttonVariants({ variant: "outline", size: "sm" })}>+ add</PopoverTrigger>
       <PopoverContent align="start">
         {options.length === 0 ? (

@@ -16,7 +16,7 @@ export interface DuelPlayer {
 export function StatDuel({ players, rankLabelPrefix }: { players: DuelPlayer[]; rankLabelPrefix: string | null }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-sm">
+      <table aria-label="Stat comparison" className="w-full text-sm">
         <thead>
           <tr className="border-b border-border align-bottom">
             <th scope="col" className="p-3 text-left text-xs font-normal uppercase tracking-wide text-muted-foreground">Stat</th>
@@ -42,6 +42,7 @@ export function StatDuel({ players, rankLabelPrefix }: { players: DuelPlayer[]; 
                 {players.map((player, index) => (
                   <td key={player.riotId} className={cn("p-3 tabular-nums", best.includes(index) && "font-bold text-primary")}>
                     {row.format(player.values[row.key])}
+                    {best.includes(index) && <span className="sr-only"> (best)</span>}
                   </td>
                 ))}
               </tr>

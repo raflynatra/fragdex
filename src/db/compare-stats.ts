@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm"
+import { and, asc, eq, inArray } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { matchFilter } from "./match-filter"
 import { kills, matches, matchPlayers } from "./schema"
@@ -11,7 +11,7 @@ export function getFirstDeaths(db: Db, puuid: string, queueId: string, seasonId:
     .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId))).all().map((match) => match.matchId)
   if (!matchIds.length) return 0
   const firstKillByRound = new Map<string, { timeMs: number; victimPuuid: string | null }>()
-  for (const kill of db.select().from(kills).where(inArray(kills.matchId, matchIds)).all()) {
+  for (const kill of db.select().from(kills).where(inArray(kills.matchId, matchIds)).orderBy(asc(kills.timeMs), asc(kills.id)).all()) {
     const roundKey = `${kill.matchId}:${kill.roundNo}`
     const earliest = firstKillByRound.get(roundKey)
     if (!earliest || kill.timeMs < earliest.timeMs) firstKillByRound.set(roundKey, { timeMs: kill.timeMs, victimPuuid: kill.victimPuuid })
