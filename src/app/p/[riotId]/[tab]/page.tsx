@@ -9,6 +9,7 @@ import { getProfileHeroData, lookupProfile } from "@/db/profile"
 import { getPlayedModes } from "@/db/modes"
 import { getProfileMaps } from "@/db/profile-maps"
 import { getProfileAgents } from "@/db/profile-agents"
+import { getProfileStandings } from "@/db/squad-standing"
 import { getProfileOverviewStats, getRoundImpactStats } from "@/db/profile-stats"
 import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
@@ -49,6 +50,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const entry = getDirectory(db, currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null).find((candidate) => candidate.puuid === lookup.puuid)!
   const heroData = getProfileHeroData(db, lookup.puuid, queueId, seasonId)
   const overviewStats = tab === "overview" && entry.matchCount > 0 ? getProfileOverviewStats(db, lookup.puuid, queueId, seasonId) : null
+  const standings = overviewStats ? getProfileStandings(db, currentTimeMs(), lookup.puuid, queueId, seasonId) : null
   const roundImpact = overviewStats ? getRoundImpactStats(db, lookup.puuid, queueId, seasonId) : null
   const maps = tab === "overview" || tab === "maps" ? getProfileMaps(db, lookup.puuid, queueId, seasonId) : []
   const agents = tab === "overview" || tab === "agents" ? getProfileAgents(db, lookup.puuid, queueId, seasonId) : []
@@ -88,7 +90,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
       />
       <ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: tabCounts.teammates }} />
       {/* ponytail: other tab contents arrive with S21-S28. */}
-      {overviewStats && <OverviewStatCards stats={overviewStats} />}
+      {overviewStats && <OverviewStatCards stats={overviewStats} standings={standings} matchCount={entry.matchCount} />}
       {roundImpact && <RoundImpactStrip stats={roundImpact} />}
       {tab === "overview" && maps.length > 0 && <TopMaps maps={maps} />}
       {tab === "maps" && maps.length > 0 && <MapsGrid maps={maps} />}

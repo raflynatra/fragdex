@@ -1,0 +1,22 @@
+import type { openDatabase } from "./connection"
+import { getDirectory } from "./directory"
+import { getProfileOverviewStats, type ProfileOverviewStats } from "./profile-stats"
+import { isUnderRankThreshold } from "@/lib/directory"
+import { squadStanding, type SquadStanding } from "@/lib/squad-standing"
+
+type Db = ReturnType<typeof openDatabase>["db"]
+
+export type ProfileStandings = Record<keyof ProfileOverviewStats, SquadStanding | null>
+
+const STAT_KEYS: (keyof ProfileOverviewStats)[] = ["acs", "performanceScore", "kd", "adr", "hsPercent", "kast"]
+
+/**
+ * Squad Standing of `puuid` for each Overview stat among Tracked Players with 10+ Matches in the Mode and Act.
+ * Null (the card is greyed, "n/10 to rank") when `puuid` is under 10 Matches; under-10 players never compete.
+ */
+export function getProfileStandings(db: Db, nowMs: number, puuid: string, queueId: string, seasonId: string | "all" | null): ProfileStandings | null {
+  const ranked = getDirectory(db, nowMs, queueId, seasonId).filter((entry) => !isUnderRankThreshold(entry.matchCount))
+  if (!ranked.some((entry) => entry.puuid === puuid)) return null
+  const statsByPuuid = ranked.map((entry) => ({ puuid: entry.puuid, stats: getProfileOverviewStats(db, entry.puuid, queueId, seasonId) }))
+  return Object.fromEntries(STAT_KEYS.map((key) => [key, squadStanding(puuid, statsByPuuid.map((row) => ({ puuid: row.puuid, value: row.stats[key].value })))])) as ProfileStandings
+}
