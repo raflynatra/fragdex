@@ -5,7 +5,7 @@ export function RoundImpactStrip({ stats }: { stats: RoundImpactStats }) {
   const { threeK, fourK, fiveK } = stats.multiKills
   const items = [
     { label: "First Bloods", value: stats.firstBloods },
-    { label: "Clutches won", value: stats.clutchesWon },
+    { label: "Clutches won", value: stats.clutchesWon, detail: `of ${stats.clutchesPlayed} played` },
     { label: "Multi-kills", value: threeK + fourK + fiveK, detail: `3K ${threeK} · 4K ${fourK} · 5K ${fiveK}` },
   ]
   return (

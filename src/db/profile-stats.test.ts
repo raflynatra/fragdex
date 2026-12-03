@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
-import { countKastRounds, getProfileOverviewStats, getRoundImpactStats, type KillEvent } from "./profile-stats"
+import { countClutchesPlayed, countKastRounds,getProfileOverviewStats, getRoundImpactStats, type KillEvent } from "./profile-stats"
 import { kills, matches, matchPlayers, players, rounds } from "./schema"
 
 function kill(roundNo: number, timeMs: number, killerPuuid: string, victimPuuid: string, assistantPuuids: string[] = []): KillEvent {
@@ -105,7 +105,7 @@ describe("getProfileOverviewStats", () => {
 describe("getRoundImpactStats", () => {
   it("is all zero without Matches", () => {
     const { db } = createDatabase()
-    expect(getRoundImpactStats(db, "p1", "competitive", "all")).toEqual({ firstBloods: 0, clutchesWon: 0, multiKills: { threeK: 0, fourK: 0, fiveK: 0 } })
+    expect(getRoundImpactStats(db, "p1", "competitive", "all")).toEqual({ firstBloods: 0, clutchesWon: 0, clutchesPlayed: 0, multiKills: { threeK: 0, fourK: 0, fiveK: 0 } })
   })
 
   it("counts First Bloods, Clutches won and 3K/4K/5K Rounds; Excluded Matches ignored", () => {
@@ -128,6 +128,42 @@ describe("getRoundImpactStats", () => {
       ...killsIn("m1", 5, 3),
       ...killsIn("excluded", 1, 5),
     ]).run()
-    expect(getRoundImpactStats(db, "p1", "competitive", "all")).toEqual({ firstBloods: 2, clutchesWon: 1, multiKills: { threeK: 2, fourK: 1, fiveK: 1 } })
+    expect(getRoundImpactStats(db, "p1", "competitive", "all")).toEqual({ firstBloods: 2, clutchesWon: 1, clutchesPlayed: 0, multiKills: { threeK: 2, fourK: 1, fiveK: 1 } })
+  })
+})
+
+describe("countClutchesPlayed", () => {
+  const team = new Set(["p1", "p2", "p3"])
+  const enemies = new Set(["e1", "e2", "e3"])
+  const count = (roundsPlayed: number, matchKills: KillEvent[]) => countClutchesPlayed("p1", roundsPlayed, matchKills, team, enemies)
+
+  it("counts won and lost clutches once per Round, not Rounds with teammates alive or without kills", () => {
+    expect(count(4, [
+      kill(1, 1000, "e1", "p2"), kill(1, 3000, "e1", "p3"), kill(1, 4000, "p1", "e1"), kill(1, 5000, "p1", "e2"), // R1: 1v3 won
+      kill(2, 1000, "e1", "p2"), kill(2, 2000, "e2", "p3"), kill(2, 3000, "e3", "p1"), // R2: 1v3 lost
+      kill(3, 1000, "e1", "p2"), kill(3, 2000, "p1", "e1"), // R3: p3 alive throughout
+      // R4: no kills
+    ])).toBe(2)
+  })
+  it("counts a 1v1", () => {
+    expect(count(1, [kill(1, 1000, "p1", "e1"), kill(1, 2000, "p1", "e2"), kill(1, 3000, "e3", "p2"), kill(1, 4000, "e3", "p3")])).toBe(1)
+  })
+  it("does not count dying with the last teammate, or a last teammate dying as the last opponent does", () => {
+    expect(count(1, [kill(1, 1000, "e1", "p2"), kill(1, 2000, "e1", "p3"), kill(1, 2000, "e2", "p1")])).toBe(0)
+    expect(count(1, [kill(1, 1000, "p1", "e1"), kill(1, 2000, "p1", "e2"), kill(1, 3000, "p1", "e3"), kill(1, 3000, "e3", "p2"), kill(1, 3500, "e3", "p3")])).toBe(0)
+  })
+  it("ignores padded Rounds beyond roundsPlayed", () => {
+    expect(count(1, [kill(2, 1000, "e1", "p2"), kill(2, 2000, "e1", "p3")])).toBe(0)
+  })
+  it("replays from the database with the Teams of that Match; Excluded Matches ignored", () => {
+    const { db, addMatch } = createDatabase()
+    addMatch("m1", 100, 2, {})
+    addMatch("excluded", 200, 2, {}, { isRemake: true })
+    db.insert(kills).values([
+      { matchId: "m1", roundNo: 1, timeMs: 1000, killerPuuid: "e1", victimPuuid: "p2" }, // p1 vs e1 -> clutch
+      { matchId: "m1", roundNo: 3, timeMs: 1000, killerPuuid: "e1", victimPuuid: "p2" }, // beyond roundsPlayed
+      { matchId: "excluded", roundNo: 1, timeMs: 1000, killerPuuid: "e1", victimPuuid: "p2" },
+    ]).run()
+    expect(getRoundImpactStats(db, "p1", "competitive", "all").clutchesPlayed).toBe(1)
   })
 })
