@@ -22,7 +22,8 @@ export interface ProgressPoint {
  * tier step: the tier floor of the first tracked rating-before. Later gaps carry the previous value.
  * Empty when no Match has tracked RR: there is nothing exact to anchor to.
  */
-export function deriveActProgress(matches: ProgressMatch[]): ProgressPoint[] {
+export function deriveActProgress(allMatches: ProgressMatch[]): ProgressPoint[] {
+  const matches = allMatches.filter((match) => match.elo !== 0) // placement rows (elo 0, tier 0) are not chart points
   const first = matches.find((match) => match.elo !== null)
   if (!first) return []
   const eloBefore = first.elo! - (first.rrChange ?? 0)
