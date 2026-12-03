@@ -33,3 +33,10 @@ describe("carryParams", () => {
 it("profileHref maps name#tag to name-tag", () => {
   expect(profileHref("Some Name#EUW")).toBe("/p/Some%20Name-EUW")
 })
+
+describe("resolveAct per Mode", () => {
+  it("falls back to the Mode's own newest Act, not another Mode's", () => {
+    expect(resolveAct("competitive-only-act", ["unrated-act"])).toBe("unrated-act")
+    expect(resolveAct("all", ["unrated-act"])).toBe("all")
+  })
+})

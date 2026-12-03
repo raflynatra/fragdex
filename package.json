@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx --tsconfig tsconfig.json scripts/seed-fixture-db.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

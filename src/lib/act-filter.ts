@@ -29,3 +29,9 @@ export function carryParams(href: string, searchParams: URLSearchParams): string
 export function profileHref(riotId: string): string {
   return `/p/${encodeURIComponent(riotId.replace("#", "-"))}`
 }
+
+/** Resolve the `mode` search param against the played Modes; unknown or missing falls back to Competitive. */
+export function resolveMode(rawMode: string | string[] | null | undefined, modeIds: string[]): string {
+  const requestedMode = Array.isArray(rawMode) ? rawMode[0] : rawMode
+  return requestedMode && modeIds.includes(requestedMode) ? requestedMode : "competitive"
+}
