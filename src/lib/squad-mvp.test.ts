@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { Award, Awards } from "@/db/awards"
 import { computeSquadMvp, squadMvpPlaces } from "./squad-mvp"
 
-const player = (name: string) => ({ puuid: name, riotId: name })
+const player = (name: string) => ({ puuid: name, riotId: name, agentId: null })
 const award = (key: Award["key"], holders: string[], chasing: string[] = [], third: string[] = []): Award => ({
   key, holders: holders.map(player), value: 1, chasing: chasing.map(player), chasingValue: 0, third: third.map(player),
 })

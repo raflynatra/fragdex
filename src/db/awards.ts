@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
+import { getMainAgentIds } from "@/content/cache"
 import { getDirectory } from "./directory"
 import { matchFilter } from "./match-filter"
 import { getProfileOverviewStats, getRoundImpactStats } from "./profile-stats"
@@ -10,7 +11,8 @@ type Db = ReturnType<typeof openDatabase>["db"]
 
 export type AwardKey = "topFragger" | "sharpshooter" | "damageDealer" | "opener" | "clutchMaster" | "teamPlayer" | "winner" | "climber" | "grinder"
 
-export interface AwardPlayer { puuid: string; riotId: string }
+/** `agentId` is the player's main agent in the filter (null when none); resolve art with getContent(db, "agent", agentId). */
+export interface AwardPlayer { puuid: string; riotId: string; agentId: string | null }
 
 export interface Award {
   key: AwardKey
@@ -39,7 +41,7 @@ export const MIN_RANKED_PLAYERS = 3
 export function rankAward(key: AwardKey, candidates: (AwardPlayer & { value: number | null })[]): Award {
   const competing = candidates.filter((candidate): candidate is AwardPlayer & { value: number } => candidate.value !== null)
   const distinctValues = [...new Set(competing.map((candidate) => candidate.value))].sort((first, second) => second - first)
-  const playersAt = (value: number | undefined) => competing.filter((candidate) => candidate.value === value).map(({ puuid, riotId }) => ({ puuid, riotId }))
+  const playersAt = (value: number | undefined) => competing.filter((candidate) => candidate.value === value).map(({ puuid, riotId, agentId }) => ({ puuid, riotId, agentId }))
   return {
     key,
     holders: playersAt(distinctValues[0]),
@@ -71,6 +73,7 @@ export function getAwards(db: Db, nowMs: number, queueId: string, seasonId: stri
     .all()
     .map((row) => [row.puuid, row.rr]))
 
+  const mainAgentIds = getMainAgentIds(db, seasonId, queueId)
   const rows = ranked.map((entry) => ({
     entry,
     overview: getProfileOverviewStats(db, entry.puuid, queueId, seasonId),
@@ -78,7 +81,7 @@ export function getAwards(db: Db, nowMs: number, queueId: string, seasonId: stri
   }))
   const positive = (value: number | null) => (value !== null && value > 0 ? value : null)
   const rank = (key: AwardKey, valueOf: (row: (typeof rows)[number]) => number | null) =>
-    rankAward(key, rows.map((row) => ({ puuid: row.entry.puuid, riotId: row.entry.riotId, value: valueOf(row) })))
+    rankAward(key, rows.map((row) => ({ puuid: row.entry.puuid, riotId: row.entry.riotId, agentId: mainAgentIds.get(row.entry.puuid) ?? null, value: valueOf(row) })))
 
   return {
     awards: [

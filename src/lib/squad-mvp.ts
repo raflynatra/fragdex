@@ -9,7 +9,7 @@ export interface MvpStanding extends AwardPlayer { points: number; awardsHeld: A
 export function computeSquadMvp(awards: Awards): MvpStanding[] {
   const standings = new Map<string, MvpStanding>()
   const add = (player: AwardPlayer, points: number, heldKey?: AwardKey) => {
-    const standing = standings.get(player.puuid) ?? { puuid: player.puuid, riotId: player.riotId, points: 0, awardsHeld: [] }
+    const standing = standings.get(player.puuid) ?? { puuid: player.puuid, riotId: player.riotId, agentId: player.agentId, points: 0, awardsHeld: [] }
     standing.points += points
     if (heldKey) standing.awardsHeld.push(heldKey)
     standings.set(player.puuid, standing)

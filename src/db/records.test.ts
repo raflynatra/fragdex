@@ -23,13 +23,13 @@ function createDatabase() {
   return db
 }
 
-interface MatchOptions { puuid?: string; kills?: number; score?: number; won?: boolean; rr?: number; custom?: boolean; firstBloods?: number }
+interface MatchOptions { agentId?: string; puuid?: string; kills?: number; score?: number; won?: boolean; rr?: number; custom?: boolean; firstBloods?: number }
 function addMatch(db: ReturnType<typeof createDatabase>, matchId: string, startedAt: number, options: MatchOptions = {}) {
-  const { puuid = "p1", kills = 10, score = 4000, won = true, rr, custom = false, firstBloods = 0 } = options
+  const { agentId, puuid = "p1", kills = 10, score = 4000, won = true, rr, custom = false, firstBloods = 0 } = options
   db.insert(matches).values({ matchId, queueId: "competitive", startedAt, roundsPlayed: 20, isCustom: custom }).run()
   db.insert(matchTeams).values({ matchId, teamId: "Red", roundsWon: won ? 13 : 7, roundsLost: won ? 7 : 13, won }).run()
   db.insert(matchPlayers).values({
-    matchId, puuid, riotId: "x", teamId: "Red", score, kills, deaths: 0, assists: 0,
+    matchId, puuid, agentId, riotId: "x", teamId: "Red", score, kills, deaths: 0, assists: 0,
     headshots: 0, bodyshots: 0, legshots: 0, damageDealt: 0, damageReceived: 0,
   }).run()
   for (let roundNo = 1; roundNo <= firstBloods; roundNo++) db.insert(rounds).values({ matchId, roundNo, firstBloodPuuid: puuid }).run()
@@ -51,6 +51,17 @@ describe("getRecords", () => {
     expect(records.mostKills).toMatchObject({ matchId: "b", riotId: "Two#EUW", value: 25 })
     expect(records.highestAcs).toMatchObject({ matchId: "b", value: 300 })
     expect(records.mostFirstBloods).toMatchObject({ matchId: "b", value: 5 })
+  })
+
+  it("carries the holder's most played agent across Matches, null when none", () => {
+    const db = createDatabase()
+    addMatch(db, "a", DAY_START, { agentId: "jett", kills: 30 })
+    addMatch(db, "b", DAY_START + HOUR, { agentId: "sage" })
+    addMatch(db, "c", DAY_START + 2 * HOUR, { agentId: "sage" })
+    addMatch(db, "d", DAY_START + 3 * HOUR, { puuid: "p2", kills: 5 })
+    const records = getRecords(db)
+    expect(records.mostKills).toMatchObject({ riotId: "One#EUW", agentId: "sage" })
+    expect(records.mostFirstBloods?.agentId).toBe("sage")
   })
 
   it("sums RR per player per day and links the day's biggest gain", () => {
