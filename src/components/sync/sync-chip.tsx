@@ -8,9 +8,9 @@ import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigg
 import type { SyncJobRow } from "@/db/sync-status"
 import { formatAgo, kindLabel } from "@/lib/sync-chip"
 
-type Props = { chipLabel: string; isActive: boolean; recentJobs: SyncJobRow[]; nowMs: number }
+type Props = { chipLabel: string; isActive: boolean; recentJobs: SyncJobRow[]; unresolvedRiotIds: string[]; nowMs: number }
 
-export function SyncChip({ chipLabel, isActive, recentJobs, nowMs }: Props) {
+export function SyncChip({ chipLabel, isActive, recentJobs, unresolvedRiotIds, nowMs }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [resultMessage, setResultMessage] = useState("")
@@ -50,6 +50,14 @@ export function SyncChip({ chipLabel, isActive, recentJobs, nowMs }: Props) {
               </li>
             ))}
           </ul>
+        )}
+        {unresolvedRiotIds.length > 0 && (
+          <div role="alert" aria-label="Unresolved Riot IDs" className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+            <p>Could not find these Riot IDs. Check the spelling in tracked-players.json:</p>
+            <ul className="mt-1 font-mono">
+              {unresolvedRiotIds.map((riotId) => <li key={riotId}>{riotId}</li>)}
+            </ul>
+          </div>
         )}
         <Button size="sm" onClick={handleSyncNow} disabled={isPending}>
           {isPending ? "Queueing…" : "Sync now"}
