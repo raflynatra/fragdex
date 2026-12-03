@@ -89,17 +89,17 @@ export default function SquadPage({ searchParams }: PageProps<"/squad">) {
       <Suspense fallback={<LoadingBox className="h-40" />}>
         <MvpSection searchParams={searchParams} />
       </Suspense>
-      <section aria-labelledby="awards-heading" className="space-y-3">
-        <h2 id="awards-heading" className="text-lg font-semibold">Awards</h2>
-        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
-          <AwardsSection searchParams={searchParams} />
-        </Suspense>
-      </section>
       <section aria-labelledby="records-heading" className="space-y-3">
         <h2 id="records-heading" className="text-lg font-semibold">Records</h2>
         <p className="text-sm text-muted-foreground">All-time, Competitive.</p>
         <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
           <Records searchParams={searchParams} />
+        </Suspense>
+      </section>
+      <section aria-labelledby="awards-heading" className="space-y-3">
+        <h2 id="awards-heading" className="text-lg font-semibold">Awards</h2>
+        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+          <AwardsSection searchParams={searchParams} />
         </Suspense>
       </section>
     </div>
