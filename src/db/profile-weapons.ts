@@ -8,6 +8,7 @@ type Db = ReturnType<typeof openDatabase>["db"]
 
 /** Valorant positions are centimetres (docs/api/api-contracts.md, api-findings.md). */
 const CM_PER_METRE = 100
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface ProfileWeapon {
   weaponId: string
@@ -30,7 +31,7 @@ export function getProfileWeapons(db: Db, puuid: string, queueId: string, season
     .where(and(eq(kills.killerPuuid, puuid), eq(kills.weaponType, "Weapon"), isNotNull(kills.weaponId), matchFilter(queueId, seasonId)))
     .groupBy(kills.weaponId).all()
   const totalKills = rows.reduce((total, row) => total + row.kills, 0)
-  return rows
+  const mapped = rows
     .map((row) => {
       const content = getContent(db, "weapon", row.weaponId!)
       const rawCategory = (content?.extra as { category?: string | null } | null)?.category ?? null
@@ -44,5 +45,13 @@ export function getProfileWeapons(db: Db, puuid: string, queueId: string, season
         longestKillM: row.longestCm === null ? null : row.longestCm / CM_PER_METRE,
       }
     })
-    .sort((left, right) => right.kills - left.kills || (left.weaponId < right.weaponId ? -1 : 1))
+  // Weapons without content or a readable name (raw UUID) collapse into one "Unknown weapon" row.
+  const known = mapped.filter((weapon) => !UUID_PATTERN.test(weapon.name))
+  const unknown = mapped.filter((weapon) => UUID_PATTERN.test(weapon.name))
+  const unknownKills = unknown.reduce((total, weapon) => total + weapon.kills, 0)
+  const longestUnknown = unknown.reduce<number | null>((longest, weapon) => (weapon.longestKillM === null ? longest : Math.max(longest ?? 0, weapon.longestKillM)), null)
+  const combined = unknown.length === 0 ? known : [...known, {
+    weaponId: "unknown", name: "Unknown weapon", category: null, artUrl: null, kills: unknownKills, share: (unknownKills / totalKills) * 100, longestKillM: longestUnknown,
+  }]
+  return combined.sort((left, right) => right.kills - left.kills || (left.weaponId < right.weaponId ? -1 : 1))
 }

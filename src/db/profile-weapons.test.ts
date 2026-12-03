@@ -25,6 +25,11 @@ describe("getProfileWeapons", () => {
       { weaponId: "vandal", name: "Vandal", category: "Rifle", artUrl: "art", kills: 3, share: 75, longestKillM: 42.5 },
       { weaponId: "ghost", name: "ghost", category: null, artUrl: null, kills: 1, share: 25, longestKillM: null },
     ])
+    const unknownIds = ["11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"]
+    db.insert(kills).values(unknownIds.map((weaponId, index) => kill("m1", 10 + index, weaponId, "Weapon", null))).run()
+    const withUnknown = getProfileWeapons(db, "p1", "competitive", "all")
+    expect(withUnknown.find((weapon) => weapon.name === "Unknown weapon")).toMatchObject({ weaponId: "unknown", kills: 2 })
+    expect(withUnknown.some((weapon) => weapon.name.includes("-"))).toBe(false)
     expect(getProfileWeapons(db, "nobody", "competitive", "all")).toEqual([])
   })
 })

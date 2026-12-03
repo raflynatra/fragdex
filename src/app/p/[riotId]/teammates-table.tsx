@@ -26,7 +26,7 @@ export function TeammatesTable({ teammates, stacks, query }: { teammates: Teamma
                     {formatPercent(percent)}
                   </span>
                 </td>
-                <td>{row.headToHead.wins}–{row.headToHead.losses}</td>
+                <td>{row.headToHead.wins + row.headToHead.losses === 0 ? "—" : `${row.headToHead.wins}–${row.headToHead.losses}`}</td>
               </tr>
             )
           })}
