@@ -29,7 +29,7 @@ const roundPlayerStats = z.object({
 export const matchSchema = z.object({
   metadata: z.object({
     match_id: z.string(),
-    queue: z.object({ id: z.string(), name: z.string(), mode_type: z.string() }),
+    queue: z.object({ id: z.string(), name: z.string().nullable(), mode_type: z.string() }),
     season: z.object({ id: z.string(), short: z.string() }),
     map: z.object({ id: z.string(), name: z.string() }),
     started_at: z.string(),
