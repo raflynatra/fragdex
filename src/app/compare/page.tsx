@@ -3,6 +3,7 @@ import { EmptyBox } from "@/components/layout/state-box"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getPairStats } from "@/db/compare-pairs"
+import { getCompareAgentsMaps } from "@/db/compare-agents-maps"
 import { getFirstDeaths } from "@/db/compare-stats"
 import { getDirectory } from "@/db/directory"
 import { getActSeasonIds } from "@/db/match-filter"
@@ -12,6 +13,7 @@ import { getProfileOverviewStats, getRoundImpactStats } from "@/db/profile-stats
 import { profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { compareHref, limitPlayers, MIN_COMPARE_PLAYERS, parsePlayersParam, type DuelValues } from "@/lib/compare"
 import { currentTimeMs } from "@/lib/directory"
+import { AgentsMaps } from "./agents-maps"
 import { ChipRow } from "./chip-row"
 import { PairList, type PairRow } from "./pair-list"
 import { StatDuel, type DuelPlayer } from "./stat-duel"
@@ -93,6 +95,7 @@ export default async function ComparePage(props: PageProps<"/compare">) {
       headToHead: { ...pair.headToHead, latest: toViews(pair.headToHead.latest) },
     }
   })
+  const agentsMaps = puuids.length < MIN_COMPARE_PLAYERS ? [] : getCompareAgentsMaps(db, puuids, queueId, seasonId).map((entry) => ({ ...entry, riotId: riotIdOf(entry.puuid) }))
   const isPeakRank = directory.some((entry) => puuids.includes(entry.puuid) && entry.rank?.isPeak)
   sqlite.close()
 
@@ -114,6 +117,7 @@ export default async function ComparePage(props: PageProps<"/compare">) {
         <>
           <StatDuel players={duelPlayers} rankLabelPrefix={isPeakRank ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null} />
           <PairList pairs={pairRows} />
+          <AgentsMaps players={agentsMaps} />
         </>
       )}
     </div>
