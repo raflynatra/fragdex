@@ -1,5 +1,5 @@
 import type { openDatabase } from "./connection"
-import { getDirectory } from "./directory"
+import { getTrackedPlayerCards } from "./stats"
 import { getProfileOverviewStatsFor, type ProfileOverviewStats } from "./profile-stats"
 import { isUnderRankThreshold } from "@/lib/directory"
 import { squadStanding, type SquadStanding } from "@/lib/squad-standing"
@@ -15,7 +15,7 @@ const STAT_KEYS: (keyof ProfileOverviewStats)[] = ["acs", "performanceScore", "k
  * Null (the card is greyed, "n/10 to rank") when `puuid` is under 10 Matches; under-10 players never compete.
  */
 export function getProfileStandings(db: Db, nowMs: number, puuid: string, queueId: string, seasonId: string | "all" | null): ProfileStandings | null {
-  const ranked = getDirectory(db, nowMs, queueId, seasonId).filter((entry) => !isUnderRankThreshold(entry.matchCount))
+  const ranked = getTrackedPlayerCards(db, queueId, seasonId).filter((entry) => !isUnderRankThreshold(entry.matchCount))
   if (!ranked.some((entry) => entry.puuid === puuid)) return null
   const overviews = getProfileOverviewStatsFor(db, ranked.map((entry) => entry.puuid), queueId, seasonId)
   const statsByPuuid = ranked.map((entry) => ({ puuid: entry.puuid, stats: overviews.get(entry.puuid)! }))

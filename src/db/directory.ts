@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm"
+import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { matchFilter } from "./match-filter"
 import { matches, matchPlayers, matchTeams, mmrHistory } from "./schema"
@@ -21,6 +21,21 @@ export interface DirectoryEntry extends TrackedPlayerCard {
 }
 
 const LAST_PIPS = 10
+
+/** Win% of each Tracked Player in `puuids` as the Directory computes it (draws excluded), without loading every Match (Awards and Squad Standing rank on it). */
+export function getWinPercents(db: ReturnType<typeof openDatabase>["db"], puuids: string[], queueId: string, seasonId: string | "all" | null): Map<string, number | null> {
+  const decided = sql`${matchTeams.roundsWon} <> ${matchTeams.roundsLost}`
+  const rows = db.select({
+    puuid: matchPlayers.puuid,
+    wins: sql<number>`coalesce(sum(${matchTeams.won} and ${decided}), 0)`,
+    losses: sql<number>`coalesce(sum(not ${matchTeams.won} and ${decided}), 0)`,
+  }).from(matchPlayers)
+    .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
+    .innerJoin(matchTeams, and(eq(matchTeams.matchId, matchPlayers.matchId), eq(matchTeams.teamId, matchPlayers.teamId)))
+    .where(and(inArray(matchPlayers.puuid, puuids), matchFilter(queueId, seasonId)))
+    .groupBy(matchPlayers.puuid).all()
+  return new Map(rows.map((row) => [row.puuid, winPercent(row.wins, row.losses)]))
+}
 
 /** Cards plus form, Win%, today's result and rank for every active Tracked Player (Admin first). */
 export function getDirectory(

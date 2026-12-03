@@ -1,7 +1,7 @@
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { isNull, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { matchFilter } from "./match-filter"
-import { matches, matchPlayers } from "./schema"
+import { matchPlayers } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
 
@@ -88,11 +88,17 @@ function ownMatchesCte(puuids: string[], queueId: string, seasonId: string | "al
     where match_players.puuid in (${sql.join(puuids.map((puuid) => sql`${puuid}`), sql`, `)}) and match_players.kast_rounds is null and ${matchFilter(queueId, seasonId)})`
 }
 
+/** Whether any Match still lacks stored round facts, so the query-time fallbacks below have rows to derive (a constant-time probe via the partial index, the fallbacks are not). */
+export function hasUncomputedFacts(db: Db): boolean {
+  return db.select({ matchId: matchPlayers.matchId }).from(matchPlayers).where(isNull(matchPlayers.kastRounds)).limit(1).get() !== undefined
+}
+
 /**
  * Rounds lost for KAST per Match and player, aggregated in SQL: a round is lost when the player died (first death in rounds 1..roundsPlayed),
  * got no Kill or Assist in it, and was not Traded (a teammate killing the killer within TRADE_WINDOW_MS). Same rules as countKastRounds.
  */
 function getKastLostRounds(db: Db, puuids: string[], queueId: string, seasonId: string | "all" | null): Map<string, number> {
+  if (!hasUncomputedFacts(db)) return new Map()
   const rows = db.all<{ matchId: string; puuid: string; lostRounds: number }>(sql`
     with ${ownMatchesCte(puuids, queueId, seasonId)},
     deaths as materialized (
@@ -114,13 +120,18 @@ function getKastLostRounds(db: Db, puuids: string[], queueId: string, seasonId: 
 /** Overview stat cards for every player in `puuids` in one pass (Awards and Squad Standing rank all players). */
 export function getProfileOverviewStatsFor(db: Db, puuids: string[], queueId: string, seasonId: string | "all" | null): Map<string, ProfileOverviewStats> {
   if (!puuids.length) return new Map()
-  const ownMatches = db.select({
-    matchId: matches.matchId, puuid: matchPlayers.puuid, rounds: matches.roundsPlayed, score: matchPlayers.score,
-    kills: matchPlayers.kills, deaths: matchPlayers.deaths, damage: matchPlayers.damageDealt, headshots: matchPlayers.headshots,
-    bodyshots: matchPlayers.bodyshots, legshots: matchPlayers.legshots, performanceScore: matchPlayers.performanceScore, storedKastRounds: matchPlayers.kastRounds,
-  }).from(matchPlayers).innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
-    .where(and(inArray(matchPlayers.puuid, puuids), matchFilter(queueId, seasonId)))
-    .orderBy(sql`${matches.startedAt} asc`, matches.matchId).all()
+  // Raw SQL, not the query builder: 30k rows for ~10 players, and the builder's per-column mapping dominated the time.
+  const ownMatches = db.all<{
+    matchId: string; puuid: string; rounds: number; score: number; kills: number; deaths: number; damage: number; headshots: number
+    bodyshots: number; legshots: number; performanceScore: number | null; storedKastRounds: number | null
+  }>(sql`
+    select matches.match_id as matchId, match_players.puuid as puuid, matches.rounds_played as rounds, match_players.score as score,
+      match_players.kills as kills, match_players.deaths as deaths, match_players.damage_dealt as damage, match_players.headshots as headshots,
+      match_players.bodyshots as bodyshots, match_players.legshots as legshots, match_players.performance_score as performanceScore,
+      match_players.kast_rounds as storedKastRounds
+    from match_players join matches on matches.match_id = match_players.match_id
+    where match_players.puuid in (${sql.join(puuids.map((puuid) => sql`${puuid}`), sql`, `)}) and ${matchFilter(queueId, seasonId)}
+    order by matches.started_at asc, matches.match_id`)
   const kastLostRounds = getKastLostRounds(db, puuids, queueId, seasonId)
   const ownMatchesByPuuid = Map.groupBy(ownMatches, (match) => match.puuid)
   return new Map(puuids.map((puuid) => {
@@ -190,6 +201,7 @@ export function countClutchesPlayed(puuid: string, roundsPlayed: number, matchKi
  * Solo-Team Modes (no teammates) start at the first kill of the Round.
  */
 function getClutchesPlayed(db: Db, puuids: string[], queueId: string, seasonId: string | "all" | null): Map<string, number> {
+  if (!hasUncomputedFacts(db)) return new Map()
   const rows = db.all<{ puuid: string; clutchesPlayed: number }>(sql`
     with ${ownMatchesCte(puuids, queueId, seasonId)},
     first_deaths as materialized (
@@ -259,6 +271,7 @@ export function getRoundImpactStatsFor(db: Db, puuids: string[], queueId: string
     where match_players.puuid in (${sql.join(puuids.map((puuid) => sql`${puuid}`), sql`, `)}) and match_players.kast_rounds is not null and ${matchFilter(queueId, seasonId)}
     group by match_players.puuid`)) addImpact(row)
   // Matches stored before the columns existed (not backfilled yet) are derived from rounds and kills.
+  if (!hasUncomputedFacts(db)) return finishRoundImpact(statsByPuuid)
   for (const row of db.all<{ puuid: string; firstBloods: number; clutchesWon: number }>(sql`
     with ${ownMatchesCte(puuids, queueId, seasonId)}
     select own.puuid as puuid, coalesce(sum(rounds.first_blood_puuid = own.puuid), 0) as firstBloods,
@@ -279,6 +292,10 @@ export function getRoundImpactStatsFor(db: Db, puuids: string[], queueId: string
     addImpact({ ...row, firstBloods: 0, clutchesWon: 0, clutchesPlayed: 0 })
   }
   for (const [puuid, clutchesPlayed] of getClutchesPlayed(db, puuids, queueId, seasonId)) statsByPuuid.get(puuid)!.clutchesPlayed += clutchesPlayed
+  return finishRoundImpact(statsByPuuid)
+}
+
+function finishRoundImpact(statsByPuuid: Map<string, RoundImpactStats>) {
   for (const stats of statsByPuuid.values()) stats.clutchesPlayed = Math.max(stats.clutchesPlayed, stats.clutchesWon)
   return statsByPuuid
 }

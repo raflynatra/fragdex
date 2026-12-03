@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { matchFilter } from "./match-filter"
+import { hasUncomputedFacts } from "./profile-stats"
 import { kills, matches, matchPlayers } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
@@ -11,6 +12,7 @@ export function getFirstDeaths(db: Db, puuid: string, queueId: string, seasonId:
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId))).get()!.firstDeaths
   // Matches stored before the column existed (not backfilled yet) are derived from the kills.
+  if (!hasUncomputedFacts(db)) return stored
   const matchIds = db.select({ matchId: matches.matchId }).from(matchPlayers).innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .where(and(eq(matchPlayers.puuid, puuid), isNull(matchPlayers.kastRounds), matchFilter(queueId, seasonId))).all().map((match) => match.matchId)
   if (!matchIds.length) return stored

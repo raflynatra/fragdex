@@ -1,8 +1,7 @@
-import { and, asc, eq, isNotNull, sql } from "drizzle-orm"
+import { sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { getMainAgentIds } from "@/content/cache"
 import { countedMatches } from "./match-filter"
-import { matches, matchPlayers, matchTeams, mmrHistory, players, rounds } from "./schema"
 import { resultOf } from "@/lib/directory"
 
 export interface SquadRecord {
@@ -36,30 +35,23 @@ function best(current: SquadRecord | null, candidate: SquadRecord): SquadRecord 
  * Biggest Clutch is not here: clutch size (1vX) derivation is still open (Q-clutch).
  */
 export function getRecords(db: ReturnType<typeof openDatabase>["db"], queueId: string = "competitive"): SquadRecords {
-  const playerRows = db
-    .select({
-      puuid: matchPlayers.puuid,
-      riotId: players.riotId,
-      matchId: matchPlayers.matchId,
-      kills: matchPlayers.kills,
-      score: matchPlayers.score,
-      roundsPlayed: matches.roundsPlayed,
-      won: matchTeams.won,
-      roundsWon: matchTeams.roundsWon,
-      roundsLost: matchTeams.roundsLost,
-      rrChange: mmrHistory.rrChange,
-      startedAt: matches.startedAt,
-      mapId: matches.mapId,
-      firstBloods: sql<number>`(select count(*) from ${rounds} where ${rounds.matchId} = ${matchPlayers.matchId} and ${rounds.firstBloodPuuid} = ${matchPlayers.puuid})`,
-    })
-    .from(matchPlayers)
-    .innerJoin(players, and(eq(players.puuid, matchPlayers.puuid), eq(players.status, "active")))
-    .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
-    .innerJoin(matchTeams, and(eq(matchTeams.matchId, matchPlayers.matchId), eq(matchTeams.teamId, matchPlayers.teamId)))
-    .leftJoin(mmrHistory, and(eq(mmrHistory.matchId, matchPlayers.matchId), eq(mmrHistory.puuid, matchPlayers.puuid), isNotNull(mmrHistory.rrChange)))
-    .where(countedMatches(queueId))
-    .orderBy(asc(matches.startedAt), asc(matches.matchId))
-    .all()
+  // Raw SQL, not the query builder: one row per Tracked Player Match, and the builder's per-column mapping dominated the time.
+  // first_bloods is stored at ingest; Matches not filled yet count their First Blood Rounds.
+  const playerRows = db.all<{
+    puuid: string; riotId: string; matchId: string; kills: number; score: number; roundsPlayed: number; won: number; roundsWon: number
+    roundsLost: number; rrChange: number | null; startedAt: number; mapId: string | null; firstBloods: number
+  }>(sql`
+    select match_players.puuid as puuid, players.riot_id as riotId, match_players.match_id as matchId, match_players.kills as kills,
+      match_players.score as score, matches.rounds_played as roundsPlayed, match_teams.won as won, match_teams.rounds_won as roundsWon,
+      match_teams.rounds_lost as roundsLost, mmr_history.rr_change as rrChange, matches.started_at as startedAt, matches.map_id as mapId,
+      coalesce(match_players.first_bloods, (select count(*) from rounds where rounds.match_id = match_players.match_id and rounds.first_blood_puuid = match_players.puuid)) as firstBloods
+    from match_players
+      join players on players.puuid = match_players.puuid and players.status = 'active'
+      join matches on matches.match_id = match_players.match_id
+      join match_teams on match_teams.match_id = match_players.match_id and match_teams.team_id = match_players.team_id
+      left join mmr_history on mmr_history.match_id = match_players.match_id and mmr_history.puuid = match_players.puuid and mmr_history.rr_change is not null
+    where ${countedMatches(queueId)}
+    order by matches.started_at asc, matches.match_id asc`)
 
   const mainAgentIds = getMainAgentIds(db, "all", queueId)
   const records: SquadRecords = { mostKills: null, highestAcs: null, mostFirstBloods: null, bestDayRr: null, longestWinStreak: null }
@@ -72,7 +64,7 @@ export function getRecords(db: ReturnType<typeof openDatabase>["db"], queueId: s
     if (row.roundsPlayed > 0) records.highestAcs = best(records.highestAcs, { ...base, value: row.score / row.roundsPlayed })
     records.mostFirstBloods = best(records.mostFirstBloods, { ...base, value: row.firstBloods })
 
-    const streak = resultOf(row.won, row.roundsWon, row.roundsLost) === "W" ? (streaks.get(row.puuid) ?? 0) + 1 : 0
+    const streak = resultOf(row.won === 1, row.roundsWon, row.roundsLost) === "W" ? (streaks.get(row.puuid) ?? 0) + 1 : 0
     streaks.set(row.puuid, streak)
     if (streak > 0) records.longestWinStreak = best(records.longestWinStreak, { ...base, value: streak })
 
