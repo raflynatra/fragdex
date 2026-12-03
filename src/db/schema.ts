@@ -100,6 +100,16 @@ export const matchPlayers = sqliteTable(
     damageReceived: integer("damage_received").notNull(),
     afkRounds: integer("afk_rounds"),
     performanceScore: real("performance_score"), // null before 13.06
+    // Per-Match round facts, filled by normalize from kills and rounds so stats only SUM them (NFR-4, ADR 004 amendment).
+    // All null together = not computed yet; stats then derive them from kills and rounds at query time.
+    kastRounds: integer("kast_rounds"),
+    clutchesPlayed: integer("clutches_played"),
+    clutchesWon: integer("clutches_won"),
+    firstBloods: integer("first_bloods"),
+    firstDeaths: integer("first_deaths"),
+    threeKills: integer("three_kills"), // Rounds with exactly 3 / 4 / 5+ Kills on opponents
+    fourKills: integer("four_kills"),
+    fiveKills: integer("five_kills"),
   },
   (table) => [
     primaryKey({ columns: [table.matchId, table.puuid] }),
