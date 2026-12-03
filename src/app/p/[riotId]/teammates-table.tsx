@@ -3,6 +3,9 @@ import type { StackRow, TeammateRow } from "@/db/profile-teammates"
 import { togetherWinPercent } from "@/db/profile-teammates"
 import { profileHref } from "@/lib/act-filter"
 import { formatPercent } from "@/lib/format-stat"
+import { cn } from "@/lib/utils"
+import { AgentIcon } from "@/components/atoms/agent-icon"
+import { winPercentTone } from "./top-maps"
 
 /** Teammates tab: one row per Tracked Player met (Played Together, Head-to-Head W-L) plus the player's Stacks. */
 export function TeammatesTable({ teammates, stacks, query }: { teammates: TeammateRow[]; stacks: StackRow[]; query: string }) {
@@ -49,20 +52,25 @@ export function TeammatesTable({ teammates, stacks, query }: { teammates: Teamma
   )
 }
 
-/** Overview sidebar: the three Tracked Players this player Played Together with most. */
-export function PlaysWith({ teammates }: { teammates: TeammateRow[] }) {
-  const together = teammates.filter((row) => row.matchesTogether > 0).slice(0, 3)
+/** Overview sidebar: the five Tracked Players this player Played Together with most, with avatar and together Win%. */
+export function PlaysWith({ teammates, iconUrls }: { teammates: TeammateRow[]; iconUrls: Record<string, string | null> }) {
+  const together = teammates.filter((row) => row.matchesTogether > 0).slice(0, 5)
   if (!together.length) return null
   return (
     <section aria-label="Plays with" className="space-y-2 rounded-lg border border-border bg-muted/30 p-4">
       <h2 className="font-display text-xs font-medium uppercase tracking-wider text-muted-foreground">Plays with</h2>
       <ul className="space-y-2">
-        {together.map((row) => (
-          <li key={row.puuid} className="flex justify-between text-sm tabular-nums">
-            <span className="truncate font-medium">{row.riotId}</span>
-            <span>{row.matchesTogether} {row.matchesTogether === 1 ? "Match" : "Matches"}</span>
-          </li>
-        ))}
+        {together.map((row) => {
+          const percent = togetherWinPercent(row)
+          return (
+            <li key={row.puuid} className="flex items-center gap-3 text-sm tabular-nums">
+              <AgentIcon iconUrl={iconUrls[row.puuid] ?? null} name={row.riotId} />
+              <span className="min-w-0 flex-1 truncate font-medium">{row.riotId}</span>
+              <span className="text-muted-foreground"><span className="sr-only">Matches </span>{row.matchesTogether}</span>
+              <span className={cn("w-12 text-right font-semibold", winPercentTone(percent))}><span className="sr-only">Win% </span>{formatPercent(percent)}</span>
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

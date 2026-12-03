@@ -87,6 +87,12 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
       if (tierName) tierNames[tierId] = tierName
     }
   }
+  const mainAgentIds = getMainAgentIds(db, seasonId, queueId)
+  const teammateIconUrls: Record<string, string | null> = {}
+  if (tab === "overview") for (const teammate of teammates) {
+    const teammateAgentId = mainAgentIds.get(teammate.puuid)
+    teammateIconUrls[teammate.puuid] = teammateAgentId ? (getContent(db, "agent", teammateAgentId)?.iconUrl ?? null) : null
+  }
   const peakRankName = heroData.peakTierId ? getContentName(db, "tier", String(heroData.peakTierId)) : null
   const rankName = entry.rank ? (getContentName(db, "tier", String(entry.rank.tierId)) ?? "Ranked") : null
   sqlite.close()
@@ -118,15 +124,23 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
       />
       <ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />
       {/* ponytail: other tab contents arrive with S21-S28. */}
-      {overviewStats && <OverviewStatCards stats={overviewStats} standings={standings} matchCount={entry.matchCount} />}
-      {roundImpact && <RoundImpactStrip stats={roundImpact} />}
-      {tab === "overview" && matchRows.length > 0 && <LatestMatches matches={matchRows} query={query} matchesHref={`${profileHref(lookup.riotId)}/matches${query}`} />}
+      {tab === "overview" && entry.matchCount > 0 && (
+        <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <aside className="space-y-4">
+            {maps.length > 0 && <TopMaps maps={maps} />}
+            <PlaysWith teammates={teammates} iconUrls={teammateIconUrls} />
+          </aside>
+          <div className="min-w-0 space-y-6">
+            {overviewStats && <OverviewStatCards stats={overviewStats} standings={standings} matchCount={entry.matchCount} />}
+            {roundImpact && <RoundImpactStrip stats={roundImpact} />}
+            {agents.length > 0 && <TopAgents agents={agents} agentsHref={`${profileHref(lookup.riotId)}/agents${query}`} />}
+            {matchRows.length > 0 && <LatestMatches matches={matchRows} query={query} matchesHref={`${profileHref(lookup.riotId)}/matches${query}`} />}
+          </div>
+        </div>
+      )}
       {tab === "matches" && matchRows.length > 0 && <MatchesList matches={matchRows} query={query} />}
-      {tab === "overview" && maps.length > 0 && <TopMaps maps={maps} />}
       {tab === "maps" && maps.length > 0 && <MapsGrid maps={maps} />}
-      {tab === "overview" && <PlaysWith teammates={teammates} />}
       {tab === "teammates" && teammates.length > 0 && <TeammatesTable teammates={teammates} stacks={stacks} query={query} />}
-      {tab === "overview" && agents.length > 0 && <TopAgents agents={agents} />}
       {tab === "agents" && agents.length > 0 && <AgentsTable agents={agents} />}
       {tab === "weapons" && weapons.length > 0 && <WeaponsTable weapons={weapons} />}
       {tabCount === 0 || (tab === "overview" && entry.matchCount === 0) ? (
