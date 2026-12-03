@@ -1,8 +1,9 @@
 import Link from "next/link"
+import { HolderIcon, type AgentIcons } from "@/components/squad/holder-icon"
 import type { SquadRecord } from "@/db/records"
 
 /** One Record: title, value, holder and context, the whole card linking to its Match. */
-export function RecordCard({ title, value, note, record, mapName, mapImageUrl, href }: {
+export function RecordCard({ title, value, note, record, mapName, mapImageUrl, href, agentIcons }: {
   title: string
   value: string
   note?: string
@@ -10,6 +11,7 @@ export function RecordCard({ title, value, note, record, mapName, mapImageUrl, h
   mapName: string | null
   mapImageUrl: string | null
   href: string
+  agentIcons: AgentIcons
 }) {
   return (
     <li>
@@ -18,7 +20,7 @@ export function RecordCard({ title, value, note, record, mapName, mapImageUrl, h
       >
         <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-amber-400">{title}</h3>
         <p className="font-display text-3xl font-bold">{value}</p>
-        <p className="text-sm">{record.riotId}</p>
+        <p className="flex items-center gap-1.5 text-sm"><HolderIcon player={record} agentIcons={agentIcons} />{record.riotId}</p>
         <p className="text-xs text-muted-foreground">
           {mapName ?? record.mapId ?? "Unknown map"} · {new Date(record.startedAt).toLocaleDateString("en-GB")}
           {note ? ` · ${note}` : ""}

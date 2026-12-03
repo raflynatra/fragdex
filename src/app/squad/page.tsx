@@ -9,6 +9,7 @@ import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
+import { resolveAgentIcons } from "@/components/squad/holder-icon"
 import { AwardsTable } from "./awards-table"
 import { MvpHero } from "./mvp-hero"
 import { RecordCard } from "./record-card"
@@ -26,6 +27,7 @@ async function Records({ searchParams }: { searchParams: Promise<Record<string, 
     const mapRow = getContent(db, "map", record.mapId)
     maps.set(record.mapId, { name: mapRow?.name ?? null, imageUrl: mapRow?.imageUrl ?? null })
   }
+  const agentIcons = resolveAgentIcons(db, Object.values(records).map((record) => record?.agentId ?? null))
   sqlite.close()
 
   const carriedParams = new URLSearchParams()
@@ -59,6 +61,7 @@ async function Records({ searchParams }: { searchParams: Promise<Record<string, 
             mapName={record.mapId ? (maps.get(record.mapId)?.name ?? null) : null}
             mapImageUrl={record.mapId ? (maps.get(record.mapId)?.imageUrl ?? null) : null}
             href={hrefOf(record)}
+            agentIcons={agentIcons}
           />
         )
       })}
@@ -75,11 +78,12 @@ async function AwardsSection({ searchParams }: { searchParams: Promise<Record<st
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
   const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
   const awards = getAwards(db, nowMs, queueId, seasonId)
+  const agentIcons = resolveAgentIcons(db, awards.awards.flatMap((award) => [...award.holders, ...award.chasing]).map((player) => player.agentId))
   sqlite.close()
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
-  return <AwardsTable awards={awards} query={carriedParams.toString()} />
+  return <AwardsTable awards={awards} query={carriedParams.toString()} agentIcons={agentIcons} />
 }
 
 export default function SquadPage({ searchParams }: PageProps<"/squad">) {
@@ -115,9 +119,10 @@ async function MvpSection({ searchParams }: { searchParams: Promise<Record<strin
   const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
   const awards = getAwards(db, nowMs, queueId, seasonId)
   const actLabel = seasonId !== "all" && seasonId !== null ? (getActLabel(db, seasonId) ?? "this Act") : "All-time"
+  const agentIcons = resolveAgentIcons(db, awards.awards.flatMap((award) => [...award.holders, ...award.chasing, ...award.third]).map((player) => player.agentId))
   sqlite.close()
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
-  return <MvpHero awards={awards} actLabel={actLabel} query={carriedParams.toString()} />
+  return <MvpHero awards={awards} actLabel={actLabel} query={carriedParams.toString()} agentIcons={agentIcons} />
 }
