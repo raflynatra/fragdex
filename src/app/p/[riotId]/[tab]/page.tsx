@@ -56,7 +56,8 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
   const actSeasonIds = getActSeasonIds(db, queueId)
   const seasonId = resolveAct(rawAct, actSeasonIds)
-  const entry = getDirectory(db, currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null).find((candidate) => candidate.puuid === lookup.puuid)!
+  const directory = getDirectory(db, currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null)
+  const entry = directory.find((candidate) => candidate.puuid === lookup.puuid)!
   const heroData = getProfileHeroData(db, lookup.puuid, queueId, seasonId)
   const overviewStats = tab === "overview" && entry.matchCount > 0 ? getProfileOverviewStats(db, lookup.puuid, queueId, seasonId) : null
   const standings = overviewStats ? getProfileStandings(db, currentTimeMs(), lookup.puuid, queueId, seasonId) : null
@@ -93,9 +94,13 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   }
   const mainAgentIds = getMainAgentIds(db, seasonId, queueId)
   const teammateIconUrls: Record<string, string | null> = {}
-  if (tab === "overview") for (const teammate of teammates) {
+  const teammateRanks: Record<string, { name: string; iconUrl: string | null } | null> = {}
+  if (tab === "overview" || tab === "teammates") for (const teammate of teammates) {
     const teammateAgentId = mainAgentIds.get(teammate.puuid)
     teammateIconUrls[teammate.puuid] = teammateAgentId ? (getContent(db, "agent", teammateAgentId)?.iconUrl ?? null) : null
+    const teammateTierId = directory.find((candidate) => candidate.puuid === teammate.puuid)?.rank?.tierId
+    const teammateTier = teammateTierId ? getContent(db, "tier", String(teammateTierId)) : null
+    teammateRanks[teammate.puuid] = teammateTier ? { name: teammateTier.name ?? "Rank", iconUrl: teammateTier.imageUrl } : null
   }
   const peakRankName = heroData.peakTierId ? getContentName(db, "tier", String(heroData.peakTierId)) : null
   const rankName = entry.rank ? (getContentName(db, "tier", String(entry.rank.tierId)) ?? "Ranked") : null
@@ -144,7 +149,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
       )}
       {tab === "matches" && matchRows.length > 0 && <MatchesList matches={matchRows} query={query} />}
       {tab === "maps" && maps.length > 0 && <MapsGrid maps={maps} />}
-      {tab === "teammates" && teammates.length > 0 && <TeammatesTable teammates={teammates} stacks={stacks} query={query} />}
+      {tab === "teammates" && teammates.length > 0 && <TeammatesTable teammates={teammates} stacks={stacks} query={query} iconUrls={teammateIconUrls} ranks={teammateRanks} />}
       {tab === "agents" && agents.length > 0 && <AgentsTable agents={agents} />}
       {tab === "weapons" && weapons.length > 0 && <WeaponsTable weapons={weapons} />}
       {tabCount === 0 || (tab === "overview" && entry.matchCount === 0) ? (
