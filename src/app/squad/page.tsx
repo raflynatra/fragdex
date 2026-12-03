@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import { connection } from "next/server"
-import { EmptyBox } from "@/components/layout/state-box"
-import { getContent } from "@/content/cache"
+import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
+import { getActLabel, getContent } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getRecords, type SquadRecord } from "@/db/records"
 import { getAwards } from "@/db/awards"
@@ -10,6 +10,7 @@ import { getPlayedModes } from "@/db/modes"
 import { resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
 import { AwardsTable } from "./awards-table"
+import { MvpHero } from "./mvp-hero"
 import { RecordCard } from "./record-card"
 
 const SINCE_TRACKING = "since tracking began"
@@ -85,6 +86,9 @@ export default function SquadPage({ searchParams }: PageProps<"/squad">) {
   return (
     <div className="space-y-4 p-6">
       <h1 className="text-2xl font-semibold">Squad</h1>
+      <Suspense fallback={<LoadingBox className="h-40" />}>
+        <MvpSection searchParams={searchParams} />
+      </Suspense>
       <section aria-labelledby="awards-heading" className="space-y-3">
         <h2 id="awards-heading" className="text-lg font-semibold">Awards</h2>
         <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
@@ -100,4 +104,20 @@ export default function SquadPage({ searchParams }: PageProps<"/squad">) {
       </section>
     </div>
   )
+}
+
+async function MvpSection({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { act: rawAct, mode: rawMode } = await searchParams
+  await connection()
+  const nowMs = currentTimeMs()
+  const { sqlite, db } = openDatabase()
+  const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
+  const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
+  const awards = getAwards(db, nowMs, queueId, seasonId)
+  const actLabel = seasonId !== "all" && seasonId !== null ? (getActLabel(db, seasonId) ?? "this Act") : "All-time"
+  sqlite.close()
+  const carriedParams = new URLSearchParams()
+  if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
+  if (typeof rawAct === "string") carriedParams.set("act", rawAct)
+  return <MvpHero awards={awards} actLabel={actLabel} query={carriedParams.toString()} />
 }

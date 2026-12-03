@@ -1,22 +1,9 @@
-import { Crosshair, Flame, Shield, Swords, Target, Timer, TrendingUp, Trophy, Users, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { EmptyBox } from "@/components/layout/state-box"
-import type { Award, AwardKey, AwardPlayer, Awards } from "@/db/awards"
+import type { Award, AwardPlayer, Awards } from "@/db/awards"
 import { carryParams, profileHref } from "@/lib/act-filter"
 import { RANK_PLACEMENT_MATCHES } from "@/lib/directory"
-import { formatPercent, formatStat } from "@/lib/format-stat"
-
-const AWARD_ROWS: Record<AwardKey, { icon: LucideIcon; name: string; stat: string; format: (value: number) => string }> = {
-  topFragger: { icon: Crosshair, name: "Top Fragger", stat: "ACS", format: (value) => formatStat(value) },
-  sharpshooter: { icon: Target, name: "Sharpshooter", stat: "HS%", format: formatPercent },
-  damageDealer: { icon: Flame, name: "Damage Dealer", stat: "ADR", format: (value) => formatStat(value) },
-  opener: { icon: Swords, name: "Opener", stat: "First Bloods per Match", format: (value) => formatStat(value, 2) },
-  clutchMaster: { icon: Shield, name: "Clutch Master", stat: "Clutches won", format: (value) => String(value) },
-  teamPlayer: { icon: Users, name: "Team Player", stat: "KAST", format: formatPercent },
-  winner: { icon: Trophy, name: "Winner", stat: "Win%", format: formatPercent },
-  climber: { icon: TrendingUp, name: "Climber", stat: "RR gained, since tracking began", format: (value) => `+${value} RR` },
-  grinder: { icon: Timer, name: "Grinder", stat: "Matches played", format: (value) => String(value) },
-}
+import { AWARD_ROWS } from "@/components/squad/award-rows"
 
 function PlayerLinks({ players, query }: { players: AwardPlayer[]; query: string }) {
   return players.map((player, index) => (
