@@ -1,0 +1,1 @@
+ALTER TABLE `rounds` ADD `winning_team_role` text;

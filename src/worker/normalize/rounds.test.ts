@@ -33,9 +33,9 @@ describe("rounds, economy and kills", () => {
     const roundRows = db.select().from(rounds).orderBy(rounds.roundNo).all()
     expect(roundRows.map((row) => row.roundNo)).toEqual([1, 2])
     expect(roundRows[0]).toMatchObject({
-      result: "Detonate", plantSite: "A", planterPuuid: "p0", plantMs: 40000, firstBloodPuuid: "p1", ceremonyPuuid: "p0",
+      result: "Detonate", winningTeamRole: "Attacker", plantSite: "A", planterPuuid: "p0", plantMs: 40000, firstBloodPuuid: "p1", ceremonyPuuid: "p0",
     })
-    expect(roundRows[1]).toMatchObject({ defuserPuuid: "p2", defuseMs: 80000 })
+    expect(roundRows[1]).toMatchObject({ winningTeamRole: "Defender", defuserPuuid: "p2", defuseMs: 80000 })
 
     const economyRows = db.select().from(roundEconomy).all()
     expect(economyRows).toHaveLength(20) // 2 real Rounds x 10 players; padded Rounds not stored

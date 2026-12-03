@@ -86,6 +86,7 @@ export function normalizeMatch(db: Database, matchId: string): { derived: boolea
         roundNo: roundIndex + 1,
         result: round.result,
         winningTeam: round.winning_team,
+        winningTeamRole: round.winning_team_role,
         ceremony: round.ceremony,
         ceremonyPuuid: round.ceremony_player?.puuid ?? null,
         firstBloodPuuid: round.first_blood?.puuid ?? null,
