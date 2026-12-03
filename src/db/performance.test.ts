@@ -1,11 +1,12 @@
 // OPT-IN: not part of `npm test`. Run with `npm run test:perf` (PERF_MATCH_COUNT=200 for a quick wiring check).
-// Stats aggregate kills and rounds in SQL (#115); each page case calls the queries the real page calls.
+// Stats sum per-Match round facts stored on match_players (#115); each page case calls the queries the real page calls.
 import { describe, expect, it } from "vitest";
 import { getActProgressMatches } from "./act-progress";
 import { getAwards } from "./awards";
 import { getCompareAgentsMaps } from "./compare-agents-maps";
 import { getPairStats } from "./compare-pairs";
 import { getFirstDeaths } from "./compare-stats";
+import { fillMatchPlayerFacts } from "@/worker/normalize/match-player-facts";
 import { migrateDatabase, openDatabase } from "./connection";
 import { getDirectory } from "./directory";
 import { getActSeasonIds } from "./match-filter";
@@ -124,7 +125,7 @@ function buildSyntheticDatabase() {
             matchId,
             roundNo,
             5000 + killIndex * 4000,
-            participants[(roundNo + killIndex) % PARTICIPANTS_PER_MATCH],
+            participants[(roundNo + (killIndex % 3)) % PARTICIPANTS_PER_MATCH], // 3 killers per Round, so multi-kills occur
             participants[
               (roundNo + killIndex + 1 + (killIndex % 3)) %
                 PARTICIPANTS_PER_MATCH
@@ -134,6 +135,8 @@ function buildSyntheticDatabase() {
       }
     }
   })();
+  // Fills the stored round facts (KAST, Clutches, multi-kills, first bloods/deaths) the way ingest does, from the generated kills and rounds.
+  for (let matchIndex = 0; matchIndex < MATCH_COUNT; matchIndex++) fillMatchPlayerFacts(db, `match-${matchIndex}`);
   return { db, puuids };
 }
 
