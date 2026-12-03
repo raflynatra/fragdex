@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test"
+import { gt } from "drizzle-orm"
+import { openDatabase } from "@/db/connection"
+import { syncJobs } from "@/db/schema"
+
+// UF-1 (first-time setup) and UF-4 (backfill) are deferred to a follow-up issue: they need the worker plus a fake-Henrik harness.
 
 const profilePath = "/p/natra-subil"
 const matchPath = "/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
@@ -81,4 +86,26 @@ test("Compare page renders", async ({ page }) => {
   await page.goto("/compare?players=natra-subil")
   await expect(page.getByText("natra#subil")).toBeVisible()
   await expect(page.getByText("Add a friend to compare")).toBeVisible()
+})
+
+test.describe("UF-5 fresh data while a page is open", () => {
+  test("a finished sync refreshes the open page in place; a failed job shows a banner", async ({ page }) => {
+    const { sqlite, db } = openDatabase("data/e2e.db")
+    const baselineJobId = db.select({ id: syncJobs.id }).from(syncJobs).orderBy(syncJobs.id).all().at(-1)?.id ?? 0
+    try {
+      await page.goto(`${profilePath}/overview`)
+      await expect(page.getByRole("button", { name: "not synced yet" })).toBeVisible()
+      // Stand-in for the worker finishing a Sync; LiveRefresh polls every 10 s, no reload here.
+      const now = Date.now()
+      db.insert(syncJobs).values({ kind: "sync", status: "done", createdAt: now - 1000, finishedAt: now }).run()
+      await expect(page.getByRole("button", { name: "synced just now" })).toBeVisible({ timeout: 25_000 })
+
+      db.insert(syncJobs).values({ kind: "sync", status: "failed", error: "Henrik unreachable", createdAt: now + 1, finishedAt: now + 2 }).run()
+      await expect(page.getByText("Sync failed: Henrik unreachable")).toBeVisible({ timeout: 25_000 })
+      await expect(page.getByRole("heading", { name: "Recent matches" })).toBeVisible() // last saved data still shown
+    } finally {
+      db.delete(syncJobs).where(gt(syncJobs.id, baselineJobId)).run() // leave the e2e DB as seeded
+      sqlite.close()
+    }
+  })
 })
