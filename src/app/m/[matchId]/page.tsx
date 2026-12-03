@@ -6,7 +6,9 @@ import { getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getMatchDetail, type MatchDetailTeam } from "@/db/match-detail"
 import { getMatchEconomy } from "@/db/match-economy"
+import { getMatchRounds, parseRoundParam } from "@/db/match-rounds"
 import { MatchEconomyTab } from "./economy"
+import { MatchRoundsTab } from "./rounds"
 import { MatchScoreboard } from "./scoreboard"
 
 // Reads params per request; nothing to prerender.
@@ -19,8 +21,9 @@ const formatLength = (lengthMs: number | null) =>
 
 export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
   const { matchId } = await props.params;
-  const { tab } = await props.searchParams;
-  const isEconomyTab = tab === "economy" // anything else falls back to the Scoreboard
+  const { tab, round } = await props.searchParams;
+  const isEconomyTab = tab === "economy"
+  const isRoundsTab = tab === "rounds" // anything else falls back to the Scoreboard
   await connection() // request-time read: no build-time DB dependence
   const { sqlite, db } = openDatabase()
   const match = getMatchDetail(db, decodeURIComponent(matchId))
@@ -30,6 +33,7 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
     if (team.averageTierId !== null) tierNames.set(team.averageTierId, getContentName(db, "tier", String(team.averageTierId)))
   }
   const economy = match && isEconomyTab ? getMatchEconomy(db, match) : null
+  const rounds = match && isRoundsTab ? getMatchRounds(db, match, parseRoundParam(round, match.roundsPlayed)) : null
   sqlite.close()
   if (!match) notFound()
 
@@ -57,7 +61,7 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
         )}
       </header>
       <nav aria-label="Match sections" className="flex gap-2">
-        {[{ label: "Scoreboard", href: `/m/${matchId}`, isActive: !isEconomyTab }, { label: "Economy", href: `/m/${matchId}?tab=economy`, isActive: isEconomyTab }].map((tabLink) => (
+        {[{ label: "Scoreboard", href: `/m/${matchId}`, isActive: !isEconomyTab && !isRoundsTab }, { label: "Rounds", href: `/m/${matchId}?tab=rounds`, isActive: isRoundsTab }, { label: "Economy", href: `/m/${matchId}?tab=economy`, isActive: isEconomyTab }].map((tabLink) => (
           <Link
             key={tabLink.label}
             href={tabLink.href}
@@ -68,7 +72,7 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
           </Link>
         ))}
       </nav>
-      {economy ? <MatchEconomyTab economy={economy} /> : <MatchScoreboard match={match} tierNameOf={tierNameOf} />}
+      {rounds ? <MatchRoundsTab matchId={matchId} rounds={rounds} /> : economy ? <MatchEconomyTab economy={economy} /> : <MatchScoreboard match={match} tierNameOf={tierNameOf} />}
     </div>
   )
 }
