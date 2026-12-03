@@ -12,10 +12,14 @@ export interface MatchPlayerFacts {
   threeKills: number
   fourKills: number
   fiveKills: number
+  attackRoundsWon: number
+  attackRoundsPlayed: number
+  defenseRoundsWon: number
+  defenseRoundsPlayed: number
 }
 
 interface RosterEntry { puuid: string; teamId: string }
-interface RoundRow { ceremony: string | null; ceremonyPuuid: string | null; firstBloodPuuid: string | null }
+interface RoundRow { ceremony: string | null; ceremonyPuuid: string | null; firstBloodPuuid: string | null; winningTeam: string | null; winningTeamRole: string | null }
 
 /**
  * Per-player round facts of one Match, the pure reference the stats queries SUM (NFR-4). `matchKills` must be in timeline order
@@ -37,6 +41,10 @@ export function computeMatchPlayerFacts(roster: RosterEntry[], roundsPlayed: num
   return new Map(roster.map(({ puuid, teamId }) => {
     const teamPuuids = new Set(roster.filter((member) => member.teamId === teamId).map((member) => member.puuid))
     const opponentPuuids = new Set(roster.filter((member) => member.teamId !== teamId).map((member) => member.puuid))
+    // The winner of a Round played Attacker or Defender; the other Team played the opposite side. Rounds without a role have no side.
+    const sideRounds = matchRounds.filter((round) => round.winningTeamRole === "Attacker" || round.winningTeamRole === "Defender")
+    const attackRounds = sideRounds.filter((round) => (round.winningTeam === teamId) === (round.winningTeamRole === "Attacker"))
+    const defenseRounds = sideRounds.filter((round) => (round.winningTeam === teamId) !== (round.winningTeamRole === "Attacker"))
     const killCounts = [...opponentKillCounts].filter(([key]) => key.startsWith(`${puuid}|`)).map(([, killCount]) => killCount)
     return [puuid, {
       kastRounds: countKastRounds(puuid, roundsPlayed, matchKills, teamPuuids),
@@ -47,6 +55,10 @@ export function computeMatchPlayerFacts(roster: RosterEntry[], roundsPlayed: num
       threeKills: killCounts.filter((killCount) => killCount === 3).length,
       fourKills: killCounts.filter((killCount) => killCount === 4).length,
       fiveKills: killCounts.filter((killCount) => killCount >= 5).length,
+      attackRoundsWon: attackRounds.filter((round) => round.winningTeam === teamId).length,
+      attackRoundsPlayed: attackRounds.length,
+      defenseRoundsWon: defenseRounds.filter((round) => round.winningTeam === teamId).length,
+      defenseRoundsPlayed: defenseRounds.length,
     }]
   }))
 }
@@ -59,7 +71,9 @@ export function fillMatchPlayerFacts(db: Database, matchId: string) {
   const matchKills = db.select({
     roundNo: kills.roundNo, timeMs: kills.timeMs, killerPuuid: kills.killerPuuid, victimPuuid: kills.victimPuuid, assistantPuuids: kills.assistantPuuids,
   }).from(kills).where(eq(kills.matchId, matchId)).orderBy(asc(kills.timeMs), asc(kills.id)).all()
-  const matchRounds = db.select({ ceremony: rounds.ceremony, ceremonyPuuid: rounds.ceremonyPuuid, firstBloodPuuid: rounds.firstBloodPuuid })
+  const matchRounds = db.select({
+    ceremony: rounds.ceremony, ceremonyPuuid: rounds.ceremonyPuuid, firstBloodPuuid: rounds.firstBloodPuuid, winningTeam: rounds.winningTeam, winningTeamRole: rounds.winningTeamRole,
+  })
     .from(rounds).where(eq(rounds.matchId, matchId)).all()
   const factsByPuuid = computeMatchPlayerFacts(roster, match.roundsPlayed, matchKills, matchRounds)
   db.transaction((tx) => {

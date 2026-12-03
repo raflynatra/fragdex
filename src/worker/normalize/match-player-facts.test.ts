@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
+import { getProfileMapStats } from "@/db/profile-maps"
 import { matchPlayers } from "@/db/schema"
 import { backfillMatchPlayerFacts } from "./match-player-facts"
 import { normalizeMatch } from "./normalize"
@@ -26,10 +27,24 @@ describe("per-Match round facts on match_players", () => {
     expect(factsOf(db, "p3")).toMatchObject({ firstDeaths: 1, kastRounds: 1 })
   })
 
+  it("stores side Rounds from the winning team role (R1 Red attacked and won, R2 Red defended and won)", () => {
+    const db = setup()
+    expect(factsOf(db, "p0")).toMatchObject({ attackRoundsWon: 1, attackRoundsPlayed: 1, defenseRoundsWon: 1, defenseRoundsPlayed: 1 })
+    expect(factsOf(db, "p1")).toMatchObject({ attackRoundsWon: 0, attackRoundsPlayed: 1, defenseRoundsWon: 0, defenseRoundsPlayed: 1 })
+  })
+
+  it("Maps tab side win rates are the same from stored side Rounds and from rounds", () => {
+    const db = setup()
+    const stored = getProfileMapStats(db, "p0", "competitive", "all")
+    expect(stored[0].attackWinPercent).toBe(100)
+    db.update(matchPlayers).set({ kastRounds: null }).run()
+    expect(getProfileMapStats(db, "p0", "competitive", "all")).toEqual(stored)
+  })
+
   it("backfill fills Matches without facts and rebuildAll repopulates them", () => {
     const db = setup()
     const before = JSON.stringify(db.select().from(matchPlayers).all())
-    const wipe = () => db.update(matchPlayers).set({ kastRounds: null, clutchesPlayed: null, clutchesWon: null, firstBloods: null, firstDeaths: null, threeKills: null, fourKills: null, fiveKills: null }).run()
+    const wipe = () => db.update(matchPlayers).set({ kastRounds: null, clutchesPlayed: null, clutchesWon: null, firstBloods: null, firstDeaths: null, threeKills: null, fourKills: null, fiveKills: null, attackRoundsWon: null, attackRoundsPlayed: null, defenseRoundsWon: null, defenseRoundsPlayed: null }).run()
     wipe()
     expect(backfillMatchPlayerFacts(db)).toBe(1)
     expect(backfillMatchPlayerFacts(db)).toBe(0)
