@@ -60,8 +60,25 @@ describe("getMatchDetail", () => {
     const detail = getMatchDetail(db, "m1")!
     expect(detail.teams[0].teamId).toBe("Blue")
     const blueByPuuid = new Map(detail.teams[0].players.map((player) => [player.puuid, player]))
-    expect(blueByPuuid.get("p1")).toMatchObject({ firstBloods: 2, firstDeaths: 1, multiKills: 0 })
-    expect(blueByPuuid.get("p3")).toMatchObject({ firstDeaths: 1 })
+    expect(blueByPuuid.get("p1")).toMatchObject({ firstBloods: 2, firstDeaths: 1, multiKills: 0, killRounds: 0 })
+    expect(blueByPuuid.get("p3")).toMatchObject({ firstDeaths: 1, killRounds: 0 })
+  })
+
+  it("counts a Round once in killRounds however many kills the player gets in it", () => {
+    const db = setup()
+    const rawMatch = buildMatch("m1")
+    const extraKill = (round: number, timeInRound: number, victimIndex: number) => ({
+      ...rawMatch.kills[0], round, time_in_round_in_ms: timeInRound, victim: playerRef(victimIndex), assistants: [],
+    })
+    // p0 already has 1 kill in Round 0; add 2 more there (a 3-kill Round) and 1 in Round 1
+    rawMatch.kills.push(extraKill(0, 6000, 3), extraKill(0, 7000, 5), extraKill(1, 9000, 7))
+    storeRawMatch(db, "m1", rawMatch)
+    normalizeMatch(db, "m1")
+
+    const playerByPuuid = new Map(getMatchDetail(db, "m1")!.teams.flatMap((team) => team.players).map((player) => [player.puuid, player]))
+    expect(playerByPuuid.get("p0")).toMatchObject({ killRounds: 2, multiKills: 1 })
+    expect(playerByPuuid.get("p2")).toMatchObject({ killRounds: 1, multiKills: 0 })
+    expect(playerByPuuid.get("p1")).toMatchObject({ killRounds: 0 })
   })
 
   it("flags only active Tracked Players, RR where known, and strangers render unlinked", () => {
@@ -76,7 +93,7 @@ describe("getMatchDetail", () => {
     expect(detail.squad.map((player) => player.puuid).sort()).toEqual(["p0", "p2"])
     expect(Object.fromEntries(detail.squad.map((player) => [player.puuid, player.rrChange]))).toEqual({ p0: 21, p2: null })
 
-    const html = renderToStaticMarkup(createElement(MatchScoreboard, { match: detail, tierNameOf: () => null }))
+    const html = renderToStaticMarkup(createElement(MatchScoreboard, { match: detail, tiers: new Map(), agents: new Map() }))
     expect(html).toContain('href="/p/N0-T"')
     expect(html).not.toContain('href="/p/N1-T"') // stranger
     expect(html).not.toContain('href="/p/N4-T"') // removed player
