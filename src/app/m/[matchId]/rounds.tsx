@@ -125,6 +125,9 @@ export function MatchRoundsTab({ matchId, rounds, agents }: { matchId: string; r
                   {agentIcon(kill.victimAgentId)}
                   <KillName name={kill.victim} isTracked={kill.victimIsTracked} />
                 </span>
+                {kill.assistants.length > 0 && (
+                  <span className="col-start-2 col-end-5 truncate text-xs text-muted-foreground">Assists: {kill.assistants.join(", ")}</span>
+                )}
               </li>
             ))}
           </ol>
