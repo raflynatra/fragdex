@@ -1,6 +1,7 @@
 import { and, eq, ne } from "drizzle-orm"
 import { matchSchema } from "@/lib/henrikdev/schemas"
 import { kills, matchPlayers, matches, matchTeams, mmrHistory, roundEconomy, rounds } from "@/db/schema"
+import { fillMatchPlayerFacts } from "./match-player-facts"
 import { readRawMatch, type Database } from "./raw-store"
 
 /**
@@ -129,6 +130,9 @@ export function normalizeMatch(db: Database, matchId: string): { derived: boolea
     if (killRows.length) tx.insert(kills).values(killRows).run()
     return { derived: true }
   })
-  if (result.derived) refreshRemakeFlag(db, matchId)
+  if (result.derived) {
+    fillMatchPlayerFacts(db, matchId)
+    refreshRemakeFlag(db, matchId)
+  }
   return result
 }
