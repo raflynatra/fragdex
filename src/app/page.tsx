@@ -88,12 +88,14 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <TrackedPlayerCards searchParams={searchParams} />
       </Suspense>
-      <Suspense fallback={<LoadingBox className="mt-8 h-24" />}>
-        <Highlights searchParams={searchParams} />
-      </Suspense>
-      <Suspense fallback={<LoadingBox className="mt-8 h-32" />}>
-        <RecentMatches searchParams={searchParams} />
-      </Suspense>
+      <div className="lg:mt-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+        <Suspense fallback={<LoadingBox className="mt-8 h-32 lg:mt-0" />}>
+          <RecentMatches searchParams={searchParams} />
+        </Suspense>
+        <Suspense fallback={<LoadingBox className="mt-8 h-24 lg:mt-0" />}>
+          <Highlights searchParams={searchParams} />
+        </Suspense>
+      </div>
     </div>
   )
 }
