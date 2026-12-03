@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
@@ -45,6 +45,19 @@ describe("database foundation", () => {
     expect(sqlite.pragma("busy_timeout", { simple: true })).toBe(5000)
     expect(sqlite.pragma("foreign_keys", { simple: true })).toBe(1)
     sqlite.close()
+  })
+
+  it("creates missing parent folders for a file database and still opens :memory:", () => {
+    const directory = mkdtempSync(path.join(tmpdir(), "fragdex-"))
+    temporaryDirectories.push(directory)
+    const nestedPath = path.join(directory, "missing", "nested", "fragdex.db")
+    const { sqlite } = openDatabase(nestedPath)
+    expect(existsSync(nestedPath)).toBe(true)
+    expect(sqlite.pragma("journal_mode", { simple: true })).toBe("wal")
+    sqlite.close()
+    const memory = openDatabase(":memory:")
+    expect(memory.sqlite.open).toBe(true)
+    memory.sqlite.close()
   })
 
   it("stores a shared Match once and one mmr_history row per player and Match", () => {
