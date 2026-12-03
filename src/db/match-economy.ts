@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import type { MatchDetail } from "./match-detail"
+import { squadSideOf, swapBeforeFlags } from "./match-rounds"
 import { roundEconomy, rounds } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
@@ -23,6 +24,8 @@ export interface EconomyRound {
   /** Buy type of the squad Team's mean loadout (chart table only; tiles are per player); null when unknown. */
   buyType: BuyType | null
   squadWon: boolean
+  /** The squad's side flips before this Round (halftime / overtime swap), from the stored round sides. */
+  swapBefore: boolean
 }
 
 export interface MatchEconomy {
@@ -62,10 +65,12 @@ export function getMatchEconomy(db: Db, match: MatchDetail): MatchEconomy {
   const tiles = Object.fromEntries(BUY_TYPES.map((buyType) => [buyType, { won: 0, played: 0 }])) as MatchEconomy["tiles"]
   if (!loadoutsByRound.size) return { rounds: [], tiles }
 
-  const economyRounds = db.select().from(rounds).where(eq(rounds.matchId, match.matchId)).all()
+  const roundRows = db.select().from(rounds).where(eq(rounds.matchId, match.matchId)).all()
     .filter((roundRow) => roundRow.roundNo <= match.roundsPlayed) // never padded Surrendered Rounds
     .sort((first, second) => first.roundNo - second.roundNo)
-    .map((roundRow): EconomyRound => {
+  const swapFlags = swapBeforeFlags(roundRows.map((roundRow) => squadSideOf(roundRow.winningTeamRole, roundRow.winningTeam === squadTeam.teamId)))
+  const economyRounds = roundRows
+    .map((roundRow, index): EconomyRound => {
       const roundLoadouts = loadoutsByRound.get(roundRow.roundNo)
       const squadLoadout = mean(roundLoadouts?.squad ?? [])
       for (const trackedLoadout of roundLoadouts?.tracked ?? []) {
@@ -79,6 +84,7 @@ export function getMatchEconomy(db: Db, match: MatchDetail): MatchEconomy {
         enemyLoadout: mean(roundLoadouts?.enemy ?? []),
         buyType: squadLoadout === null ? null : classifyBuy(roundRow.roundNo, squadLoadout),
         squadWon: roundRow.winningTeam === squadTeam.teamId,
+        swapBefore: swapFlags[index],
       }
     })
   return { rounds: economyRounds, tiles }

@@ -108,3 +108,16 @@ describe("getMatchEconomy", () => {
     expect(html).toContain("0/2")
   })
 })
+
+describe("economy chart extras", () => {
+  it("flags the swap from stored round sides and draws the halftime line + n% won", () => {
+    const db = setup({ realRounds: 3 })
+    const economy = getMatchEconomy(db, getMatchDetail(db, "m1")!)
+    // test-match: Red wins Round 1 as Attacker, then as Defender, so the squad (Blue) flips side before Round 2
+    expect(economy.rounds.map((round) => round.swapBefore)).toEqual([false, true, false])
+    const html = renderToStaticMarkup(createElement(MatchEconomyTab, { economy }))
+    expect(html).toContain("stroke-dasharray=\"2 2\"")
+    expect(html).toContain("0% won")
+    expect(html).toContain("1k")
+  })
+})
