@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { getAwards, rankAward, type Award } from "./awards"
 import { migrateDatabase, openDatabase } from "./connection"
@@ -32,14 +33,14 @@ const chasingNames = (award: Award) => award.chasing.map((player) => player.riot
 describe("rankAward", () => {
   it("ties share the top and the runner-up is the next distinct value", () => {
     const award = rankAward("topFragger", [
-      { puuid: "a", riotId: "A", value: 200 }, { puuid: "b", riotId: "B", value: 250 }, { puuid: "c", riotId: "C", value: 250 }, { puuid: "d", riotId: "D", value: null },
+      { puuid: "a", riotId: "A", agentId: null, value: 200 }, { puuid: "b", riotId: "B", agentId: "agent-b", value: 250 }, { puuid: "c", riotId: "C", agentId: null, value: 250 }, { puuid: "d", riotId: "D", agentId: null, value: null },
     ])
     expect(award).toMatchObject({ value: 250, chasingValue: 200 })
     expect(holderNames(award)).toEqual(["B", "C"])
     expect(chasingNames(award)).toEqual(["A"])
   })
   it("has no holder when nobody has a value", () => {
-    expect(rankAward("climber", [{ puuid: "a", riotId: "A", value: null }])).toMatchObject({ holders: [], value: null, chasing: [] })
+    expect(rankAward("climber", [{ puuid: "a", riotId: "A", agentId: null, value: null }])).toMatchObject({ holders: [], value: null, chasing: [] })
   })
 })
 
@@ -55,6 +56,14 @@ describe("getAwards", () => {
     addMatch(["a"], { a: 500 }, true) // Excluded (custom): ignored entirely
     return db
   }
+
+  it("returns each holder's main agent, null when none recorded", () => {
+    const db = seed()
+    db.update(matchPlayers).set({ agentId: "agent-x" }).where(eq(matchPlayers.puuid, "a")).run()
+    const byKey = Object.fromEntries(getAwards(db, NOW, "competitive", "act").awards.map((award) => [award.key, award]))
+    expect(byKey.topFragger.holders).toEqual([{ puuid: "a", riotId: "a#EUW", agentId: "agent-x" }])
+    expect(byKey.topFragger.chasing.map((player) => player.agentId)).toEqual([null, null])
+  })
 
   it("ranks by stat with ties sharing, ignoring players under 10 Matches and Excluded Matches", () => {
     const { awards, rankedCount, unranked } = getAwards(seed(), NOW, "competitive", "act")

@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
+import { getMainAgentIds } from "@/content/cache"
 import { countedMatches } from "./match-filter"
 import { matches, matchPlayers, matchTeams, mmrHistory, players, rounds } from "./schema"
 import { resultOf } from "@/lib/directory"
@@ -7,6 +8,8 @@ import { resultOf } from "@/lib/directory"
 export interface SquadRecord {
   puuid: string
   riotId: string
+  /** The holder's main agent across all Acts (null when none); resolve art with getContent(db, "agent", agentId). */
+  agentId: string | null
   matchId: string
   mapId: string | null
   startedAt: number
@@ -58,12 +61,13 @@ export function getRecords(db: ReturnType<typeof openDatabase>["db"], queueId: s
     .orderBy(asc(matches.startedAt), asc(matches.matchId))
     .all()
 
+  const mainAgentIds = getMainAgentIds(db, "all", queueId)
   const records: SquadRecords = { mostKills: null, highestAcs: null, mostFirstBloods: null, bestDayRr: null, longestWinStreak: null }
   const streaks = new Map<string, number>()
   const days = new Map<string, { total: number; top: SquadRecord }>()
 
   for (const row of playerRows) {
-    const base = { puuid: row.puuid, riotId: row.riotId, matchId: row.matchId, mapId: row.mapId, startedAt: row.startedAt }
+    const base = { puuid: row.puuid, riotId: row.riotId, agentId: mainAgentIds.get(row.puuid) ?? null, matchId: row.matchId, mapId: row.mapId, startedAt: row.startedAt }
     records.mostKills = best(records.mostKills, { ...base, value: row.kills })
     if (row.roundsPlayed > 0) records.highestAcs = best(records.highestAcs, { ...base, value: row.score / row.roundsPlayed })
     records.mostFirstBloods = best(records.mostFirstBloods, { ...base, value: row.firstBloods })
