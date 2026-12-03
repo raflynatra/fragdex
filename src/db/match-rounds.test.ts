@@ -39,6 +39,10 @@ describe("getMatchRounds", () => {
     expect(strip.map((stripRound) => stripRound.endType)).toEqual(["Detonate", "Timer"])
     expect(selected!.kills[0].assistants).toEqual(["N2#T", "N4#T"])
     expect(selected!.kills[0]).not.toHaveProperty("isHeadshot")
+    // p0 is on the Red Team; with no Tracked Players the squad Team is the first one (Blue)
+    expect(selected!.kills[0]).toMatchObject({ killerIsTracked: false, killerIsSquadTeam: false, victimIsTracked: false })
+    expect(selected!.squadBuy.bankAfter).toBeTypeOf("number")
+    expect(selected!.enemyBuy.bankAfter).toBeTypeOf("number")
   })
 })
 
