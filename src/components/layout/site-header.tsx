@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { LiveRefresh } from "@/components/sync/live-refresh"
 import { SyncHeaderBanner, SyncHeaderChip } from "@/components/sync/sync-header-status"
+import { ModeSelect } from "./mode-select"
 import { ActSelect } from "./act-select"
 import { HeaderNav } from "./header-nav"
 
@@ -14,6 +15,7 @@ export function SiteHeader() {
           <span className="hidden text-xs text-muted-foreground sm:inline">Valorant squad stats</span>
         </Link>
         <HeaderNav />
+        <ModeSelect />
         <ActSelect />
         <div className="ml-auto"><SyncHeaderChip /></div>
         <Avatar role="img" aria-label="Admin">

@@ -5,8 +5,9 @@ import { PlayerCard } from "./player-card"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getActSeasonIds } from "@/db/match-filter"
+import { getPlayedModes } from "@/db/modes"
 import { getDirectory } from "@/db/directory"
-import { carryParams, profileHref, resolveAct } from "@/lib/act-filter"
+import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs, homeEmptyKind } from "@/lib/directory"
 
 /** Admin card: full portrait (content `imageUrl`); other cards: bust portrait (`extra.bustPortrait`), else the small icon. */
@@ -22,13 +23,16 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
   await connection() // request-time read: no build-time DB dependence
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
-  const actSeasonIds = getActSeasonIds(db)
+  const playedModes = getPlayedModes(db)
+  const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
+  const modeLabel = playedModes.find((mode) => mode.value === queueId)?.label ?? queueId
+  const actSeasonIds = getActSeasonIds(db, queueId)
   const seasonId = resolveAct(rawAct, actSeasonIds)
-  const entries = getDirectory(db, nowMs, "competitive", seasonId, actSeasonIds[0] ?? null)
+  const entries = getDirectory(db, nowMs, queueId, seasonId, actSeasonIds[0] ?? null)
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
-  const mainAgents = getMainAgentIds(db, seasonId)
+  const mainAgents = getMainAgentIds(db, seasonId, queueId)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
   const cardProps = new Map(
     entries.map((entry) => {
@@ -48,7 +52,7 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
     return <EmptyBox message="No Tracked Player yet" hint="Add a Riot ID to the config file and start the app." />
   }
   if (emptyKind === "no-matches") {
-    return <EmptyBox message={`No Competitive Matches in ${actLabel ?? "this Act"} yet`} hint="Play a Match or switch Act → All-time." />
+    return <EmptyBox message={`No ${modeLabel} Matches in ${actLabel ?? "this Act"} yet`} hint="Play a Match or switch Act → All-time." />
   }
 
   const playedTodayCount = entries.filter((entry) => entry.today).length
