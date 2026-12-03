@@ -6,16 +6,16 @@ import { formatPercent, formatStat } from "@/lib/format-stat"
 export function AgentsTable({ agents }: { agents: ProfileAgent[] }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-sm tabular-nums">
+      <table aria-label="Agents" className="w-full text-sm tabular-nums">
         <thead className="text-xs uppercase tracking-wide text-muted-foreground">
           <tr className="text-right">
-            <th className="p-3 text-left font-medium">Agent</th>
-            <th className="p-3 text-left font-medium">Matches</th>
-            <th className="p-3 font-medium">Win%</th>
-            <th className="p-3 font-medium">K/D</th>
-            <th className="p-3 font-medium">ACS</th>
-            <th className="p-3 font-medium">ADR</th>
-            <th className="p-3 font-medium">HS%</th>
+            <th scope="col" className="p-3 text-left font-medium">Agent</th>
+            <th scope="col" className="p-3 text-left font-medium">Matches</th>
+            <th scope="col" className="p-3 font-medium">Win%</th>
+            <th scope="col" className="p-3 font-medium">K/D</th>
+            <th scope="col" className="p-3 font-medium">ACS</th>
+            <th scope="col" className="p-3 font-medium">ADR</th>
+            <th scope="col" className="p-3 font-medium">HS%</th>
           </tr>
         </thead>
         <tbody>
@@ -33,7 +33,7 @@ export function AgentsTable({ agents }: { agents: ProfileAgent[] }) {
               <td className="p-3 text-left">
                 <span className="flex items-center gap-2">
                   <span className="w-6 text-right">{agent.matches}</span>
-                  <span className="h-2 w-32 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${agent.share.toFixed(0)}% of Matches`}>
+                  <span className="h-2 w-32 overflow-hidden rounded-full bg-muted" role="meter" aria-label="Share of Matches" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(agent.share)} aria-valuetext={`${agent.share.toFixed(0)}%`}>
                     <span className="block h-full bg-primary" style={{ width: `${agent.share}%` }} />
                   </span>
                 </span>

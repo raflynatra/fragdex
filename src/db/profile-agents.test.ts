@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { getMainAgentIds } from "@/content/cache"
 import { migrateDatabase, openDatabase } from "./connection"
-import { getProfileAgentStats } from "./profile-agents"
+import { getProfileAgents, getProfileAgentStats } from "./profile-agents"
 import { matches, matchPlayers, matchTeams, players } from "./schema"
 
 function createDatabase() {
@@ -55,6 +55,12 @@ describe("getProfileAgentStats", () => {
     addMatch("b", "reyna", 13, 0)
     expect(getProfileAgentStats(db, "p1", "competitive", "all")[0].agentId).toBe("reyna")
     expect(getMainAgentIds(db, "all").get("p1")).toBe("reyna")
+  })
+
+  it("falls back to the agent id as name when absent from the content cache", () => {
+    const { db, addMatch } = createDatabase()
+    addMatch("u", "mystery", 13, 0)
+    expect(getProfileAgents(db, "p1", "competitive", "all")[0]).toMatchObject({ name: "mystery", iconUrl: null, portraitUrl: null })
   })
 
   it("shows a null Win% when only draws were played", () => {

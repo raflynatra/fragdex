@@ -65,6 +65,6 @@ export function getProfileAgents(db: Db, puuid: string, queueId: string, seasonI
   return getProfileAgentStats(db, puuid, queueId, seasonId).map((stats) => {
     const row = getContent(db, "agent", stats.agentId)
     const extra = row?.extra as { role?: string | null; bustPortrait?: string | null } | null
-    return { ...stats, name: row?.name ?? "?", role: extra?.role ?? null, iconUrl: row?.iconUrl ?? null, portraitUrl: extra?.bustPortrait ?? row?.imageUrl ?? null }
+    return { ...stats, name: row?.name ?? stats.agentId, role: extra?.role ?? null, iconUrl: row?.iconUrl ?? null, portraitUrl: extra?.bustPortrait ?? row?.imageUrl ?? null }
   })
 }
