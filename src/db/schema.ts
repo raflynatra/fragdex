@@ -117,6 +117,7 @@ export const rounds = sqliteTable(
     roundNo: integer("round_no").notNull(),
     result: text("result"),
     winningTeam: text("winning_team"),
+    winningTeamRole: text("winning_team_role"), // "Attacker" | "Defender" | "None"
     ceremony: text("ceremony"),
     ceremonyPuuid: text("ceremony_puuid"),
     firstBloodPuuid: text("first_blood_puuid"),

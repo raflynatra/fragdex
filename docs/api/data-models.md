@@ -54,6 +54,7 @@ SQLite (WAL) via Drizzle + better-sqlite3 `[SPEC §6]`. `raw_matches` is the sou
 | `rounds` | (`match_id`,`round_no`) | PK | `round_no` = array index + 1, padded rounds **not stored** |
 | | `result`, `winning_team`, `ceremony`, `ceremony_puuid` | text | |
 | | `first_blood_puuid` | text | **Δ** `rounds[].first_blood.puuid` |
+| | `winning_team_role` | text | **Δ** `rounds[].winning_team_role` (`Attacker`/`Defender`/`None`); exact attack/defense split, null until re-normalized |
 | | `plant_site`, `planter_puuid`, `plant_ms` | | `rounds[].plant` |
 | | `defuser_puuid`, `defuse_ms` | | `rounds[].defuse` |
 | `round_economy` | (`match_id`,`round_no`,`puuid`) | PK | `rounds[].stats[].economy` |

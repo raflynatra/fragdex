@@ -29,7 +29,7 @@ export function buildMatch(matchId: string, { realRounds = 2, paddedRounds = 0 }
     })),
     rounds: [
       ...Array.from({ length: realRounds }, (_, index) => ({
-        id: index, result: index === 0 ? "Detonate" : "Elimination", winning_team: "Red", winning_team_role: null,
+        id: index, result: index === 0 ? "Detonate" : "Elimination", winning_team: "Red", winning_team_role: index === 0 ? "Attacker" : "Defender",
         ceremony: "CeremonyClutch", ceremony_player: ref(0), ceremony_team: null, first_blood: ref(1),
         plant: index === 0 ? { round_time_in_ms: 40000, site: "A", location: { x: 0, y: 0 }, player: ref(0) } : null,
         defuse: index === 1 ? { round_time_in_ms: 80000, location: { x: 0, y: 0 }, player: ref(2) } : null,

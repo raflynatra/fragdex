@@ -1,14 +1,11 @@
 import { getContent } from "@/content/cache"
-import { and, eq, inArray, isNotNull, lte } from "drizzle-orm"
+import { and, eq, inArray, isNotNull } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { matchFilter } from "./match-filter"
 import { matches, matchPlayers, matchTeams, rounds } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
 
-/** Regulation Rounds: 12 per half. Side is only derived inside them (overtime is not split). */
-const REGULATION_ROUNDS = 24
-const HALF_ROUNDS = 12
 
 export interface SideRecord {
   roundsWon: number
@@ -30,8 +27,8 @@ const ratio = (numerator: number, denominator: number, scale = 1) => (denominato
 
 /**
  * One entry per map `puuid` played in `seasonId` (or "all"), most played first (ties by map id). Excluded Matches never count.
- * Rounds store no side, so it is derived from plants: the planting Team attacks. Within a Match the first plant in Rounds 1-24
- * fixes who attacked the first half (Rounds 1-12; Teams swap for 13-24). Matches with no plant there, and overtime Rounds, have no side.
+ * The side comes from each Round's stored `winning_team_role`: a Team won as attacker or defender, so the other Team
+ * played the opposite side. Rounds without a role (not yet re-normalized, or "None") have no side.
  */
 export function getProfileMapStats(db: Db, puuid: string, queueId: string, seasonId: string | "all" | null): MapStats[] {
   const matchRows = db.select({
@@ -43,10 +40,8 @@ export function getProfileMapStats(db: Db, puuid: string, queueId: string, seaso
     .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId), isNotNull(matches.mapId))).all()
   const matchIds = matchRows.map((row) => row.matchId)
   const roundsByMatch = Map.groupBy(matchIds.length
-    ? db.select({ matchId: rounds.matchId, roundNo: rounds.roundNo, winningTeam: rounds.winningTeam, plantSite: rounds.plantSite, planterTeamId: matchPlayers.teamId })
-      .from(rounds)
-      .leftJoin(matchPlayers, and(eq(matchPlayers.matchId, rounds.matchId), eq(matchPlayers.puuid, rounds.planterPuuid)))
-      .where(and(inArray(rounds.matchId, matchIds), lte(rounds.roundNo, REGULATION_ROUNDS))).all()
+    ? db.select({ matchId: rounds.matchId, winningTeam: rounds.winningTeam, winningTeamRole: rounds.winningTeamRole })
+      .from(rounds).where(inArray(rounds.matchId, matchIds)).all()
     : [], (round) => round.matchId)
 
   return [...Map.groupBy(matchRows, (row) => row.mapId!)]
@@ -54,14 +49,12 @@ export function getProfileMapStats(db: Db, puuid: string, queueId: string, seaso
       const attack: SideRecord = { roundsWon: 0, roundsPlayed: 0 }
       const defense: SideRecord = { roundsWon: 0, roundsPlayed: 0 }
       for (const match of mapMatches) {
-        const matchRounds = (roundsByMatch.get(match.matchId) ?? []).filter((round) => round.roundNo <= match.roundsPlayed)
-        const firstPlant = matchRounds.filter((round) => round.planterTeamId).sort((first, second) => first.roundNo - second.roundNo)[0]
-        if (!firstPlant) continue
-        const attackedFirstHalf = (firstPlant.planterTeamId === match.teamId) === (firstPlant.roundNo <= HALF_ROUNDS)
-        for (const round of matchRounds) {
-          const record = (round.roundNo <= HALF_ROUNDS) === attackedFirstHalf ? attack : defense
+        for (const round of roundsByMatch.get(match.matchId) ?? []) {
+          if (round.winningTeamRole !== "Attacker" && round.winningTeamRole !== "Defender") continue
+          const wonRound = round.winningTeam === match.teamId
+          const record = wonRound === (round.winningTeamRole === "Attacker") ? attack : defense
           record.roundsPlayed++
-          if (round.winningTeam === match.teamId) record.roundsWon++
+          if (wonRound) record.roundsWon++
         }
       }
       const wins = mapMatches.filter((row) => row.won && row.roundsWon !== row.roundsLost).length
