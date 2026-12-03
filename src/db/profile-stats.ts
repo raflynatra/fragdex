@@ -117,7 +117,7 @@ export interface RoundImpactStats {
   firstBloods: number
   /** From Riot's CeremonyClutch. */
   clutchesWon: number
-  /** From the kill timeline; can differ from `clutchesWon` (ceremony vs. replay), so `won <= played` is not guaranteed. */
+  /** From the kill timeline, which can disagree with the ceremony count behind `clutchesWon`; clamped to at least `clutchesWon` since a won clutch was played. */
   clutchesPlayed: number
   /** Rounds with exactly 3, 4 or 5 Kills by the player. */
   multiKills: { threeK: number; fourK: number; fiveK: number }
@@ -164,6 +164,7 @@ export function getRoundImpactStats(db: Db, puuid: string, queueId: string, seas
     const opponentPuuids = new Set(roster.filter((row) => row.teamId !== match.teamId).map((row) => row.puuid))
     stats.clutchesPlayed += countClutchesPlayed(puuid, match.roundsPlayed, killsByMatch.get(match.matchId) ?? [], teamPuuids, opponentPuuids)
   }
+  stats.clutchesPlayed = Math.max(stats.clutchesPlayed, stats.clutchesWon)
   const killsPerRound = new Map<string, number>()
   for (const kill of allKills.filter((kill) => kill.killerPuuid === puuid)) {
     const roundKey = `${kill.matchId}:${kill.roundNo}`

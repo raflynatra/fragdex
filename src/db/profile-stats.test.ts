@@ -128,7 +128,8 @@ describe("getRoundImpactStats", () => {
       ...killsIn("m1", 5, 3),
       ...killsIn("excluded", 1, 5),
     ]).run()
-    expect(getRoundImpactStats(db, "p1", "competitive", "all")).toEqual({ firstBloods: 2, clutchesWon: 1, clutchesPlayed: 0, multiKills: { threeK: 2, fourK: 1, fiveK: 1 } })
+    // won clutch without a kill-timeline clutch: played is clamped up to won
+    expect(getRoundImpactStats(db, "p1", "competitive", "all")).toEqual({ firstBloods: 2, clutchesWon: 1, clutchesPlayed: 1, multiKills: { threeK: 2, fourK: 1, fiveK: 1 } })
   })
 })
 
