@@ -59,7 +59,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const overviewStats = tab === "overview" && entry.matchCount > 0 ? getProfileOverviewStats(db, lookup.puuid, queueId, seasonId) : null
   const standings = overviewStats ? getProfileStandings(db, currentTimeMs(), lookup.puuid, queueId, seasonId) : null
   const roundImpact = overviewStats ? getRoundImpactStats(db, lookup.puuid, queueId, seasonId) : null
-  const actProgress = overviewStats ? deriveActProgress(getActProgressMatches(db, lookup.puuid, queueId, seasonId)) : []
+  const actProgress = entry.matchCount > 0 ? deriveActProgress(getActProgressMatches(db, lookup.puuid, queueId, seasonId)) : []
   const maps = tab === "overview" || tab === "maps" ? getProfileMaps(db, lookup.puuid, queueId, seasonId) : []
   const agents = tab === "overview" || tab === "agents" ? getProfileAgents(db, lookup.puuid, queueId, seasonId) : []
   const matchRows: MatchRowView[] = tab === "overview" || tab === "matches"
@@ -103,10 +103,10 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
         peakRankName={peakRankName}
         lastTen={entry.lastTen}
         compareHref={carryParams(`/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
+        progressChart={actProgress.length > 1 ? <ActProgressChart points={actProgress} /> : undefined}
       />
       <ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />
       {/* ponytail: other tab contents arrive with S21-S28. */}
-      {actProgress.length > 1 && <ActProgressChart points={actProgress} />}
       {overviewStats && <OverviewStatCards stats={overviewStats} standings={standings} matchCount={entry.matchCount} />}
       {roundImpact && <RoundImpactStrip stats={roundImpact} />}
       {tab === "overview" && matchRows.length > 0 && <LatestMatches matches={matchRows} query={query} matchesHref={`${profileHref(lookup.riotId)}/matches${query}`} />}

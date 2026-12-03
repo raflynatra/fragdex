@@ -37,3 +37,9 @@ export function deriveActProgress(matches: ProgressMatch[]): ProgressPoint[] {
     return { ...point, exact: point.tracked ? point.elo : null, estimated: isDashed ? point.elo : null }
   })
 }
+
+/** Screen-reader summary of the chart. */
+export function describeActProgress(points: ProgressPoint[]): string {
+  const hasDashed = points.some((point) => point.estimated !== null && !point.tracked)
+  return `Act progress over ${points.length} Matches: rating ${points[0].elo} at the start, ${points[points.length - 1].elo} now.${hasDashed ? " Dashed line means tier only, no RR data." : ""}`
+}

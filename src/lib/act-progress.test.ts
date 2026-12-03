@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { deriveActProgress } from "./act-progress"
+import { deriveActProgress, describeActProgress } from "./act-progress"
 
 describe("deriveActProgress", () => {
   it("is empty without any tracked RR", () => {
@@ -26,5 +26,14 @@ describe("deriveActProgress", () => {
     ])
     expect(points.map((point) => point.elo)).toEqual([1050, 1050, 1080])
     expect(points.map((point) => point.estimated)).toEqual([1050, 1050, 1080])
+  })
+})
+
+describe("describeActProgress", () => {
+  it("summarises start and end, and mentions dashed only when present", () => {
+    const tracked = deriveActProgress([{ matchId: "a", elo: 1050, rrChange: 10 }, { matchId: "b", elo: 1080, rrChange: 30 }])
+    expect(describeActProgress(tracked)).toBe("Act progress over 2 Matches: rating 1050 at the start, 1080 now.")
+    const gap = deriveActProgress([{ matchId: "a", elo: null, rrChange: null }, { matchId: "b", elo: 1050, rrChange: 20 }])
+    expect(describeActProgress(gap)).toContain("Dashed line means tier only")
   })
 })
