@@ -9,6 +9,7 @@ import { getProfileHeroData, lookupProfile } from "@/db/profile"
 import { getPlayedModes } from "@/db/modes"
 import { getProfileMaps } from "@/db/profile-maps"
 import { getProfileAgents } from "@/db/profile-agents"
+import { getProfileTeammates } from "@/db/profile-teammates"
 import { getProfileStandings } from "@/db/squad-standing"
 import { getProfileOverviewStats, getRoundImpactStats } from "@/db/profile-stats"
 import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
@@ -20,6 +21,7 @@ import { OverviewStatCards } from "../overview-stat-cards"
 import { ProfileHero } from "../profile-hero"
 import { ProfileTabs } from "../profile-tabs"
 import { RoundImpactStrip } from "../round-impact-strip"
+import { PlaysWith, TeammatesTable } from "../teammates-table"
 import { TopMaps } from "../top-maps"
 import { TopAgents } from "../top-agents"
 
@@ -54,6 +56,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const roundImpact = overviewStats ? getRoundImpactStats(db, lookup.puuid, queueId, seasonId) : null
   const maps = tab === "overview" || tab === "maps" ? getProfileMaps(db, lookup.puuid, queueId, seasonId) : []
   const agents = tab === "overview" || tab === "agents" ? getProfileAgents(db, lookup.puuid, queueId, seasonId) : []
+  const { teammates, stacks } = getProfileTeammates(db, lookup.puuid, queueId, seasonId)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 
   const mainAgentId = getMainAgentIds(db, seasonId, queueId).get(lookup.puuid)
@@ -66,7 +69,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
 
   const segment = lookup.riotId.replace("#", "-")
   const { tabCounts } = heroData
-  const tabCount = tab === "overview" ? null : tabCounts[tab]
+  const tabCount = tab === "overview" ? null : tab === "teammates" ? teammates.length : tabCounts[tab]
   return (
     <div className="space-y-4 p-6">
       <ProfileHero
@@ -88,12 +91,14 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
         lastTen={entry.lastTen}
         compareHref={carryParams(`/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
       />
-      <ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: tabCounts.teammates }} />
+      <ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />
       {/* ponytail: other tab contents arrive with S21-S28. */}
       {overviewStats && <OverviewStatCards stats={overviewStats} standings={standings} matchCount={entry.matchCount} />}
       {roundImpact && <RoundImpactStrip stats={roundImpact} />}
       {tab === "overview" && maps.length > 0 && <TopMaps maps={maps} />}
       {tab === "maps" && maps.length > 0 && <MapsGrid maps={maps} />}
+      {tab === "overview" && <PlaysWith teammates={teammates} />}
+      {tab === "teammates" && teammates.length > 0 && <TeammatesTable teammates={teammates} stacks={stacks} query={query} />}
       {tab === "overview" && agents.length > 0 && <TopAgents agents={agents} />}
       {tab === "agents" && agents.length > 0 && <AgentsTable agents={agents} />}
       {tabCount === 0 || (tab === "overview" && entry.matchCount === 0) ? (
