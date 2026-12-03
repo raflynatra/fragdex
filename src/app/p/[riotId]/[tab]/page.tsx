@@ -7,6 +7,7 @@ import { getDirectory } from "@/db/directory"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getProfileHeroData, lookupProfile } from "@/db/profile"
 import { getPlayedModes } from "@/db/modes"
+import { getProfileMatches } from "@/db/profile-matches"
 import { getProfileMaps } from "@/db/profile-maps"
 import { getProfileAgents } from "@/db/profile-agents"
 import { getProfileTeammates } from "@/db/profile-teammates"
@@ -15,6 +16,7 @@ import { getProfileOverviewStats, getRoundImpactStats } from "@/db/profile-stats
 import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
 import { isProfileTab } from "@/lib/profile"
+import { LatestMatches, MatchesList, type MatchRowView } from "../matches-list"
 import { MapsGrid } from "../maps-grid"
 import { AgentsTable } from "../agents-table"
 import { OverviewStatCards } from "../overview-stat-cards"
@@ -56,6 +58,13 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const roundImpact = overviewStats ? getRoundImpactStats(db, lookup.puuid, queueId, seasonId) : null
   const maps = tab === "overview" || tab === "maps" ? getProfileMaps(db, lookup.puuid, queueId, seasonId) : []
   const agents = tab === "overview" || tab === "agents" ? getProfileAgents(db, lookup.puuid, queueId, seasonId) : []
+  const matchRows: MatchRowView[] = tab === "overview" || tab === "matches"
+    ? getProfileMatches(db, lookup.puuid, queueId, seasonId, tab === "overview" ? 5 : undefined).map((match) => {
+        const matchMap = match.mapId ? getContent(db, "map", match.mapId) : null
+        const agent = match.agentId ? getContent(db, "agent", match.agentId) : null
+        return { ...match, mapName: matchMap?.name ?? match.mapId ?? "Unknown map", mapImageUrl: matchMap?.imageUrl ?? null, agentName: agent?.name ?? "Unknown agent", agentIconUrl: agent?.iconUrl ?? null }
+      })
+    : []
   const { teammates, stacks } = getProfileTeammates(db, lookup.puuid, queueId, seasonId)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 
@@ -95,6 +104,8 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
       {/* ponytail: other tab contents arrive with S21-S28. */}
       {overviewStats && <OverviewStatCards stats={overviewStats} standings={standings} matchCount={entry.matchCount} />}
       {roundImpact && <RoundImpactStrip stats={roundImpact} />}
+      {tab === "overview" && matchRows.length > 0 && <LatestMatches matches={matchRows} query={query} matchesHref={`${profileHref(lookup.riotId)}/matches${query}`} />}
+      {tab === "matches" && matchRows.length > 0 && <MatchesList matches={matchRows} query={query} />}
       {tab === "overview" && maps.length > 0 && <TopMaps maps={maps} />}
       {tab === "maps" && maps.length > 0 && <MapsGrid maps={maps} />}
       {tab === "overview" && <PlaysWith teammates={teammates} />}
