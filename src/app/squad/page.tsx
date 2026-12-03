@@ -85,19 +85,19 @@ async function AwardsSection({ searchParams }: { searchParams: Promise<Record<st
 export default function SquadPage({ searchParams }: PageProps<"/squad">) {
   return (
     <div className="space-y-4 p-6">
-      <h1 className="text-2xl font-semibold">Squad</h1>
+      <h1 className="font-display text-2xl font-semibold uppercase tracking-wider">Squad</h1>
       <Suspense fallback={<LoadingBox className="h-40" />}>
         <MvpSection searchParams={searchParams} />
       </Suspense>
       <section aria-labelledby="records-heading" className="space-y-3">
-        <h2 id="records-heading" className="text-lg font-semibold">Records</h2>
+        <h2 id="records-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Records</h2>
         <p className="text-sm text-muted-foreground">All-time, Competitive.</p>
         <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
           <Records searchParams={searchParams} />
         </Suspense>
       </section>
       <section aria-labelledby="awards-heading" className="space-y-3">
-        <h2 id="awards-heading" className="text-lg font-semibold">Awards</h2>
+        <h2 id="awards-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Awards</h2>
         <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
           <AwardsSection searchParams={searchParams} />
         </Suspense>

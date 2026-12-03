@@ -109,7 +109,7 @@ export default async function ComparePage(props: PageProps<"/compare">) {
 
   return (
     <div className="space-y-4 p-6">
-      <h1 className="font-display text-2xl font-bold">Compare</h1>
+      <h1 className="font-display text-2xl font-bold uppercase tracking-wider">Compare</h1>
       <ChipRow chips={chips} addOptions={addOptions} />
       {puuids.length < MIN_COMPARE_PLAYERS ? (
         <EmptyBox message="Add a friend to compare" hint="Pick at least two Tracked Players with + add." />

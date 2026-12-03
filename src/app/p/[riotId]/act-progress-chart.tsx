@@ -15,7 +15,7 @@ export function ActProgressChart({ points, tierNames = {} }: { points: ProgressP
   return (
     <section className="rounded-lg border border-border bg-card/80 p-4 backdrop-blur-sm" aria-label="Act progress">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-xs uppercase tracking-wide text-muted-foreground">Act progress</h2>
+        <h2 className="font-display text-xs uppercase tracking-wider text-muted-foreground">Act progress</h2>
         <p className="text-right text-xs text-muted-foreground">{points.length} Matches · RR since tracking began{hasDashed ? " · dashed: tier only" : ""}</p>
       </div>
       <p className="sr-only">{describeActProgress(points)}</p>

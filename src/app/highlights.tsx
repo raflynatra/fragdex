@@ -28,7 +28,7 @@ export async function Highlights({ searchParams }: { searchParams: Promise<Recor
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
   return (
     <section aria-labelledby="highlights-heading" className="mt-8 lg:mt-0">
-      <h2 id="highlights-heading" className="mb-3 text-lg font-semibold">Highlights</h2>
+      <h2 id="highlights-heading" className="mb-3 font-display text-lg font-semibold uppercase tracking-wider">Highlights</h2>
       <ul className="space-y-2">
         {highlights.map((award) => {
           const row = AWARD_ROWS[award.key]

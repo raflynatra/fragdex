@@ -62,7 +62,7 @@ export function MatchScoreboard({ match, tierNameOf }: { match: MatchDetail; tie
     <>
       {match.squad.length > 0 && (
         <section aria-labelledby="squad-heading">
-          <h2 id="squad-heading" className="mb-2 font-display text-lg font-semibold">Your squad in this match</h2>
+          <h2 id="squad-heading" className="mb-2 font-display text-lg font-semibold uppercase tracking-wider">Your squad in this match</h2>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {match.squad.map((player) => (
               <li key={player.puuid} className="rounded-lg border border-border bg-card p-3">

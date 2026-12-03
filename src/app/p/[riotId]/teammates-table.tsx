@@ -34,7 +34,7 @@ export function TeammatesTable({ teammates, stacks, query }: { teammates: Teamma
       </table>
       {stacks.length > 0 && (
         <section aria-label="Stacks" className="space-y-2 rounded-lg border border-border bg-muted/30 p-4">
-          <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Stacks</h2>
+          <h2 className="font-display text-xs font-medium uppercase tracking-wider text-muted-foreground">Stacks</h2>
           <ul className="space-y-2">
             {stacks.map((stack) => (
               <li key={stack.members.map((member) => member.puuid).join("|")} className="flex items-center justify-between text-sm tabular-nums">
@@ -55,7 +55,7 @@ export function PlaysWith({ teammates }: { teammates: TeammateRow[] }) {
   if (!together.length) return null
   return (
     <section aria-label="Plays with" className="space-y-2 rounded-lg border border-border bg-muted/30 p-4">
-      <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Plays with</h2>
+      <h2 className="font-display text-xs font-medium uppercase tracking-wider text-muted-foreground">Plays with</h2>
       <ul className="space-y-2">
         {together.map((row) => (
           <li key={row.puuid} className="flex justify-between text-sm tabular-nums">

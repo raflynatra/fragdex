@@ -47,7 +47,7 @@ export async function RecentMatches({ searchParams }: { searchParams: Promise<Re
 
   return (
     <section aria-labelledby="recent-matches-heading" className="mt-8 lg:mt-0">
-      <h2 id="recent-matches-heading" className="mb-3 text-lg font-semibold">Recent Matches</h2>
+      <h2 id="recent-matches-heading" className="mb-3 font-display text-lg font-semibold uppercase tracking-wider">Recent Matches</h2>
         <ul className="space-y-2">
           {rows.map(({ match, map, agents }) => {
             const style = resultStyle[match.result]
