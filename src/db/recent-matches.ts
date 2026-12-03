@@ -25,17 +25,26 @@ export function getRecentMatches(
   seasonId: string | "all" | null = "all",
   limit: number = RECENT_MATCHES_LIMIT,
 ): RecentMatch[] {
+  const newestMatchIds = db
+    .selectDistinct({ matchId: matches.matchId, startedAt: matches.startedAt })
+    .from(matchPlayers)
+    .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
+    .innerJoin(players, eq(players.puuid, matchPlayers.puuid))
+    .where(and(eq(players.status, "active"), matchFilter(queueId, seasonId)))
+    .orderBy(desc(matches.startedAt), desc(matches.matchId))
+    .limit(limit)
+    .all()
+    .map((row) => row.matchId)
+  if (newestMatchIds.length === 0) return []
   const squadRows = db
     .select({ matchId: matches.matchId, mapId: matches.mapId, startedAt: matches.startedAt, puuid: players.puuid, riotId: players.riotId, isAdmin: players.isAdmin, teamId: matchPlayers.teamId, agentId: matchPlayers.agentId })
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(players, eq(players.puuid, matchPlayers.puuid))
-    .where(and(eq(players.status, "active"), matchFilter(queueId, seasonId)))
-    .orderBy(desc(matches.startedAt), desc(players.isAdmin), players.riotId)
+    .where(and(eq(players.status, "active"), inArray(matches.matchId, newestMatchIds)))
+    .orderBy(desc(players.isAdmin), players.riotId)
     .all()
   const rowsByMatch = Map.groupBy(squadRows, (row) => row.matchId)
-  const newestMatchIds = [...rowsByMatch.keys()].slice(0, limit)
-  if (newestMatchIds.length === 0) return []
   const teamRows = db.select().from(matchTeams).where(inArray(matchTeams.matchId, newestMatchIds)).all()
 
   return newestMatchIds.flatMap((matchId) => {

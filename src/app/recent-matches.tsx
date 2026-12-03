@@ -2,8 +2,7 @@ import Link from "next/link"
 import { connection } from "next/server"
 import { cn } from "cn"
 import { AgentIcon } from "@/components/atoms/agent-icon"
-import { EmptyBox } from "@/components/layout/state-box"
-import { getActLabel, getContent, getContentName } from "@/content/cache"
+import { getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
@@ -26,10 +25,8 @@ export async function RecentMatches({ searchParams }: { searchParams: Promise<Re
   const { sqlite, db } = openDatabase()
   const playedModes = getPlayedModes(db)
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
-  const modeLabel = playedModes.find((mode) => mode.value === queueId)?.label ?? queueId
   const actSeasonIds = getActSeasonIds(db, queueId)
   const seasonId = resolveAct(rawAct, actSeasonIds)
-  const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
   const recentMatches = getRecentMatches(db, queueId, seasonId)
   const rows = recentMatches.map((match) => ({
     match,
@@ -45,12 +42,12 @@ export async function RecentMatches({ searchParams }: { searchParams: Promise<Re
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
 
+  // No rows = no players or no Matches: the player cards section already shows that one empty state.
+  if (rows.length === 0) return null
+
   return (
     <section aria-labelledby="recent-matches-heading" className="mt-8">
       <h2 id="recent-matches-heading" className="mb-3 text-lg font-semibold">Recent Matches</h2>
-      {rows.length === 0 ? (
-        <EmptyBox message={`No ${modeLabel} Matches in ${actLabel ?? "this Act"} yet`} hint="Play a Match or switch Act → All-time." />
-      ) : (
         <ul className="space-y-2">
           {rows.map(({ match, map, agents }) => {
             const style = resultStyle[match.result]
@@ -82,7 +79,6 @@ export async function RecentMatches({ searchParams }: { searchParams: Promise<Re
             )
           })}
         </ul>
-      )}
     </section>
   )
 }

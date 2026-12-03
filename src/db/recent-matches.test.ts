@@ -68,4 +68,32 @@ describe("getRecentMatches", () => {
     for (let index = 0; index < 5; index++) addMatch(db, `m${index}`, 1000 + index)
     expect(getRecentMatches(db, "competitive", "all", 3).map((match) => match.matchId)).toEqual(["m4", "m3", "m2"])
   })
+
+  it("orders Matches with the same startedAt deterministically (matchId desc)", () => {
+    const db = createDatabase()
+    addMatch(db, "a", 1000)
+    addMatch(db, "c", 1000)
+    addMatch(db, "b", 1000)
+    expect(getRecentMatches(db).map((match) => match.matchId)).toEqual(["c", "b", "a"])
+    expect(getRecentMatches(db, "competitive", "all", 2).map((match) => match.matchId)).toEqual(["c", "b"])
+  })
+
+  it("reports a Draw and a Match without a map", () => {
+    const db = createDatabase()
+    addMatch(db, "draw", 1000, { mapId: null }, ["p1"], 12, 12)
+    expect(getRecentMatches(db)[0]).toMatchObject({ result: "D", mapId: null })
+  })
+
+  it("gives a squad Team tie to the Admin's Team, one row for players on opposite Teams", () => {
+    const db = createDatabase()
+    addMatch(db, "split", 1000, {}, ["p1"], 13, 5)
+    db.insert(matchPlayers).values({
+      matchId: "split", puuid: "p2", riotId: "p2", teamId: "Blue", agentId: "agent-p2", score: 0, kills: 0, deaths: 0, assists: 0,
+      headshots: 0, bodyshots: 0, legshots: 0, damageDealt: 0, damageReceived: 0,
+    }).run()
+    const recent = getRecentMatches(db)
+    expect(recent).toHaveLength(1)
+    expect(recent[0]).toMatchObject({ result: "W", roundsWon: 13, roundsLost: 5 })
+    expect(recent[0].squad.map((member) => member.puuid)).toEqual(["p1", "p2"])
+  })
 })
