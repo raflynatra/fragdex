@@ -68,7 +68,11 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
     ? getProfileMatches(db, lookup.puuid, queueId, seasonId, tab === "overview" ? 5 : undefined).map((match) => {
         const matchMap = match.mapId ? getContent(db, "map", match.mapId) : null
         const agent = match.agentId ? getContent(db, "agent", match.agentId) : null
-        return { ...match, mapName: matchMap?.name ?? match.mapId ?? "Unknown map", mapImageUrl: matchMap?.imageUrl ?? null, agentName: agent?.name ?? "Unknown agent", agentIconUrl: agent?.iconUrl ?? null }
+        const partyIcons = match.partyTeammates.map((teammate) => {
+          const teammateAgent = teammate.agentId ? getContent(db, "agent", teammate.agentId) : null
+          return { puuid: teammate.puuid, name: teammateAgent?.name ?? "Teammate", iconUrl: teammateAgent?.iconUrl ?? null }
+        })
+        return { ...match, partyIcons, mapName: matchMap?.name ?? match.mapId ?? "Unknown map", mapImageUrl: matchMap?.imageUrl ?? null, agentName: agent?.name ?? "Unknown agent", agentIconUrl: agent?.iconUrl ?? null }
       })
     : []
   const weapons = tab === "weapons" ? getProfileWeapons(db, lookup.puuid, queueId, seasonId) : []

@@ -9,7 +9,7 @@ afterEach(() => {
 })
 
 const match = (matchId: string, startedAt: string, result: ProfileMatch["result"], acs: number | null, rrChange: number | null): ProfileMatch =>
-  ({ matchId, mapId: null, agentId: null, startedAt: Date.parse(startedAt), result, roundsWon: 0, roundsLost: 0, acs, rrChange })
+  ({ matchId, mapId: null, agentId: null, startedAt: Date.parse(startedAt), result, roundsWon: 0, roundsLost: 0, acs, rrChange, kills: 0, deaths: 0, assists: 0, adr: null, hsPercent: null, isMvp: false, partyTeammates: [] })
 
 describe("groupMatchesByDay", () => {
   const matches = [
