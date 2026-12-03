@@ -20,6 +20,19 @@ function agentPortraitUrl(db: ReturnType<typeof openDatabase>["db"], agentId: st
   return (isAdmin ? agentRow.imageUrl : bustPortrait) ?? agentRow.iconUrl ?? null
 }
 
+/** Loading state shaped like the card grid: a wide Admin card, then 4-up cards. */
+function PlayerCardsSkeleton() {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <LoadingBox className="h-48 sm:col-span-2" />
+      <LoadingBox className="h-48" />
+      <LoadingBox className="h-48" />
+      <LoadingBox className="h-48" />
+      <LoadingBox className="h-48" />
+    </div>
+  )
+}
+
 async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
   await connection() // request-time read: no build-time DB dependence
@@ -85,7 +98,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <div className="p-6">
       <h1 className="mb-4 font-display text-2xl font-semibold uppercase tracking-wider">The squad</h1>
-      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<PlayerCardsSkeleton />}>
         <TrackedPlayerCards searchParams={searchParams} />
       </Suspense>
       <div className="lg:mt-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">

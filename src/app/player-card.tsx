@@ -1,6 +1,5 @@
 import Link from "next/link"
 import { cn } from "cn"
-import { AgentIcon } from "@/components/atoms/agent-icon"
 import { RankEmblem } from "@/components/atoms/rank-emblem"
 import { ResultPips } from "@/components/atoms/result-pips"
 import { RrProgress } from "@/components/atoms/rr-progress"
@@ -40,12 +39,16 @@ function ActivityLine({ entry, nowMs }: { entry: DirectoryEntry; nowMs: number }
 export function PlayerCard({ entry, href, nowMs, isAllTime, mainAgent, rank, rankLabelPrefix }: PlayerCardProps) {
   const isUnderThreshold = isUnderRankThreshold(entry.matchCount)
   return (
-    <li className={cn("rounded-lg border border-border bg-card p-4", entry.isAdmin && "sm:col-span-2")}>
-      <div className="flex items-center gap-2">
-        {mainAgent && (entry.isAdmin && mainAgent.portraitUrl
-          // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={mainAgent.portraitUrl} alt={mainAgent.name} className="h-24 w-16 shrink-0 rounded-md object-contain" />
-          : <AgentIcon iconUrl={mainAgent.portraitUrl} name={mainAgent.name} />)}
+    <li className={cn("relative overflow-hidden rounded-lg border border-border bg-card p-4", entry.isAdmin && "sm:col-span-2")}>
+      {mainAgent?.portraitUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={mainAgent.portraitUrl}
+          alt=""
+          className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 object-contain object-right-bottom opacity-50 [mask-image:linear-gradient(to_right,transparent,black_50%)]"
+        />
+      )}
+      <div className="relative flex items-center gap-2">
         <div>
           <p className="font-display text-lg font-semibold">
             <Link href={href} className="rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
@@ -59,7 +62,7 @@ export function PlayerCard({ entry, href, nowMs, isAllTime, mainAgent, rank, ran
           </p>
         </div>
       </div>
-      <div className={cn(isUnderThreshold && "opacity-60 grayscale")}>
+      <div className={cn("relative", isUnderThreshold && "opacity-60 grayscale")}>
       <div className="mt-3 flex items-center gap-3">
         {rank ? (
           <>
@@ -83,7 +86,7 @@ export function PlayerCard({ entry, href, nowMs, isAllTime, mainAgent, rank, ran
       </div>
       </div>
       {entry.isAdmin && (
-        <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+        <dl className="relative mt-3 grid grid-cols-3 gap-2 text-sm">
           <div><dt className="text-muted-foreground">ACS</dt><dd className="font-mono">{formatAcs(entry.acs)}</dd></div>
           <div><dt className="text-muted-foreground">K/D</dt><dd className="font-mono">{formatKd(entry.kd)}</dd></div>
           <div><dt className="text-muted-foreground">Win%</dt><dd className="font-mono">{formatWinPercent(entry.winPercent)}</dd></div>
