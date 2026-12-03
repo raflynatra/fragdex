@@ -29,6 +29,8 @@ export interface MatchDetailPlayer {
   firstDeaths: number
   /** Rounds with 3 or more kills. */
   multiKills: number
+  /** Rounds in which the player got at least one kill. */
+  killRounds: number
   /** RR change for this Match (Tracked Players only); null when unknown (no mmr_history row). */
   rrChange: number | null
 }
@@ -97,9 +99,11 @@ export function getMatchDetail(db: Db, matchId: string): MatchDetail | null {
     }
   }
   const multiKills = new Map<string, number>()
+  const killRounds = new Map<string, number>()
   for (const [key, killCount] of killsByRoundAndKiller) {
-    if (killCount < 3) continue
     const killerPuuid = key.slice(key.indexOf(":") + 1)
+    killRounds.set(killerPuuid, (killRounds.get(killerPuuid) ?? 0) + 1)
+    if (killCount < 3) continue
     multiKills.set(killerPuuid, (multiKills.get(killerPuuid) ?? 0) + 1)
   }
 
@@ -129,6 +133,7 @@ export function getMatchDetail(db: Db, matchId: string): MatchDetail | null {
       firstBloods: firstBloods.get(playerRow.puuid) ?? 0,
       firstDeaths: firstDeaths.get(playerRow.puuid) ?? 0,
       multiKills: multiKills.get(playerRow.puuid) ?? 0,
+      killRounds: killRounds.get(playerRow.puuid) ?? 0,
       rrChange: isTracked ? (rrByPuuid.get(playerRow.puuid) ?? null) : null,
     }
   }
