@@ -7,6 +7,8 @@ import { getDirectory } from "@/db/directory"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getProfileHeroData, lookupProfile } from "@/db/profile"
 import { getPlayedModes } from "@/db/modes"
+import { getActProgressMatches } from "@/db/act-progress"
+import { deriveActProgress } from "@/lib/act-progress"
 import { getProfileMatches } from "@/db/profile-matches"
 import { getProfileMaps } from "@/db/profile-maps"
 import { getProfileAgents } from "@/db/profile-agents"
@@ -19,6 +21,7 @@ import { currentTimeMs } from "@/lib/directory"
 import { isProfileTab } from "@/lib/profile"
 import { LatestMatches, MatchesList, type MatchRowView } from "../matches-list"
 import { MapsGrid } from "../maps-grid"
+import { ActProgressChart } from "../act-progress-chart"
 import { AgentsTable } from "../agents-table"
 import { OverviewStatCards } from "../overview-stat-cards"
 import { ProfileHero } from "../profile-hero"
@@ -58,6 +61,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const overviewStats = tab === "overview" && entry.matchCount > 0 ? getProfileOverviewStats(db, lookup.puuid, queueId, seasonId) : null
   const standings = overviewStats ? getProfileStandings(db, currentTimeMs(), lookup.puuid, queueId, seasonId) : null
   const roundImpact = overviewStats ? getRoundImpactStats(db, lookup.puuid, queueId, seasonId) : null
+  const actProgress = entry.matchCount > 0 ? deriveActProgress(getActProgressMatches(db, lookup.puuid, queueId, seasonId)) : []
   const maps = tab === "overview" || tab === "maps" ? getProfileMaps(db, lookup.puuid, queueId, seasonId) : []
   const agents = tab === "overview" || tab === "agents" ? getProfileAgents(db, lookup.puuid, queueId, seasonId) : []
   const matchRows: MatchRowView[] = tab === "overview" || tab === "matches"
@@ -102,6 +106,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
         peakRankName={peakRankName}
         lastTen={entry.lastTen}
         compareHref={carryParams(`/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
+        progressChart={actProgress.length > 1 ? <ActProgressChart points={actProgress} /> : undefined}
       />
       <ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />
       {/* ponytail: other tab contents arrive with S21-S28. */}

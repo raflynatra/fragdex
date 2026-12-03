@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import Link from "next/link"
 import { AgentIcon } from "@/components/atoms/agent-icon"
 import { RankEmblem } from "@/components/atoms/rank-emblem"
@@ -22,9 +23,11 @@ export interface ProfileHeroProps {
   peakRankName: string | null
   lastTen: MatchResult[]
   compareHref: string
+  /** Act progress card, shown on the right (stacks below on narrow screens). */
+  progressChart?: ReactNode
 }
 
-export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashUrl, agent, rank, rankLabelPrefix, peakRankName, lastTen, compareHref }: ProfileHeroProps) {
+export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashUrl, agent, rank, rankLabelPrefix, peakRankName, lastTen, compareHref, progressChart }: ProfileHeroProps) {
   const isUnderThreshold = isUnderRankThreshold(matchCount)
   return (
     <header
@@ -39,7 +42,9 @@ export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashU
           className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 object-contain object-right opacity-60 [mask-image:linear-gradient(to_right,transparent,black_60%)]"
         />
       )}
-      <div className="relative flex flex-wrap items-start justify-between gap-4">
+      <div className="relative grid gap-4 lg:grid-cols-[1fr_24rem]">
+      <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
           {agent && <AgentIcon iconUrl={agent.iconUrl} name={agent.name} />}
           <div>
@@ -51,7 +56,7 @@ export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashU
         </div>
         <Link href={compareHref} className={buttonVariants({ variant: "outline" })}>Compare</Link>
       </div>
-      <div className="relative mt-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-64 items-center gap-3">
           {rank ? (
             <>
@@ -71,6 +76,9 @@ export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashU
         ) : (
           <ResultPips results={lastTen} />
         )}
+      </div>
+      </div>
+      {progressChart}
       </div>
     </header>
   )
