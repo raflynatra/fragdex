@@ -130,8 +130,8 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
         lastTen={entry.lastTen}
         compareHref={carryParams(`/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
         progressChart={actProgress.length > 1 ? <ActProgressChart points={actProgress} tierNames={tierNames} /> : undefined}
+        tabs={<ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />}
       />
-      <ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />
       {/* ponytail: other tab contents arrive with S21-S28. */}
       {tab === "overview" && entry.matchCount > 0 && (
         <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">

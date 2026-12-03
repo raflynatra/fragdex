@@ -25,9 +25,11 @@ export interface ProfileHeroProps {
   compareHref: string
   /** Act progress card, shown on the right (stacks below on narrow screens). */
   progressChart?: ReactNode
+  /** Tab row, rendered inside the band so the splash and portrait extend behind it. */
+  tabs?: ReactNode
 }
 
-export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashUrl, agent, rank, rankLabelPrefix, peakRankName, lastTen, compareHref, progressChart }: ProfileHeroProps) {
+export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashUrl, agent, rank, rankLabelPrefix, peakRankName, lastTen, compareHref, progressChart, tabs }: ProfileHeroProps) {
   const isUnderThreshold = isUnderRankThreshold(matchCount)
   return (
     <header
@@ -42,7 +44,8 @@ export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashU
           className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 object-contain object-right opacity-60 [mask-image:linear-gradient(to_right,transparent,black_60%)]"
         />
       )}
-      <div className="relative mx-auto grid max-w-7xl gap-4 p-6 lg:grid-cols-[1fr_24rem]">
+      <div className="relative mx-auto max-w-7xl">
+      <div className="grid gap-4 p-6 lg:grid-cols-[1fr_24rem]">
       <div className="min-w-0">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -82,6 +85,8 @@ export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashU
       </div>
       </div>
       {progressChart}
+      </div>
+      {tabs && <div className="px-6">{tabs}</div>}
       </div>
     </header>
   )
