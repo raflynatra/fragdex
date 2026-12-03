@@ -1,0 +1,111 @@
+import { expect, test } from "@playwright/test"
+import { gt } from "drizzle-orm"
+import { openDatabase } from "@/db/connection"
+import { syncJobs } from "@/db/schema"
+
+// UF-1 (first-time setup) and UF-4 (backfill) are deferred to a follow-up issue: they need the worker plus a fake-Henrik harness.
+
+const profilePath = "/p/natra-subil"
+const matchPath = "/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
+
+test.describe("UF-2 checking how tonight went", () => {
+  test("Home card -> Profile -> Match -> Rounds ?round=N -> player profile", async ({ page }) => {
+    await page.goto("/")
+    await page.locator(`a[href^="${profilePath}"]`).first().click()
+    await expect(page).toHaveURL(/\/p\/natra-subil\/overview/)
+    await expect(page.getByRole("heading", { name: "natra#subil" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Recent matches" })).toBeVisible()
+
+    await page.locator('a[href^="/m/"]').first().click()
+    await expect(page).toHaveURL(/\/m\//)
+    await expect(page.getByText("Your squad in this match")).toBeVisible()
+
+    await page.goto(`${matchPath}?tab=rounds&round=3`)
+    await expect(page.getByText("Round 3 ·")).toBeVisible()
+    await expect(page.getByText("Kill feed")).toBeVisible()
+    await page.goto(`${matchPath}?tab=rounds&round=5`)
+    await expect(page.getByText("Round 5 ·")).toBeVisible()
+
+    await page.goto(matchPath)
+    await page.locator('a[href^="/p/natra-subil"]').first().click()
+    await expect(page).toHaveURL(/\/p\/natra-subil/)
+  })
+
+  test("match tabs Scoreboard / Rounds / Economy", async ({ page }) => {
+    await page.goto(matchPath)
+    await page.getByRole("link", { name: "Rounds" }).click()
+    await expect(page).toHaveURL(/tab=rounds/)
+    await expect(page.getByText("Kill feed")).toBeVisible()
+    await page.getByRole("link", { name: "Economy" }).click()
+    await expect(page).toHaveURL(/tab=economy/)
+  })
+})
+
+test.describe("UF-3 comparing within the squad", () => {
+  test("Squad page renders records and awards", async ({ page }) => {
+    await page.goto("/squad")
+    await expect(page.getByRole("heading", { name: "Squad" })).toBeVisible()
+    await expect(page.getByText("Most kills in a Match")).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Awards" })).toBeVisible()
+  })
+
+  test("Mode filter changes numbers and is carried to the profile", async ({ page }) => {
+    await page.goto(`${profilePath}/overview`)
+    await expect(page.getByText("7 Matches").first()).toBeVisible()
+    await page.getByRole("combobox", { name: "Mode" }).click()
+    await page.getByRole("option", { name: "Unrated" }).click()
+    await expect(page).toHaveURL(/mode=unrated/)
+    await expect(page.getByText("1 Matches").first()).toBeVisible()
+    await page.getByRole("link", { name: /^Matches/ }).click()
+    await expect(page).toHaveURL(/\/matches\?.*mode=unrated/)
+  })
+})
+
+test.describe("Profile", () => {
+  test("every tab renders", async ({ page }) => {
+    for (const tab of ["overview", "matches", "agents", "maps", "weapons", "teammates"]) {
+      const response = await page.goto(`${profilePath}/${tab}`)
+      expect(response?.status()).toBe(200)
+      await expect(page.getByRole("link", { name: "Compare" })).toBeVisible()
+    }
+  })
+
+  test("old Riot ID redirects to the current one, keeping tab and filters", async ({ page }) => {
+    await page.goto("/p/oldname-1234/agents?mode=unrated")
+    await expect(page).toHaveURL(/\/p\/natra-subil\/agents\?mode=unrated/)
+    await expect(page.getByText("natra#subil")).toBeVisible()
+  })
+
+  test("unknown Riot ID is a 404", async ({ page }) => {
+    const response = await page.goto("/p/nobody-0000/overview")
+    expect(response?.status()).toBe(404)
+  })
+})
+
+test("Compare page renders", async ({ page }) => {
+  await page.goto("/compare?players=natra-subil")
+  await expect(page.getByText("natra#subil")).toBeVisible()
+  await expect(page.getByText("Add a friend to compare")).toBeVisible()
+})
+
+test.describe("UF-5 fresh data while a page is open", () => {
+  test("a finished sync refreshes the open page in place; a failed job shows a banner", async ({ page }) => {
+    const { sqlite, db } = openDatabase("data/e2e.db")
+    const baselineJobId = db.select({ id: syncJobs.id }).from(syncJobs).orderBy(syncJobs.id).all().at(-1)?.id ?? 0
+    try {
+      await page.goto(`${profilePath}/overview`)
+      await expect(page.getByRole("button", { name: "not synced yet" })).toBeVisible()
+      // Stand-in for the worker finishing a Sync; LiveRefresh polls every 10 s, no reload here.
+      const now = Date.now()
+      db.insert(syncJobs).values({ kind: "sync", status: "done", createdAt: now - 1000, finishedAt: now }).run()
+      await expect(page.getByRole("button", { name: "synced just now" })).toBeVisible({ timeout: 25_000 })
+
+      db.insert(syncJobs).values({ kind: "sync", status: "failed", error: "Henrik unreachable", createdAt: now + 1, finishedAt: now + 2 }).run()
+      await expect(page.getByText("Sync failed: Henrik unreachable")).toBeVisible({ timeout: 25_000 })
+      await expect(page.getByRole("heading", { name: "Recent matches" })).toBeVisible() // last saved data still shown
+    } finally {
+      db.delete(syncJobs).where(gt(syncJobs.id, baselineJobId)).run() // leave the e2e DB as seeded
+      sqlite.close()
+    }
+  })
+})
