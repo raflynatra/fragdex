@@ -47,7 +47,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const heroData = getProfileHeroData(db, lookup.puuid, queueId, seasonId)
   const overviewStats = tab === "overview" && entry.matchCount > 0 ? getProfileOverviewStats(db, lookup.puuid, queueId, seasonId) : null
   const roundImpact = overviewStats ? getRoundImpactStats(db, lookup.puuid, queueId, seasonId) : null
-  const agents = tab === "overview" || tab === "agents" ? getProfileAgents(db, lookup.puuid, "competitive", seasonId) : []
+  const agents = tab === "overview" || tab === "agents" ? getProfileAgents(db, lookup.puuid, queueId, seasonId) : []
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 
   const mainAgentId = getMainAgentIds(db, seasonId, queueId).get(lookup.puuid)
