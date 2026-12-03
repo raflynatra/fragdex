@@ -16,7 +16,7 @@ export function RecordCard({ title, value, note, record, mapName, mapImageUrl, h
       <Link href={href} className="block h-full rounded-lg border border-border bg-muted/30 bg-cover bg-center p-4 hover:bg-muted/60"
         style={mapImageUrl ? { backgroundImage: `linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.55)), url(${mapImageUrl})` } : undefined}
       >
-        <h3 className="text-sm font-semibold text-amber-400">{title}</h3>
+        <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-amber-400">{title}</h3>
         <p className="font-display text-3xl font-bold">{value}</p>
         <p className="text-sm">{record.riotId}</p>
         <p className="text-xs text-muted-foreground">

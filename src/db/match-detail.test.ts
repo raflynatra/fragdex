@@ -60,7 +60,7 @@ describe("getMatchDetail", () => {
     const detail = getMatchDetail(db, "m1")!
     expect(detail.teams[0].teamId).toBe("Blue")
     const blueByPuuid = new Map(detail.teams[0].players.map((player) => [player.puuid, player]))
-    expect(blueByPuuid.get("p1")).toMatchObject({ firstBloods: 2, firstDeaths: 1, multiKills: 0 })
+    expect(blueByPuuid.get("p1")).toMatchObject({ firstBloods: 2, firstDeaths: 1, multiKills: 0, killRounds: expect.any(Number) })
     expect(blueByPuuid.get("p3")).toMatchObject({ firstDeaths: 1 })
   })
 
@@ -76,7 +76,7 @@ describe("getMatchDetail", () => {
     expect(detail.squad.map((player) => player.puuid).sort()).toEqual(["p0", "p2"])
     expect(Object.fromEntries(detail.squad.map((player) => [player.puuid, player.rrChange]))).toEqual({ p0: 21, p2: null })
 
-    const html = renderToStaticMarkup(createElement(MatchScoreboard, { match: detail, tierNameOf: () => null }))
+    const html = renderToStaticMarkup(createElement(MatchScoreboard, { match: detail, tiers: new Map(), agents: new Map() }))
     expect(html).toContain('href="/p/N0-T"')
     expect(html).not.toContain('href="/p/N1-T"') // stranger
     expect(html).not.toContain('href="/p/N4-T"') // removed player
