@@ -1,0 +1,98 @@
+import { connection } from "next/server"
+import { EmptyBox } from "@/components/layout/state-box"
+import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
+import { openDatabase } from "@/db/connection"
+import { getFirstDeaths } from "@/db/compare-stats"
+import { getDirectory } from "@/db/directory"
+import { getActSeasonIds } from "@/db/match-filter"
+import { getPlayedModes } from "@/db/modes"
+import { lookupProfile } from "@/db/profile"
+import { getProfileOverviewStats, getRoundImpactStats } from "@/db/profile-stats"
+import { profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
+import { compareHref, limitPlayers, MIN_COMPARE_PLAYERS, parsePlayersParam, type DuelValues } from "@/lib/compare"
+import { currentTimeMs } from "@/lib/directory"
+import { ChipRow } from "./chip-row"
+import { StatDuel, type DuelPlayer } from "./stat-duel"
+
+// Reads search params per request; nothing to prerender.
+export const instant = false;
+
+export default async function ComparePage(props: PageProps<"/compare">) {
+  const { act: rawAct, mode: rawMode, players: rawPlayers } = await props.searchParams;
+  await connection() // request-time read: no build-time DB dependence
+  const { sqlite, db } = openDatabase()
+  const carriedParams = new URLSearchParams()
+  if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
+  if (typeof rawAct === "string") carriedParams.set("act", rawAct)
+
+  // Unknown, removed and duplicate players drop silently (an old Riot ID resolves to the current one); first 5 kept.
+  const selectedPuuids: string[] = []
+  const selectedRiotIds = new Map<string, string>()
+  for (const segment of parsePlayersParam(rawPlayers)) {
+    let lookup = lookupProfile(db, segment)
+    if (lookup.kind === "redirect") lookup = lookupProfile(db, lookup.riotId.replace("#", "-"))
+    if (lookup.kind !== "found") continue
+    selectedPuuids.push(lookup.puuid)
+    selectedRiotIds.set(lookup.puuid, lookup.riotId)
+  }
+  const puuids = limitPlayers(selectedPuuids)
+
+  const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
+  const actSeasonIds = getActSeasonIds(db, queueId)
+  const seasonId = resolveAct(rawAct, actSeasonIds)
+  const directory = getDirectory(db, currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null)
+  const mainAgentIds = getMainAgentIds(db, seasonId, queueId)
+  const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
+
+  const duelPlayers: DuelPlayer[] = puuids.length < MIN_COMPARE_PLAYERS ? [] : puuids.map((puuid) => {
+    const entry = directory.find((candidate) => candidate.puuid === puuid)!
+    const hasMatches = entry.matchCount > 0
+    const overview = hasMatches ? getProfileOverviewStats(db, puuid, queueId, seasonId) : null
+    const roundImpact = hasMatches ? getRoundImpactStats(db, puuid, queueId, seasonId) : null
+    const values: DuelValues = {
+      matches: hasMatches ? entry.matchCount : null,
+      winPercent: entry.winPercent,
+      acs: overview?.acs.value ?? null,
+      performanceScore: overview?.performanceScore.value ?? null,
+      kd: overview?.kd.value ?? null,
+      adr: overview?.adr.value ?? null,
+      hsPercent: overview?.hsPercent.value ?? null,
+      kast: overview?.kast.value ?? null,
+      firstBloods: roundImpact?.firstBloods ?? null,
+      firstDeaths: hasMatches ? getFirstDeaths(db, puuid, queueId, seasonId) : null,
+      clutchesWon: roundImpact?.clutchesWon ?? null,
+    }
+    const agentId = mainAgentIds.get(puuid)
+    const agentRow = agentId ? getContent(db, "agent", agentId) : null
+    const tierRow = entry.rank ? getContent(db, "tier", String(entry.rank.tierId)) : null
+    return {
+      riotId: entry.riotId,
+      profileHref: `${profileHref(entry.riotId)}${carriedParams.size ? `?${carriedParams}` : ""}`,
+      agent: agentRow ? { name: agentRow.name ?? "?", iconUrl: agentRow.iconUrl } : null,
+      rank: entry.rank ? { name: getContentName(db, "tier", String(entry.rank.tierId)) ?? "Ranked", iconUrl: tierRow?.imageUrl ?? null } : null,
+      values,
+    }
+  })
+  const isPeakRank = directory.some((entry) => puuids.includes(entry.puuid) && entry.rank?.isPeak)
+  sqlite.close()
+
+  const selectedRiotIdList = puuids.map((puuid) => selectedRiotIds.get(puuid)!)
+  const chips = selectedRiotIdList.map((riotId) => ({
+    riotId,
+    removeHref: compareHref(selectedRiotIdList.filter((other) => other !== riotId), carriedParams),
+  }))
+  const addOptions = directory.filter((entry) => !puuids.includes(entry.puuid))
+    .map((entry) => ({ riotId: entry.riotId, href: compareHref([...selectedRiotIdList, entry.riotId], carriedParams) }))
+
+  return (
+    <div className="space-y-4 p-6">
+      <h1 className="font-display text-2xl font-bold">Compare</h1>
+      <ChipRow chips={chips} addOptions={addOptions} />
+      {puuids.length < MIN_COMPARE_PLAYERS ? (
+        <EmptyBox message="Add a friend to compare" hint="Pick at least two Tracked Players with + add." />
+      ) : (
+        <StatDuel players={duelPlayers} rankLabelPrefix={isPeakRank ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null} />
+      )}
+    </div>
+  )
+}
