@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs"
+import path from "node:path"
 import Database from "better-sqlite3"
 import { drizzle } from "drizzle-orm/better-sqlite3"
 import { migrate } from "drizzle-orm/better-sqlite3/migrator"
@@ -9,6 +11,10 @@ const migrationsFolder = "drizzle"
 export function openDatabase(
   databasePath: string = process.env.FRAGDEX_DB_PATH ?? "data/fragdex.db",
 ) {
+  // better-sqlite3 does not create missing folders; skip in-memory/temp ("", ":memory:") and file: URIs
+  if (databasePath !== "" && databasePath !== ":memory:" && !databasePath.startsWith("file:")) {
+    mkdirSync(path.dirname(databasePath), { recursive: true })
+  }
   const sqlite = new Database(databasePath)
   sqlite.pragma("journal_mode = WAL") // in-memory databases stay "memory"; WAL does not apply
   sqlite.pragma("busy_timeout = 5000")
