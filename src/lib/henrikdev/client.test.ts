@@ -107,3 +107,28 @@ describe("typed errors", () => {
     expect((error as HenrikShapeChangedError).fieldPath).toBe("data.puuid")
   })
 })
+
+describe("base URL", () => {
+  async function requestedUrl(baseUrlEnv: string | undefined) {
+    const previous = process.env.HENRIKDEV_BASE_URL
+    if (baseUrlEnv === undefined) delete process.env.HENRIKDEV_BASE_URL
+    else process.env.HENRIKDEV_BASE_URL = baseUrlEnv
+    try {
+      let url = ""
+      const client = createHenrikClient({
+        apiKey: () => "test-key",
+        fetchImpl: (async (input: string) => { url = input; return jsonResponse(accountBody) }) as unknown as typeof fetch,
+      })
+      await client.getAccount("n", "t")
+      return url
+    } finally {
+      if (previous === undefined) delete process.env.HENRIKDEV_BASE_URL
+      else process.env.HENRIKDEV_BASE_URL = previous
+    }
+  }
+
+  it("defaults to the real API and is overridable by HENRIKDEV_BASE_URL", async () => {
+    expect(await requestedUrl(undefined)).toBe("https://api.henrikdev.xyz/valorant/v1/account/n/t")
+    expect(await requestedUrl("http://127.0.0.1:9")).toBe("http://127.0.0.1:9/valorant/v1/account/n/t")
+  })
+})
