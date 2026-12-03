@@ -1,7 +1,7 @@
 // OPT-IN: not part of `npm test`. Run with `npm run test:perf` (PERF_MATCH_COUNT=200 for a quick wiring check).
-// Expected to FAIL until #115 (aggregate kills and rounds in SQL) lands; stats queries currently load kills/rounds into JS.
-// Measured baseline: profile stats ~2 s per player at 1,000 matches; getAwards ~44 s at 1,000 matches; squad page 139 s at 10,000 matches.
+// Stats aggregate kills and rounds in SQL (#115); each page case calls the queries the real page calls.
 import { describe, expect, it } from "vitest"
+import { getActProgressMatches } from "./act-progress"
 import { getAwards } from "./awards"
 import { getCompareAgentsMaps } from "./compare-agents-maps"
 import { getPairStats } from "./compare-pairs"
@@ -11,8 +11,12 @@ import { getDirectory } from "./directory"
 import { getActSeasonIds } from "./match-filter"
 import { getPlayedModes } from "./modes"
 import { getProfileHeroData } from "./profile"
+import { getProfileAgents } from "./profile-agents"
+import { getProfileMaps } from "./profile-maps"
 import { getProfileMatches } from "./profile-matches"
 import { getProfileOverviewStats, getRoundImpactStats } from "./profile-stats"
+import { getProfileTeammates } from "./profile-teammates"
+import { getProfileWeapons } from "./profile-weapons"
 import { getRecentMatches } from "./recent-matches"
 import { getRecords } from "./records"
 import { getProfileStandings } from "./squad-standing"
@@ -91,17 +95,24 @@ describe("NFR-4: stats queries stay under 1 s with ~10 players and ~10,000 Match
       it("squad page", () => {
         const elapsedMs = timeInMilliseconds(`squad (${seasonId})`, () => {
           getRecords(db, queueId)
-          getAwards(db, NOW, queueId, seasonId)
+          getAwards(db, NOW, queueId, seasonId) // the squad page calls it twice: awards table and MVP view
+        getAwards(db, NOW, queueId, seasonId)
         })
         expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS)
       })
       it("profile page", () => {
         const elapsedMs = timeInMilliseconds(`profile (${seasonId})`, () => {
-          getProfileHeroData(db, puuids[0], queueId, seasonId)
+          getDirectory(db, NOW, queueId, seasonId, getActSeasonIds(db, queueId)[0] ?? null)
+        getProfileHeroData(db, puuids[0], queueId, seasonId)
           getProfileOverviewStats(db, puuids[0], queueId, seasonId)
           getRoundImpactStats(db, puuids[0], queueId, seasonId)
           getProfileStandings(db, NOW, puuids[0], queueId, seasonId)
-          getProfileMatches(db, puuids[0], queueId, seasonId)
+          getProfileMatches(db, puuids[0], queueId, seasonId, 5)
+        getActProgressMatches(db, puuids[0], queueId, seasonId)
+        getProfileMaps(db, puuids[0], queueId, seasonId)
+        getProfileAgents(db, puuids[0], queueId, seasonId)
+        getProfileTeammates(db, puuids[0], queueId, seasonId)
+        getProfileWeapons(db, puuids[0], queueId, seasonId)
         })
         expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS)
       })
