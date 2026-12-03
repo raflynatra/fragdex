@@ -108,7 +108,7 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
           </Link>
         ))}
       </nav>
-      {rounds ? <MatchRoundsTab matchId={matchId} rounds={rounds} /> : economy ? <MatchEconomyTab economy={economy} /> : <MatchScoreboard match={match} tiers={tiers} agents={agents} />}
+      {rounds ? <MatchRoundsTab matchId={matchId} rounds={rounds} agents={agents} /> : economy ? <MatchEconomyTab economy={economy} /> : <MatchScoreboard match={match} tiers={tiers} agents={agents} />}
     </div>
   )
 }

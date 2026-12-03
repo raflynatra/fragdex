@@ -1,82 +1,133 @@
 /* eslint-disable @next/next/no-img-element -- weapon art is a remote kill-stream icon of arbitrary size */
 import Link from "next/link"
+import { Bomb, Flag, HelpCircle, Scissors, Skull, Timer, type LucideIcon } from "lucide-react"
 import { cn } from "cn"
+import { AgentIcon } from "@/components/atoms/agent-icon"
 import type { MatchRounds, RoundEndType, TeamBuy } from "@/db/match-rounds"
+import type { AgentInfo } from "./scoreboard"
 
-const END_ICON: Record<RoundEndType, { symbol: string; label: string }> = {
-  Elimination: { symbol: "☠", label: "Elimination" },
-  Defuse: { symbol: "✂", label: "Spike defused" },
-  Detonate: { symbol: "✹", label: "Spike detonated" },
-  Timer: { symbol: "⏱", label: "Timer expired" },
-  Surrendered: { symbol: "⚑", label: "Surrendered" },
-  Unknown: { symbol: "?", label: "Unknown" },
+const END_ICON: Record<RoundEndType, { Icon: LucideIcon; label: string }> = {
+  Elimination: { Icon: Skull, label: "Elimination" },
+  Defuse: { Icon: Scissors, label: "Spike defused" },
+  Detonate: { Icon: Bomb, label: "Spike detonated" },
+  Timer: { Icon: Timer, label: "Time expired" },
+  Surrendered: { Icon: Flag, label: "Surrendered" },
+  Unknown: { Icon: HelpCircle, label: "Unknown" },
 }
-const SWAP_BEFORE_ROUND = 13
 
 const formatClock = (timeMs: number) => `${Math.floor(timeMs / 60000)}:${String(Math.floor((timeMs % 60000) / 1000)).padStart(2, "0")}`
+const formatMoney = (value: number) => Math.round(value).toLocaleString("en-US")
+const wonClasses = (squadWon: boolean) => (squadWon ? "border-win/40 bg-win/10 text-win" : "border-loss/40 bg-loss/10 text-loss")
 
-function Buy({ label, buy }: { label: string; buy: TeamBuy }) {
+function BuyTile({ label, labelColour, buy }: { label: string; labelColour: string; buy: TeamBuy }) {
   return (
-    <p className="text-sm">
-      <span className="text-muted-foreground">{label}: </span>
-      {buy.loadout === null ? "No data" : <span className="font-mono">{Math.round(buy.loadout)} ({buy.buyType})</span>}
-    </p>
+    <div className="rounded-md bg-muted/40 px-3 py-2">
+      <p className={cn("text-xs font-medium uppercase tracking-wider", labelColour)}>{label}{buy.buyType && ` · ${buy.buyType === "Half" ? "Half buy" : buy.buyType}`}</p>
+      {buy.loadout === null ? (
+        <p className="text-sm text-muted-foreground">No data</p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          <span className="font-mono font-semibold text-foreground">{formatMoney(buy.loadout)}</span> loadout
+          {buy.bankAfter !== null && <> · <span className="font-mono">{formatMoney(buy.bankAfter)}</span> avg bank after</>}
+        </p>
+      )}
+    </div>
   )
 }
 
-export function MatchRoundsTab({ matchId, rounds }: { matchId: string; rounds: MatchRounds }) {
+function KillName({ name, isTracked }: { name: string | null; isTracked: boolean }) {
+  return <span className={cn("truncate font-medium", isTracked && "text-primary")}>{name ?? "Unknown"}</span>
+}
+
+export function MatchRoundsTab({ matchId, rounds, agents }: { matchId: string; rounds: MatchRounds; agents: Map<string, AgentInfo> }) {
   const { strip, selected } = rounds
   if (!selected) return <p className="rounded-lg border border-border p-6 text-muted-foreground">No Round data for this Match.</p>
-  const end = END_ICON[selected.endType]
+  const SelectedEndIcon = END_ICON[selected.endType].Icon
+  const agentIcon = (agentId: string | null) => {
+    const agent = agentId ? agents.get(agentId) : undefined
+    return <AgentIcon iconUrl={agent?.iconUrl ?? null} name={agent?.name ?? "Unknown agent"} size="sm" />
+  }
   return (
     <div className="space-y-4">
-      <ol aria-label="Rounds" className="flex flex-wrap items-center gap-1">
-        {strip.map((stripRound) => (
-          <li key={stripRound.roundNo} className="flex items-center gap-1">
-            {stripRound.roundNo === SWAP_BEFORE_ROUND && <span className="px-1 text-xs text-muted-foreground">Swap</span>}
-            <Link
-              href={`/m/${matchId}?tab=rounds&round=${stripRound.roundNo}`}
-              aria-current={stripRound.roundNo === selected.roundNo ? "true" : undefined}
-              aria-label={`Round ${stripRound.roundNo}: ${END_ICON[stripRound.endType].label}, ${stripRound.squadWon ? "won" : "lost"}`}
-              title={`Round ${stripRound.roundNo}: ${END_ICON[stripRound.endType].label}`}
-              className={cn(
-                "flex size-8 items-center justify-center rounded border text-sm",
-                stripRound.squadWon ? "border-win text-win" : "border-loss text-loss",
-                stripRound.roundNo === selected.roundNo && "bg-muted ring-2 ring-primary",
-              )}
-            >
-              <span aria-hidden="true">{END_ICON[stripRound.endType].symbol}</span>
-            </Link>
-          </li>
-        ))}
-      </ol>
-      <ul className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-        {Object.values(END_ICON).filter((icon) => icon.label !== "Unknown").map((icon) => <li key={icon.label}><span aria-hidden="true">{icon.symbol}</span> {icon.label}</li>)}
-      </ul>
       <section className="space-y-3 rounded-lg border border-border bg-card p-4">
-        <h2 className={cn("font-display text-lg font-semibold", selected.squadWon ? "text-win" : "text-loss")}>
-          Round {selected.roundNo} · {selected.squadWon ? "Won" : "Lost"} <span className="font-mono">{selected.scoreAfter[0]}-{selected.scoreAfter[1]}</span>
-        </h2>
-        <p className="text-sm"><span aria-hidden="true">{end.symbol}</span> {end.label}
-          {selected.plantSite && ` · Planted on ${selected.plantSite}${selected.plantMs !== null ? ` at ${formatClock(selected.plantMs)}` : ""}`}
-          {selected.defuseMs !== null && ` · Defused at ${formatClock(selected.defuseMs)}`}
-        </p>
-        <Buy label="Squad buy" buy={selected.squadBuy} />
-        <Buy label="Enemy buy" buy={selected.enemyBuy} />
-        <h3 className="font-display font-semibold uppercase tracking-wider">Kill feed</h3>
+        <ol aria-label="Rounds" className="flex flex-wrap items-start gap-x-2 gap-y-3">
+          {strip.map((stripRound) => {
+            const { Icon, label } = END_ICON[stripRound.endType]
+            const isSelected = stripRound.roundNo === selected.roundNo
+            return (
+              <li key={stripRound.roundNo} className="flex items-start gap-2">
+                {stripRound.swapBefore && (
+                  <span className="flex h-9 rotate-180 items-center border-r border-border pr-2 text-[10px] uppercase tracking-widest text-muted-foreground [writing-mode:vertical-rl]">Swap</span>
+                )}
+                <Link
+                  href={`/m/${matchId}?tab=rounds&round=${stripRound.roundNo}`}
+                  aria-current={isSelected ? "true" : undefined}
+                  aria-label={`Round ${stripRound.roundNo}: ${label}, ${stripRound.squadWon ? "won" : "lost"}`}
+                  title={`Round ${stripRound.roundNo}: ${label}`}
+                  className={cn("flex w-9 flex-col items-center gap-1 rounded-md py-1 text-xs text-muted-foreground", isSelected && "bg-primary/10 ring-2 ring-primary")}
+                >
+                  <span className={cn("flex size-7 items-center justify-center rounded-md border", wonClasses(stripRound.squadWon))}>
+                    <Icon aria-hidden className="size-4" />
+                  </span>
+                  <span className="font-mono">{stripRound.roundNo}</span>
+                </Link>
+              </li>
+            )
+          })}
+        </ol>
+        <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+          {Object.values(END_ICON).filter((endIcon) => endIcon.label !== "Unknown").map(({ Icon, label }) => (
+            <li key={label} className="inline-flex items-center gap-1.5"><Icon aria-hidden className="size-3.5" />{label}</li>
+          ))}
+        </ul>
+      </section>
+      <section className="space-y-4 rounded-lg border border-border bg-card p-4">
+        <div className="flex items-center gap-3">
+          <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-md border", wonClasses(selected.squadWon))}>
+            <SelectedEndIcon aria-hidden className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-lg font-semibold uppercase tracking-wider">
+              Round {selected.roundNo} · <span className={selected.squadWon ? "text-win" : "text-loss"}>{selected.squadWon ? "Won" : "Lost"}</span>
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {selected.squadSide && `You were on ${selected.squadSide.toLowerCase()} · `}{END_ICON[selected.endType].label}
+              {selected.plantSite && ` · spike planted on ${selected.plantSite}${selected.plantMs !== null ? ` at ${formatClock(selected.plantMs)}` : ""}`}
+              {selected.defuseMs !== null && ` · defused at ${formatClock(selected.defuseMs)}`}
+            </p>
+          </div>
+          <p className="font-display text-2xl font-bold" aria-label={`Score after Round ${selected.roundNo}: ${selected.scoreAfter[0]} to ${selected.scoreAfter[1]}`}>
+            <span className="text-win">{selected.scoreAfter[0]}</span> : <span className="text-loss">{selected.scoreAfter[1]}</span>
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <BuyTile label="Your team" labelColour="text-win" buy={selected.squadBuy} />
+          <BuyTile label="Enemy" labelColour="text-loss" buy={selected.enemyBuy} />
+        </div>
+        <h3 className="font-display text-sm font-semibold uppercase tracking-wider">Kill feed</h3>
         {selected.kills.length === 0 ? (
           <p className="text-sm text-muted-foreground">No kills recorded for this Round.</p>
         ) : (
-          <ol className="space-y-1 text-sm">
+          <ol className="space-y-1.5 text-sm">
             {selected.kills.map((kill, index) => (
-              <li key={index} className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-muted-foreground">{formatClock(kill.timeMs)}</span>
-                <span>{kill.killer ?? "Unknown"}</span>
-                {kill.weaponImageUrl
-                  ? <img src={kill.weaponImageUrl} alt={kill.weaponName ?? "Weapon"} className="h-5" />
-                  : <span className="text-muted-foreground">[{kill.weaponName ?? "Unknown weapon"}]</span>}
-                <span>{kill.victim ?? "Unknown"}</span>
-                {kill.assistants.length > 0 && <span className="text-xs text-muted-foreground">assisted by {kill.assistants.join(", ")}</span>}
+              <li key={index} className={cn("grid grid-cols-[3rem_1fr_auto_1fr] items-center gap-3 rounded-md border-l-2 bg-muted/40 px-3 py-2", kill.killerIsSquadTeam ? "border-win" : "border-loss")}>
+                <span className="font-mono text-xs text-muted-foreground">{formatClock(kill.timeMs)}</span>
+                <span className="flex items-center justify-end gap-2">
+                  <KillName name={kill.killer} isTracked={kill.killerIsTracked} />
+                  {agentIcon(kill.killerAgentId)}
+                </span>
+                <span className="flex min-w-24 justify-center">
+                  {kill.weaponImageUrl
+                    ? <img src={kill.weaponImageUrl} alt={kill.weaponName ?? "Weapon"} className="h-6" />
+                    : <span className="text-xs text-muted-foreground">[{kill.weaponName ?? "Unknown weapon"}]</span>}
+                </span>
+                <span className="flex items-center gap-2">
+                  {agentIcon(kill.victimAgentId)}
+                  <KillName name={kill.victim} isTracked={kill.victimIsTracked} />
+                </span>
+                {kill.assistants.length > 0 && (
+                  <span className="col-start-2 col-end-5 truncate text-xs text-muted-foreground">Assists: {kill.assistants.join(", ")}</span>
+                )}
               </li>
             ))}
           </ol>
