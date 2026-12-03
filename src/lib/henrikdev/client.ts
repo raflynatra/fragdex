@@ -7,7 +7,9 @@ import { accountSchema, matchesSchema, mmrHistorySchema } from "./schemas"
 // Worker-only (ADR-3): enforced by the no-restricted-imports rule in eslint.config.mjs.
 // The key is read at call time from the environment and never leaves this module.
 
-const BASE_URL = "https://api.henrikdev.xyz"
+const DEFAULT_BASE_URL = "https://api.henrikdev.xyz"
+// HENRIKDEV_BASE_URL points the worker at a local stub (e2e harness); unset in normal use.
+const getBaseUrl = () => process.env.HENRIKDEV_BASE_URL?.trim() || DEFAULT_BASE_URL
 const REQUESTS_PER_WINDOW = 30 // ratelimit-policy: per1min;q=30;w=60
 const WINDOW_MS = 60_000
 const MAX_RATE_LIMIT_RETRIES = 3
@@ -62,7 +64,7 @@ export function createHenrikClient(options: HenrikClientOptions = {}) {
       sentTimestamps.push(now())
       let response: Response
       try {
-        response = await fetchImpl(`${BASE_URL}${path}`, { headers: { Authorization: apiKey } })
+        response = await fetchImpl(`${getBaseUrl()}${path}`, { headers: { Authorization: apiKey } })
       } catch (error) {
         throw new HenrikUpstreamDownError(path, null, error instanceof Error ? error.message : String(error))
       }
