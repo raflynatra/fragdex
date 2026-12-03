@@ -43,3 +43,6 @@ export function describeActProgress(points: ProgressPoint[]): string {
   const hasDashed = points.some((point) => point.estimated !== null && !point.tracked)
   return `Act progress over ${points.length} Matches: rating ${points[0].elo} at the start, ${points[points.length - 1].elo} now.${hasDashed ? " Dashed line means tier only, no RR data." : ""}`
 }
+
+/** Henrik `elo` counts from Iron 1 (tier id 3), 100 per tier: tier id = floor(elo / 100) + 3. */
+export const tierIdOfElo = (elo: number) => Math.floor(elo / 100) + 3

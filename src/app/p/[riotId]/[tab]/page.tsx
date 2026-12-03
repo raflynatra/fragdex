@@ -8,7 +8,7 @@ import { getActSeasonIds } from "@/db/match-filter"
 import { getProfileHeroData, lookupProfile } from "@/db/profile"
 import { getPlayedModes } from "@/db/modes"
 import { getActProgressMatches } from "@/db/act-progress"
-import { deriveActProgress } from "@/lib/act-progress"
+import { deriveActProgress, tierIdOfElo } from "@/lib/act-progress"
 import { getProfileMatches } from "@/db/profile-matches"
 import { getProfileMaps } from "@/db/profile-maps"
 import { getProfileAgents } from "@/db/profile-agents"
@@ -79,6 +79,14 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const agentRow = mainAgentId ? getContent(db, "agent", mainAgentId) : null
   const tierRow = entry.rank ? getContent(db, "tier", String(entry.rank.tierId)) : null
   const mapRow = heroData.lastMatch?.mapId ? getContent(db, "map", heroData.lastMatch.mapId) : null
+  const tierNames: Record<number, string> = {}
+  if (actProgress.length > 1) {
+    const elos = actProgress.map((point) => point.elo)
+    for (let tierId = tierIdOfElo(Math.min(...elos) - 20); tierId <= tierIdOfElo(Math.max(...elos) + 20) + 1; tierId++) {
+      const tierName = getContentName(db, "tier", String(tierId))
+      if (tierName) tierNames[tierId] = tierName
+    }
+  }
   const peakRankName = heroData.peakTierId ? getContentName(db, "tier", String(heroData.peakTierId)) : null
   const rankName = entry.rank ? (getContentName(db, "tier", String(entry.rank.tierId)) ?? "Ranked") : null
   sqlite.close()
@@ -106,7 +114,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
         peakRankName={peakRankName}
         lastTen={entry.lastTen}
         compareHref={carryParams(`/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
-        progressChart={actProgress.length > 1 ? <ActProgressChart points={actProgress} /> : undefined}
+        progressChart={actProgress.length > 1 ? <ActProgressChart points={actProgress} tierNames={tierNames} /> : undefined}
       />
       <ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />
       {/* ponytail: other tab contents arrive with S21-S28. */}
