@@ -21,12 +21,20 @@ export function writeConfigStatus(status: ConfigStatus, filePath: string = confi
   }
 }
 
-/** Returns the worker's config error message, or null when there is none (missing/unreadable file = no problem). */
-export function readConfigError(filePath: string = configStatusPath()): string | null {
+/** Reads the worker's config status; a missing/unreadable file or malformed fields mean "no problem". */
+export function readConfigStatus(filePath: string = configStatusPath()): Pick<ConfigStatus, "error" | "unresolvedRiotIds"> {
   try {
     const status = JSON.parse(readFileSync(filePath, "utf8")) as Partial<ConfigStatus>
-    return typeof status.error === "string" && status.error ? status.error : null
+    return {
+      error: typeof status.error === "string" && status.error ? status.error : null,
+      unresolvedRiotIds: Array.isArray(status.unresolvedRiotIds) ? status.unresolvedRiotIds.filter((riotId) => typeof riotId === "string") : [],
+    }
   } catch {
-    return null
+    return { error: null, unresolvedRiotIds: [] }
   }
+}
+
+/** Returns the worker's config error message, or null when there is none. */
+export function readConfigError(filePath: string = configStatusPath()): string | null {
+  return readConfigStatus(filePath).error
 }

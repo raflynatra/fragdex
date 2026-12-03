@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { readConfigError, writeConfigStatus } from "@/config/config-status"
+import { readConfigError, readConfigStatus, writeConfigStatus } from "@/config/config-status"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { syncJobs } from "@/db/schema"
 import { chipText, formatAgo } from "@/lib/sync-chip"
@@ -109,6 +109,24 @@ describe("config status file", () => {
       expect(readConfigError(filePath)).toBe("bad json")
       writeConfigStatus({ error: null, unresolvedRiotIds: ["a#1"], checkedAt: 2 }, filePath)
       expect(readConfigError(filePath)).toBeNull()
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("readConfigStatus", () => {
+  it("lists unresolved Riot IDs, empties when cleared, and ignores malformed fields", () => {
+    const directory = mkdtempSync(path.join(tmpdir(), "fragdex-config-status-"))
+    const filePath = path.join(directory, "config-status.json")
+    try {
+      expect(readConfigStatus(filePath)).toEqual({ error: null, unresolvedRiotIds: [] })
+      writeConfigStatus({ error: null, unresolvedRiotIds: ["a#1"], checkedAt: 1 }, filePath)
+      expect(readConfigStatus(filePath).unresolvedRiotIds).toEqual(["a#1"])
+      writeConfigStatus({ error: null, unresolvedRiotIds: [], checkedAt: 2 }, filePath)
+      expect(readConfigStatus(filePath).unresolvedRiotIds).toEqual([])
+      writeFileSync(filePath, JSON.stringify({ error: 5, unresolvedRiotIds: ["a#1", 7] }))
+      expect(readConfigStatus(filePath)).toEqual({ error: null, unresolvedRiotIds: ["a#1"] })
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }
