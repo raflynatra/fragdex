@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { matchFilter } from "./match-filter"
-import { kills, matches, matchPlayers } from "./schema"
+import { kills, matches, matchPlayers, rounds } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
 
@@ -111,4 +111,34 @@ export function getProfileOverviewStats(db: Db, puuid: string, queueId: string, 
     hsPercent: buildStat(allMatchTotals, (totals) => [totals.headshots, totals.shots], 100),
     kast: buildStat(allMatchTotals, (totals) => [totals.kastRounds, totals.rounds], 100),
   }
+}
+
+export interface RoundImpactStats {
+  firstBloods: number
+  clutchesWon: number
+  /** Rounds with exactly 3, 4 or 5 Kills by the player. */
+  multiKills: { threeK: number; fourK: number; fiveK: number }
+}
+
+/** Overview round impact strip: counts over counted Matches of the Mode and Act (Excluded Matches never count). */
+export function getRoundImpactStats(db: Db, puuid: string, queueId: string, seasonId: string | "all" | null): RoundImpactStats {
+  const matchIds = db.select({ matchId: matches.matchId }).from(matchPlayers).innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
+    .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId))).all().map((match) => match.matchId)
+  const stats: RoundImpactStats = { firstBloods: 0, clutchesWon: 0, multiKills: { threeK: 0, fourK: 0, fiveK: 0 } }
+  if (!matchIds.length) return stats
+  for (const round of db.select().from(rounds).where(inArray(rounds.matchId, matchIds)).all()) {
+    if (round.firstBloodPuuid === puuid) stats.firstBloods++
+    if (round.ceremony === "CeremonyClutch" && round.ceremonyPuuid === puuid) stats.clutchesWon++
+  }
+  const killsPerRound = new Map<string, number>()
+  for (const kill of db.select().from(kills).where(and(inArray(kills.matchId, matchIds), eq(kills.killerPuuid, puuid))).all()) {
+    const roundKey = `${kill.matchId}:${kill.roundNo}`
+    killsPerRound.set(roundKey, (killsPerRound.get(roundKey) ?? 0) + 1)
+  }
+  for (const killCount of killsPerRound.values()) {
+    if (killCount === 3) stats.multiKills.threeK++
+    else if (killCount === 4) stats.multiKills.fourK++
+    else if (killCount >= 5) stats.multiKills.fiveK++
+  }
+  return stats
 }

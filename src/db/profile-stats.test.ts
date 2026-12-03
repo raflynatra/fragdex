@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
-import { countKastRounds, getProfileOverviewStats, type KillEvent } from "./profile-stats"
-import { kills, matches, matchPlayers, players } from "./schema"
+import { countKastRounds, getProfileOverviewStats, getRoundImpactStats, type KillEvent } from "./profile-stats"
+import { kills, matches, matchPlayers, players, rounds } from "./schema"
 
 function kill(roundNo: number, timeMs: number, killerPuuid: string, victimPuuid: string, assistantPuuids: string[] = []): KillEvent {
   return { roundNo, timeMs, killerPuuid, victimPuuid, assistantPuuids }
@@ -99,5 +99,35 @@ describe("getProfileOverviewStats", () => {
     addMatch("b", 200, 10, { performanceScore: 400 })
     addMatch("c", 300, 10, {})
     expect(getProfileOverviewStats(db, "p1", "competitive", "all").performanceScore).toEqual({ value: 300, series: [200, 400] })
+  })
+})
+
+describe("getRoundImpactStats", () => {
+  it("is all zero without Matches", () => {
+    const { db } = createDatabase()
+    expect(getRoundImpactStats(db, "p1", "competitive", "all")).toEqual({ firstBloods: 0, clutchesWon: 0, multiKills: { threeK: 0, fourK: 0, fiveK: 0 } })
+  })
+
+  it("counts First Bloods, Clutches won and 3K/4K/5K Rounds; Excluded Matches ignored", () => {
+    const { db, addMatch } = createDatabase()
+    addMatch("m1", 100, 6, {})
+    addMatch("excluded", 200, 6, {}, { isRemake: true })
+    db.insert(rounds).values([
+      { matchId: "m1", roundNo: 1, firstBloodPuuid: "p1", ceremony: "CeremonyClutch", ceremonyPuuid: "p1" },
+      { matchId: "m1", roundNo: 2, firstBloodPuuid: "p1", ceremony: "CeremonyClutch", ceremonyPuuid: "p2" }, // mate's clutch
+      { matchId: "m1", roundNo: 3, firstBloodPuuid: "e1", ceremony: "CeremonyAce", ceremonyPuuid: "p1" }, // not a clutch
+      { matchId: "excluded", roundNo: 1, firstBloodPuuid: "p1", ceremony: "CeremonyClutch", ceremonyPuuid: "p1" },
+    ]).run()
+    const killsIn = (matchId: string, roundNo: number, killCount: number) =>
+      Array.from({ length: killCount }, (_, index) => ({ matchId, roundNo, timeMs: 1000 * (index + 1), killerPuuid: "p1", victimPuuid: `v${index}` }))
+    db.insert(kills).values([
+      ...killsIn("m1", 1, 2), // 2K: not counted
+      ...killsIn("m1", 2, 3),
+      ...killsIn("m1", 3, 4),
+      ...killsIn("m1", 4, 5),
+      ...killsIn("m1", 5, 3),
+      ...killsIn("excluded", 1, 5),
+    ]).run()
+    expect(getRoundImpactStats(db, "p1", "competitive", "all")).toEqual({ firstBloods: 2, clutchesWon: 1, multiKills: { threeK: 2, fourK: 1, fiveK: 1 } })
   })
 })
