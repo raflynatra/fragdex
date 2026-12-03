@@ -13,6 +13,7 @@ Custom agents:
 - backend
 - qa
 - ui-architect
+- design-reviewer
 
 Detailed agent instructions are located in:
 `.claude/agents/`
@@ -29,6 +30,13 @@ For substantial feature development:
 6. Delegate implementation to specialized agents, one GitHub issue per branch (see Issues and branches).
 7. Verify changes through code review and QA.
 8. Commit finished work (see Commits).
+
+## Open questions
+
+- Whenever a decision belongs to the user (open question, ambiguity the docs don't settle, scope choice, approval), ask with the `AskUserQuestion` tool. Don't leave questions as prose in the report.
+- Give 2–4 options with a recommended one first. Group related questions into one call.
+- Subagents cannot ask the user. They list open questions under "Decisions for the user" at the top of their final report, each with options and a recommendation. The main session turns that list into an `AskUserQuestion` call before doing anything else.
+- Never guess an open question; keep going on work that doesn't depend on the answer.
 
 ## Issues and branches
 
@@ -59,7 +67,7 @@ Issues are tracked on the GitHub Project "Fragdex" (`raflynatra` user project #3
 
 This section overrides the global "leave work uncommitted" and "never commit `docs/`" rules for this repo.
 
-- Agents commit their own finished work, including `docs/`. `frontend` and `backend` commit code; `orchestrator` commits `docs/` and anything else unowned. `qa` and `ui-architect` never commit.
+- Agents commit their own finished work, including `docs/`. `frontend` and `backend` commit code; `orchestrator` commits `docs/` and anything else unowned. `qa`, `ui-architect` and `design-reviewer` never commit.
 - One commit per ticket, or per logical chunk of a large ticket. Commit only after lint and tests pass.
 - Message: a single conventional-commit line, no body, no trailers (no `Co-Authored-By`, no "Generated with Claude Code").
 - Stage files by name; never `git add -A` or `git add .`. Never commit secrets (`.env*`) or SQLite database files.
