@@ -4,6 +4,10 @@ import { formatPercent } from "@/lib/format-stat"
 
 export interface AgentsMapsPlayer extends CompareAgentsMaps { riotId: string }
 
+/** Win% with the sample size, so a 100% over one Match reads as thin. */
+const formatMapWin = (map: AgentsMapsPlayer["maps"][number] | undefined) =>
+  map ? `${formatPercent(map.winPercent)} · ${map.matches} ${map.matches === 1 ? "Match" : "Matches"}` : formatPercent(null)
+
 /** Per-player columns: top 3 agents (Matches, Win%), then win% per map (one row per map any player played). */
 export function AgentsMaps({ players }: { players: AgentsMapsPlayer[] }) {
   const mapNames = new Map(players.flatMap((player) => player.maps.map((map) => [map.mapId, map.name] as const)))
@@ -40,7 +44,7 @@ export function AgentsMaps({ players }: { players: AgentsMapsPlayer[] }) {
           {mapIds.map((mapId) => (
             <tr key={mapId} className="border-b border-border last:border-0">
               <th scope="row" className="p-3 text-left text-xs font-normal uppercase tracking-wide text-muted-foreground">{mapNames.get(mapId)} Win%</th>
-              {players.map((player) => <td key={player.puuid} className="p-3 tabular-nums">{formatPercent(player.maps.find((map) => map.mapId === mapId)?.winPercent ?? null)}</td>)}
+              {players.map((player) => <td key={player.puuid} className="p-3 tabular-nums">{formatMapWin(player.maps.find((map) => map.mapId === mapId))}</td>)}
             </tr>
           ))}
         </tbody>
