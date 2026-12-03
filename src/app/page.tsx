@@ -2,6 +2,7 @@ import { Suspense } from "react"
 import { connection } from "next/server"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
 import { PlayerCard } from "./player-card"
+import { Highlights } from "./highlights"
 import { RecentMatches } from "./recent-matches"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
@@ -86,6 +87,9 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <h1 className="mb-4 text-2xl font-semibold">The squad</h1>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <TrackedPlayerCards searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={<LoadingBox className="mt-8 h-24" />}>
+        <Highlights searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={<LoadingBox className="mt-8 h-32" />}>
         <RecentMatches searchParams={searchParams} />

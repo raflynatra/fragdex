@@ -20,6 +20,8 @@ export interface Award {
   /** Players at the next distinct value below the holders; empty when there is none. */
   chasing: AwardPlayer[]
   chasingValue: number | null
+  /** Players at the third distinct value (3rd placement for Squad MVP points); empty when there is none. */
+  third: AwardPlayer[]
 }
 
 export interface Awards {
@@ -44,6 +46,7 @@ export function rankAward(key: AwardKey, candidates: (AwardPlayer & { value: num
     value: distinctValues[0] ?? null,
     chasing: playersAt(distinctValues[1]),
     chasingValue: distinctValues[1] ?? null,
+    third: playersAt(distinctValues[2]),
   }
 }
 
