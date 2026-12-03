@@ -15,10 +15,13 @@ export function Sparkline({ points, label }: { points: number[]; label: string }
   const [endX, endY] = coordinates[coordinates.length - 1]
   const colour = points[points.length - 1] >= points[0] ? "text-win" : "text-loss"
   return (
-    <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className={`h-8 w-full ${colour}`} role="img" aria-label={label} preserveAspectRatio="none">
-      <polygon points={`${PADDING},${HEIGHT} ${line} ${WIDTH - PADDING},${HEIGHT}`} fill="currentColor" opacity={0.15} />
-      <polyline points={line} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      <circle cx={endX} cy={endY} r={2.5} fill="currentColor" />
-    </svg>
+    <div className={`relative h-8 w-full ${colour}`}>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-8 w-full" role="img" aria-label={label} preserveAspectRatio="none">
+        <polygon points={`${PADDING},${HEIGHT} ${line} ${WIDTH - PADDING},${HEIGHT}`} fill="currentColor" opacity={0.15} />
+        <polyline points={line} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      </svg>
+      {/* HTML dot: a circle inside the stretched SVG would render as an ellipse */}
+      <span aria-hidden className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current" style={{ left: `${(endX / WIDTH) * 100}%`, top: `${(endY / HEIGHT) * 100}%` }} />
+    </div>
   )
 }

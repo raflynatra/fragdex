@@ -63,7 +63,7 @@ export function MatchRoundsTab({ matchId, rounds }: { matchId: string; rounds: M
         </p>
         <Buy label="Squad buy" buy={selected.squadBuy} />
         <Buy label="Enemy buy" buy={selected.enemyBuy} />
-        <h3 className="font-display font-semibold">Kill feed</h3>
+        <h3 className="font-display font-semibold uppercase tracking-wider">Kill feed</h3>
         {selected.kills.length === 0 ? (
           <p className="text-sm text-muted-foreground">No kills recorded for this Round.</p>
         ) : (

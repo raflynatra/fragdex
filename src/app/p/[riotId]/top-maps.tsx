@@ -6,7 +6,7 @@ import { MapArt } from "./map-art"
 export function TopMaps({ maps }: { maps: ProfileMap[] }) {
   return (
     <section aria-label="Top maps" className="space-y-2 rounded-lg border border-border bg-muted/30 p-4">
-      <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Top maps</h2>
+      <h2 className="font-display text-xs font-medium uppercase tracking-wider text-muted-foreground">Top maps</h2>
       <ul className="space-y-2">
         {maps.slice(0, 3).map((map) => (
           <li key={map.mapId} className="flex items-center gap-3 text-sm tabular-nums">

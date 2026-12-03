@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react"
 import Link from "next/link"
 import { formatPercent } from "@/lib/format-stat"
 
@@ -34,9 +35,12 @@ export function PairList({ pairs }: { pairs: PairRow[] }) {
       {pairs.map((pair) => {
         const togetherWinPercent = winPercentOf(pair.together)
         return (
-          <details key={pair.key} className="border-b border-border last:border-0">
+          <details key={pair.key} className="group border-b border-border last:border-0">
             <summary className="grid cursor-pointer grid-cols-[1fr_1fr_1fr] items-center gap-3 p-3 text-sm">
-              <span className="font-display font-semibold">{pair.aRiotId} &amp; {pair.bRiotId}</span>
+              <span className="flex items-center gap-1.5 font-display font-semibold">
+                <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                {pair.aRiotId} + {pair.bRiotId}
+              </span>
               <span>
                 {pair.together.matches ? `${pair.together.matches} Matches · ${pair.together.wins}–${pair.together.losses} · ${formatPercent(togetherWinPercent)}` : "—"}
                 {togetherWinPercent !== null && (

@@ -73,7 +73,7 @@ export function MatchEconomyTab({ economy }: { economy: MatchEconomy }) {
         ))}
       </ul>
       <section className="rounded-lg border border-border bg-card p-4">
-        <h2 className="font-display text-lg font-semibold">Loadout per Round</h2>
+        <h2 className="font-display text-lg font-semibold uppercase tracking-wider">Loadout per Round</h2>
         <p className="mb-2 text-xs text-muted-foreground">Average per player. Green: your squad&apos;s Team, red: enemy; faded: lost the Round.</p>
         <LoadoutChart rounds={economy.rounds} />
       </section>

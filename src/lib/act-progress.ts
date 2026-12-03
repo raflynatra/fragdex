@@ -22,7 +22,8 @@ export interface ProgressPoint {
  * tier step: the tier floor of the first tracked rating-before. Later gaps carry the previous value.
  * Empty when no Match has tracked RR: there is nothing exact to anchor to.
  */
-export function deriveActProgress(matches: ProgressMatch[]): ProgressPoint[] {
+export function deriveActProgress(allMatches: ProgressMatch[]): ProgressPoint[] {
+  const matches = allMatches.filter((match) => match.elo !== 0) // placement rows (elo 0, tier 0) are not chart points
   const first = matches.find((match) => match.elo !== null)
   if (!first) return []
   const eloBefore = first.elo! - (first.rrChange ?? 0)
@@ -43,3 +44,6 @@ export function describeActProgress(points: ProgressPoint[]): string {
   const hasDashed = points.some((point) => point.estimated !== null && !point.tracked)
   return `Act progress over ${points.length} Matches: rating ${points[0].elo} at the start, ${points[points.length - 1].elo} now.${hasDashed ? " Dashed line means tier only, no RR data." : ""}`
 }
+
+/** Henrik `elo` counts from Iron 1 (tier id 3), 100 per tier: tier id = floor(elo / 100) + 3. */
+export const tierIdOfElo = (elo: number) => Math.floor(elo / 100) + 3

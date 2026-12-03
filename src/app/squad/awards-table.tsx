@@ -39,8 +39,8 @@ export function AwardsTable({ awards, query }: { awards: Awards; query: string }
   return (
     <div className="space-y-3">
       <table className="w-full text-sm">
-        <thead className="sr-only">
-          <tr><th scope="col">Award</th><th scope="col">Holder</th><th scope="col">Value</th><th scope="col">Chasing</th></tr>
+        <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+          <tr><th scope="col" className="py-2 pr-4 font-normal">Award</th><th scope="col" className="py-2 pr-4 font-normal">Holder</th><th scope="col" className="py-2 pr-4 font-normal">Value</th><th scope="col" className="py-2 font-normal">Chasing</th></tr>
         </thead>
         <tbody>{awards.awards.map((award) => <AwardRow key={award.key} award={award} query={query} />)}</tbody>
       </table>

@@ -84,16 +84,18 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <div className="p-6">
-      <h1 className="mb-4 text-2xl font-semibold">The squad</h1>
+      <h1 className="mb-4 font-display text-2xl font-semibold uppercase tracking-wider">The squad</h1>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <TrackedPlayerCards searchParams={searchParams} />
       </Suspense>
-      <Suspense fallback={<LoadingBox className="mt-8 h-24" />}>
-        <Highlights searchParams={searchParams} />
-      </Suspense>
-      <Suspense fallback={<LoadingBox className="mt-8 h-32" />}>
-        <RecentMatches searchParams={searchParams} />
-      </Suspense>
+      <div className="lg:mt-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+        <Suspense fallback={<LoadingBox className="mt-8 h-32 lg:mt-0" />}>
+          <RecentMatches searchParams={searchParams} />
+        </Suspense>
+        <Suspense fallback={<LoadingBox className="mt-8 h-24 lg:mt-0" />}>
+          <Highlights searchParams={searchParams} />
+        </Suspense>
+      </div>
     </div>
   )
 }

@@ -27,6 +27,14 @@ describe("deriveActProgress", () => {
     expect(points.map((point) => point.elo)).toEqual([1050, 1050, 1080])
     expect(points.map((point) => point.estimated)).toEqual([1050, 1050, 1080])
   })
+
+  it("drops placement rows (elo 0)", () => {
+    const points = deriveActProgress([
+      { matchId: "p", elo: 0, rrChange: 0 },
+      { matchId: "a", elo: 1050, rrChange: 10 },
+    ])
+    expect(points.map((point) => point.matchId)).toEqual(["a"])
+  })
 })
 
 describe("describeActProgress", () => {

@@ -14,7 +14,7 @@ export function ProfileTabs({ baseHref, query, activeTab, counts }: {
   counts: Partial<Record<ProfileTab, number>>
 }) {
   return (
-    <nav aria-label="Profile sections" className="flex gap-1 overflow-x-auto border-b border-border">
+    <nav aria-label="Profile sections" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
       {PROFILE_TABS.map((tab) => (
         <Link
           key={tab}

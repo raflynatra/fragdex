@@ -68,7 +68,7 @@ export function LatestMatches({ matches, query, matchesHref }: { matches: MatchR
   return (
     <section aria-labelledby="latest-matches-heading" className="space-y-2">
       <div className="flex items-baseline justify-between">
-        <h2 id="latest-matches-heading" className="text-lg font-semibold">Latest Matches</h2>
+        <h2 id="latest-matches-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Latest Matches</h2>
         <Link href={matchesHref} className="text-sm text-muted-foreground hover:underline">All matches</Link>
       </div>
       <ul className="space-y-2">{matches.map((match) => <MatchRow key={match.matchId} match={match} query={query} />)}</ul>
