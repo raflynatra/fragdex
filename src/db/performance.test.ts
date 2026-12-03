@@ -1,122 +1,213 @@
 // OPT-IN: not part of `npm test`. Run with `npm run test:perf` (PERF_MATCH_COUNT=200 for a quick wiring check).
-// Expected to FAIL until #115 (aggregate kills and rounds in SQL) lands; stats queries currently load kills/rounds into JS.
-// Measured baseline: profile stats ~2 s per player at 1,000 matches; getAwards ~44 s at 1,000 matches; squad page 139 s at 10,000 matches.
-import { describe, expect, it } from "vitest"
-import { getAwards } from "./awards"
-import { getCompareAgentsMaps } from "./compare-agents-maps"
-import { getPairStats } from "./compare-pairs"
-import { getFirstDeaths } from "./compare-stats"
-import { migrateDatabase, openDatabase } from "./connection"
-import { getDirectory } from "./directory"
-import { getActSeasonIds } from "./match-filter"
-import { getPlayedModes } from "./modes"
-import { getProfileHeroData } from "./profile"
-import { getProfileMatches } from "./profile-matches"
-import { getProfileOverviewStats, getRoundImpactStats } from "./profile-stats"
-import { getRecentMatches } from "./recent-matches"
-import { getRecords } from "./records"
-import { getProfileStandings } from "./squad-standing"
+// Stats sum per-Match round facts stored on match_players (#115); each page case calls the queries the real page calls.
+import { describe, expect, it } from "vitest";
+import { getActProgressMatches } from "./act-progress";
+import { getAwards } from "./awards";
+import { getCompareAgentsMaps } from "./compare-agents-maps";
+import { getPairStats } from "./compare-pairs";
+import { getFirstDeaths } from "./compare-stats";
+import { fillMatchPlayerFacts } from "@/worker/normalize/match-player-facts";
+import { migrateDatabase, openDatabase } from "./connection";
+import { getDirectory } from "./directory";
+import { getActSeasonIds } from "./match-filter";
+import { getPlayedModes } from "./modes";
+import { getProfileHeroData } from "./profile";
+import { getProfileAgents } from "./profile-agents";
+import { getProfileMaps } from "./profile-maps";
+import { getProfileMatches } from "./profile-matches";
+import { getProfileOverviewStats, getRoundImpactStats } from "./profile-stats";
+import { getProfileTeammates } from "./profile-teammates";
+import { getProfileWeapons } from "./profile-weapons";
+import { getRecentMatches } from "./recent-matches";
+import { getRecords } from "./records";
+import { getProfileStandings } from "./squad-standing";
 
 // NFR-4: "Any page renders in under 1 s on the LAN with ~10 players and ~10,000 Matches".
 // Each test times the stats queries behind one page (home, squad, profile, compare) on a synthetic DB.
-const PLAYER_COUNT = 10
-const MATCH_COUNT = Number(process.env.PERF_MATCH_COUNT ?? 10_000)
-const ROUNDS_PER_MATCH = 24
-const KILLS_PER_ROUND = 8
-const SEASON_COUNT = 6
-const NFR_4_BUDGET_MS = 1000
-const NOW = Date.parse("2026-11-20T12:00:00Z")
+const PLAYER_COUNT = 10;
+const MATCH_COUNT = Number(process.env.PERF_MATCH_COUNT ?? 10_000);
+const PARTICIPANTS_PER_MATCH = 10;
+const WORST_CASE = process.env.PERF_WORST_CASE === "1";
+const ROUNDS_PER_MATCH = 24;
+const KILLS_PER_ROUND = 8;
+const SEASON_COUNT = 6;
+const NFR_4_BUDGET_MS = 1000;
+const NOW = Date.parse("2026-11-20T12:00:00Z");
 
 // ponytail: SLOW SETUP (several seconds): ~10k matches, 100k match_players, 240k rounds, ~1.9M kills inserted via raw SQL.
 function buildSyntheticDatabase() {
-  const { sqlite, db } = openDatabase(":memory:")
-  migrateDatabase(db)
-  const puuids = Array.from({ length: PLAYER_COUNT }, (_, index) => `puuid-${index}`)
-  const insertPlayer = sqlite.prepare("insert into players (puuid, riot_id, region, is_admin) values (?, ?, 'eu', ?)")
-  const insertMatch = sqlite.prepare("insert into matches (match_id, queue_id, season_id, map_id, started_at, rounds_played) values (?, 'competitive', ?, ?, ?, ?)")
-  const insertTeam = sqlite.prepare("insert into match_teams (match_id, team_id, rounds_won, rounds_lost, won) values (?, ?, ?, ?, ?)")
-  const insertMatchPlayer = sqlite.prepare("insert into match_players (match_id, puuid, riot_id, team_id, party_id, agent_id, tier_id, score, kills, deaths, assists, headshots, bodyshots, legshots, damage_dealt, damage_received, performance_score) values (?, ?, ?, ?, 'party', ?, 20, ?, ?, ?, 3, 10, 30, 5, ?, 2000, 100)")
-  const insertRound = sqlite.prepare("insert into rounds (match_id, round_no, result, winning_team, first_blood_puuid) values (?, ?, 'Elimination', 'Red', ?)")
-  const insertKill = sqlite.prepare("insert into kills (match_id, round_no, time_ms, killer_puuid, victim_puuid, weapon_name) values (?, ?, ?, ?, ?, 'Vandal')")
-  const insertMmr = sqlite.prepare("insert into mmr_history (puuid, match_id, rr, rr_change, tier_id, season_id, date) values (?, ?, 50, 10, 20, ?, ?)")
+  const { sqlite, db } = openDatabase(":memory:");
+  migrateDatabase(db);
+  const puuids = Array.from(
+    { length: PLAYER_COUNT },
+    (_, index) => `puuid-${index}`,
+  );
+  const insertPlayer = sqlite.prepare(
+    "insert into players (puuid, riot_id, region, is_admin) values (?, ?, 'eu', ?)",
+  );
+  const insertMatch = sqlite.prepare(
+    "insert into matches (match_id, queue_id, season_id, map_id, started_at, rounds_played) values (?, 'competitive', ?, ?, ?, ?)",
+  );
+  const insertTeam = sqlite.prepare(
+    "insert into match_teams (match_id, team_id, rounds_won, rounds_lost, won) values (?, ?, ?, ?, ?)",
+  );
+  const insertMatchPlayer = sqlite.prepare(
+    "insert into match_players (match_id, puuid, riot_id, team_id, party_id, agent_id, tier_id, score, kills, deaths, assists, headshots, bodyshots, legshots, damage_dealt, damage_received, performance_score) values (?, ?, ?, ?, 'party', ?, 20, ?, ?, ?, 3, 10, 30, 5, ?, 2000, 100)",
+  );
+  const insertRound = sqlite.prepare(
+    "insert into rounds (match_id, round_no, result, winning_team, first_blood_puuid) values (?, ?, 'Elimination', 'Red', ?)",
+  );
+  const insertKill = sqlite.prepare(
+    "insert into kills (match_id, round_no, time_ms, killer_puuid, victim_puuid, weapon_name) values (?, ?, ?, ?, ?, 'Vandal')",
+  );
+  const insertMmr = sqlite.prepare(
+    "insert into mmr_history (puuid, match_id, rr, rr_change, tier_id, season_id, date) values (?, ?, 50, 10, 20, ?, ?)",
+  );
+  // NFR-4 read literally: 10,000 Matches stored IN TOTAL, each tracked player in ~3,000 of them. Every Match has 10
+  // participants, of which a party of 2-4 (avg 3, rotating so each tracked player gets ~30%) are tracked players;
+  // the rest are untracked puuids that are not in `players`. PERF_WORST_CASE=1 puts all tracked players in every Match.
+  const trackedPuuids = new Set(puuids);
+  let partyCursor = 0;
+  const participantsForMatch = (matchIndex: number) => {
+    if (WORST_CASE) return puuids;
+    const party = Array.from(
+      { length: 2 + (matchIndex % 3) },
+      () => puuids[partyCursor++ % PLAYER_COUNT],
+    );
+    const others = Array.from(
+      { length: PARTICIPANTS_PER_MATCH - party.length },
+      (_, slot) => `untracked-${(matchIndex * 7 + slot) % 500}`,
+    );
+    return [...party, ...others];
+  };
   sqlite.transaction(() => {
-    puuids.forEach((puuid, index) => insertPlayer.run(puuid, `Player${index}#EU`, index === 0 ? 1 : 0))
+    puuids.forEach((puuid, index) =>
+      insertPlayer.run(puuid, `Player${index}#EU`, index === 0 ? 1 : 0),
+    );
     for (let matchIndex = 0; matchIndex < MATCH_COUNT; matchIndex++) {
-      const matchId = `match-${matchIndex}`
-      const seasonId = `season-${Math.floor((matchIndex * SEASON_COUNT) / MATCH_COUNT)}`
-      const startedAt = NOW - (MATCH_COUNT - matchIndex) * 3_600_000
-      insertMatch.run(matchId, seasonId, `map-${matchIndex % 8}`, startedAt, ROUNDS_PER_MATCH)
-      insertTeam.run(matchId, "Red", 13, 11, 1)
-      insertTeam.run(matchId, "Blue", 11, 13, 0)
-      puuids.forEach((puuid, index) => {
-        const kills = 10 + ((matchIndex + index) % 15)
-        insertMatchPlayer.run(matchId, puuid, `Player${index}#EU`, index < 5 ? "Red" : "Blue", `agent-${(matchIndex + index) % 20}`, kills * 25, kills, 12 + (index % 5), kills * 140)
-        insertMmr.run(puuid, matchId, seasonId, startedAt)
-      })
+      const matchId = `match-${matchIndex}`;
+      const seasonId = `season-${Math.floor((matchIndex * SEASON_COUNT) / MATCH_COUNT)}`;
+      const startedAt = NOW - (MATCH_COUNT - matchIndex) * 3_600_000;
+      insertMatch.run(
+        matchId,
+        seasonId,
+        `map-${matchIndex % 8}`,
+        startedAt,
+        ROUNDS_PER_MATCH,
+      );
+      insertTeam.run(matchId, "Red", 13, 11, 1);
+      insertTeam.run(matchId, "Blue", 11, 13, 0);
+      const participants = participantsForMatch(matchIndex);
+      participants.forEach((puuid, index) => {
+        const kills = 10 + ((matchIndex + index) % 15);
+        insertMatchPlayer.run(
+          matchId,
+          puuid,
+          `${puuid}#EU`,
+          index < 5 ? "Red" : "Blue",
+          `agent-${(matchIndex + index) % 20}`,
+          kills * 25,
+          kills,
+          12 + (index % 5),
+          kills * 140,
+        );
+        if (trackedPuuids.has(puuid))
+          insertMmr.run(puuid, matchId, seasonId, startedAt);
+      });
       for (let roundNo = 1; roundNo <= ROUNDS_PER_MATCH; roundNo++) {
-        insertRound.run(matchId, roundNo, puuids[(matchIndex + roundNo) % PLAYER_COUNT])
+        insertRound.run(
+          matchId,
+          roundNo,
+          participants[(matchIndex + roundNo) % PARTICIPANTS_PER_MATCH],
+        );
         for (let killIndex = 0; killIndex < KILLS_PER_ROUND; killIndex++) {
-          insertKill.run(matchId, roundNo, 5000 + killIndex * 4000, puuids[(roundNo + killIndex) % PLAYER_COUNT], puuids[(roundNo + killIndex + 1 + (killIndex % 3)) % PLAYER_COUNT])
+          insertKill.run(
+            matchId,
+            roundNo,
+            5000 + killIndex * 4000,
+            participants[(roundNo + (killIndex % 3)) % PARTICIPANTS_PER_MATCH], // 3 killers per Round, so multi-kills occur
+            participants[
+              (roundNo + killIndex + 1 + (killIndex % 3)) %
+                PARTICIPANTS_PER_MATCH
+            ],
+          );
         }
       }
     }
-  })()
-  return { db, puuids }
+  })();
+  // Fills the stored round facts (KAST, Clutches, multi-kills, first bloods/deaths) the way ingest does, from the generated kills and rounds.
+  for (let matchIndex = 0; matchIndex < MATCH_COUNT; matchIndex++) fillMatchPlayerFacts(db, `match-${matchIndex}`);
+  return { db, puuids };
 }
 
 function timeInMilliseconds(label: string, run: () => void) {
-  const startedAt = performance.now()
-  run()
-  const elapsedMs = performance.now() - startedAt
-  console.info(`NFR-4 ${label}: ${elapsedMs.toFixed(0)} ms`)
-  return elapsedMs
+  const startedAt = performance.now();
+  run();
+  const elapsedMs = performance.now() - startedAt;
+  console.info(`NFR-4 ${label}: ${elapsedMs.toFixed(0)} ms`);
+  return elapsedMs;
 }
 
 describe("NFR-4: stats queries stay under 1 s with ~10 players and ~10,000 Matches", () => {
-  const setupStartedAt = performance.now()
-  const { db, puuids } = buildSyntheticDatabase()
-  console.info(`NFR-4 synthetic DB generated in ${(performance.now() - setupStartedAt).toFixed(0)} ms`)
-  const queueId = "competitive"
+  const setupStartedAt = performance.now();
+  const { db, puuids } = buildSyntheticDatabase();
+  console.info(
+    `NFR-4 synthetic DB generated in ${(performance.now() - setupStartedAt).toFixed(0)} ms`,
+  );
+  const queueId = "competitive";
   for (const seasonId of ["all", `season-${SEASON_COUNT - 1}`]) {
     describe(`Act ${seasonId}`, () => {
       it("home page", () => {
         const elapsedMs = timeInMilliseconds(`home (${seasonId})`, () => {
-          getPlayedModes(db)
-          const newestSeasonId = getActSeasonIds(db, queueId)[0] ?? null
-          getDirectory(db, NOW, queueId, seasonId, newestSeasonId)
-          getRecentMatches(db, queueId, seasonId)
-        })
-        expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS)
-      })
+          getPlayedModes(db);
+          const newestSeasonId = getActSeasonIds(db, queueId)[0] ?? null;
+          getDirectory(db, NOW, queueId, seasonId, newestSeasonId);
+          getRecentMatches(db, queueId, seasonId);
+        });
+        expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);
+      });
       it("squad page", () => {
         const elapsedMs = timeInMilliseconds(`squad (${seasonId})`, () => {
-          getRecords(db, queueId)
-          getAwards(db, NOW, queueId, seasonId)
-        })
-        expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS)
-      })
+          getRecords(db, queueId);
+          getAwards(db, NOW, queueId, seasonId); // the squad page calls it twice: awards table and MVP view
+          getAwards(db, NOW, queueId, seasonId);
+        });
+        expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);
+      });
       it("profile page", () => {
         const elapsedMs = timeInMilliseconds(`profile (${seasonId})`, () => {
-          getProfileHeroData(db, puuids[0], queueId, seasonId)
-          getProfileOverviewStats(db, puuids[0], queueId, seasonId)
-          getRoundImpactStats(db, puuids[0], queueId, seasonId)
-          getProfileStandings(db, NOW, puuids[0], queueId, seasonId)
-          getProfileMatches(db, puuids[0], queueId, seasonId)
-        })
-        expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS)
-      })
+          getDirectory(
+            db,
+            NOW,
+            queueId,
+            seasonId,
+            getActSeasonIds(db, queueId)[0] ?? null,
+          );
+          getProfileHeroData(db, puuids[0], queueId, seasonId);
+          getProfileOverviewStats(db, puuids[0], queueId, seasonId);
+          getRoundImpactStats(db, puuids[0], queueId, seasonId);
+          getProfileStandings(db, NOW, puuids[0], queueId, seasonId);
+          getProfileMatches(db, puuids[0], queueId, seasonId, 5);
+          getActProgressMatches(db, puuids[0], queueId, seasonId);
+          getProfileMaps(db, puuids[0], queueId, seasonId);
+          getProfileAgents(db, puuids[0], queueId, seasonId);
+          getProfileTeammates(db, puuids[0], queueId, seasonId);
+          getProfileWeapons(db, puuids[0], queueId, seasonId);
+        });
+        expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);
+      });
       it("compare page (all players)", () => {
         const elapsedMs = timeInMilliseconds(`compare (${seasonId})`, () => {
           for (const puuid of puuids) {
-            getProfileOverviewStats(db, puuid, queueId, seasonId)
-            getRoundImpactStats(db, puuid, queueId, seasonId)
-            getFirstDeaths(db, puuid, queueId, seasonId)
+            getProfileOverviewStats(db, puuid, queueId, seasonId);
+            getRoundImpactStats(db, puuid, queueId, seasonId);
+            getFirstDeaths(db, puuid, queueId, seasonId);
           }
-          getPairStats(db, puuids, queueId, seasonId)
-          getCompareAgentsMaps(db, puuids, queueId, seasonId)
-        })
-        expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS)
-      })
-    })
+          getPairStats(db, puuids, queueId, seasonId);
+          getCompareAgentsMaps(db, puuids, queueId, seasonId);
+        });
+        expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);
+      });
+    });
   }
-}, 120_000)
+}, 120_000);

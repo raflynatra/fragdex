@@ -1,10 +1,11 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { getMainAgentIds } from "@/content/cache"
-import { getDirectory } from "./directory"
+import { getWinPercents } from "./directory"
 import { matchFilter } from "./match-filter"
-import { getProfileOverviewStats, getRoundImpactStats } from "./profile-stats"
+import { getProfileOverviewStatsFor, getRoundImpactStatsFor } from "./profile-stats"
 import { matches, matchPlayers, mmrHistory } from "./schema"
+import { getTrackedPlayerCards } from "./stats"
 import { isUnderRankThreshold } from "@/lib/directory"
 
 type Db = ReturnType<typeof openDatabase>["db"]
@@ -58,7 +59,9 @@ export function rankAward(key: AwardKey, candidates: (AwardPlayer & { value: num
  * Climber sums tracked RR only (Matches with an `mmr_history` rrChange): "since tracking began" (C-7).
  */
 export function getAwards(db: Db, nowMs: number, queueId: string, seasonId: string | "all" | null): Awards {
-  const entries = getDirectory(db, nowMs, queueId, seasonId)
+  const cards = getTrackedPlayerCards(db, queueId, seasonId)
+  const winPercents = getWinPercents(db, cards.map((card) => card.puuid), queueId, seasonId)
+  const entries = cards.map((card) => ({ ...card, winPercent: winPercents.get(card.puuid) ?? null }))
   const ranked = entries.filter((entry) => !isUnderRankThreshold(entry.matchCount))
   const unranked = entries.filter((entry) => isUnderRankThreshold(entry.matchCount)).map(({ puuid, riotId, matchCount }) => ({ puuid, riotId, matchCount }))
   if (ranked.length < MIN_RANKED_PLAYERS) return { awards: [], rankedCount: ranked.length, unranked }
@@ -74,11 +77,10 @@ export function getAwards(db: Db, nowMs: number, queueId: string, seasonId: stri
     .map((row) => [row.puuid, row.rr]))
 
   const mainAgentIds = getMainAgentIds(db, seasonId, queueId)
-  const rows = ranked.map((entry) => ({
-    entry,
-    overview: getProfileOverviewStats(db, entry.puuid, queueId, seasonId),
-    impact: getRoundImpactStats(db, entry.puuid, queueId, seasonId),
-  }))
+  const rankedPuuids = ranked.map((entry) => entry.puuid)
+  const overviews = getProfileOverviewStatsFor(db, rankedPuuids, queueId, seasonId)
+  const impacts = getRoundImpactStatsFor(db, rankedPuuids, queueId, seasonId)
+  const rows = ranked.map((entry) => ({ entry, overview: overviews.get(entry.puuid)!, impact: impacts.get(entry.puuid)! }))
   const positive = (value: number | null) => (value !== null && value > 0 ? value : null)
   const rank = (key: AwardKey, valueOf: (row: (typeof rows)[number]) => number | null) =>
     rankAward(key, rows.map((row) => ({ puuid: row.entry.puuid, riotId: row.entry.riotId, agentId: mainAgentIds.get(row.entry.puuid) ?? null, value: valueOf(row) })))

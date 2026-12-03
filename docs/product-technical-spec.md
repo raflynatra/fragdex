@@ -200,7 +200,7 @@ One SQLite file (WAL mode), accessed with Drizzle ORM over better-sqlite3. `raw_
 | `content` | (`kind`, `id`) PK, `name`, `icon_url`, `image_url`, `patch` | Agents, maps, ranks, weapons, Acts |
 | `sync_jobs` | `id` PK, `kind` (sync / backfill / purge), `puuid`, `status` (pending / running / done / failed), `progress`, `error`, `created_at`, `finished_at` | The only link between web app and worker (ADR 003) |
 
-Stats are computed at query time with SQL aggregates filtered by Mode and Act; there are no precomputed rollup tables. Expected scale: ~10 players, a few thousand Matches each.
+Stats are SQL aggregates filtered by Mode and Act. Per-Match, per-player round facts (KAST rounds, Clutches, multi-kills, First Bloods and Deaths) are precomputed at ingest as columns of `match_players` and only summed at query time (NFR-4, ADR 004 amendment); there are no rollup tables across Matches. Expected scale: ~10 players, a few thousand Matches each.
 
 Columns added after this table was written (`match_teams`, `mode_type`, `game_version`, `mvp_puuid`, `ended_by_surrender`, `performance_score`, `afk_rounds`, `riot_id` at match time, `backfill_done_at`) are listed in `docs/api/data-models.md`, which is authoritative.
 
