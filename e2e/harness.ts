@@ -14,7 +14,7 @@ const fixturesDirectory = "tests/fixtures/henrikdev"
 const readFixture = (fileName: string) => JSON.parse(readFileSync(path.join(fixturesDirectory, fileName), "utf8"))
 
 export const DATABASE_PATH = "data/e2e.db"
-export const CONFIG_STATUS_PATH = "data/e2e-config-status.json" // the Next.js server (playwright.config.ts) reads the same file
+export const CONFIG_STATUS_PATH = "data/e2e-config-status.json" // the web server gets this same path via FRAGDEX_CONFIG_STATUS_PATH in playwright.config.ts (keep the two in sync)
 export const ADMIN_RIOT_ID = "natra#subil"
 export const FRIEND_RIOT_ID = "Player4#1004" // recorded teammate present in every fixture Match
 export const RENAMED_ADMIN_RIOT_ID = "natra2#subil"
