@@ -8,7 +8,7 @@ Verified against real responses recorded on 2026-11-27 (`tests/fixtures/henrikde
 - ~**370 KB raw JSON per match**. Store blobs gzip-compressed (`node:zlib`).
 
 ## Match shape (v4)
-- `metadata.queue.id`: seen `competitive`, `unrated`, `abilitydraftarena` (Gauntlet, 8 teams — not a 5v5 mode). Customs not seen yet.
+- `metadata.queue.id`: seen `competitive`, `unrated`, `abilitydraftarena` (Gauntlet, 8 teams — not a 5v5 mode). Custom games: `custom` (name "Custom Game", mode_type `Skirmish`).
 - `rounds[].result`: seen `Elimination`, `Defuse`, `Detonate`, `Surrendered`. No time-expired value seen yet (Riot uses `""`).
 - **Surrendered matches pad `rounds[]` with fake `Surrendered` rounds** (a 1–6 surrender had 14 rounds). Rounds played = rounds whose result ≠ `Surrendered`. Use that for ACS/ADR/KAST denominators.
 - `rounds[].ceremony` / `ceremony_player`: `CeremonyClutch`, `CeremonyFlawless`, `CeremonyTeamAce`, `CeremonyCloser`, `CeremonyThrifty`, `CeremonyDefault`, `""`. Riot's own clutch flag — usable for Clutches won.
@@ -27,5 +27,5 @@ Verified against real responses recorded on 2026-11-27 (`tests/fixtures/henrikde
 - **Decided:** the Act progress chart draws a dashed tier-step line for Matches without RR, then the solid exact-RR line once RR data exists.
 
 ## Still unverified
-- Custom-game queue id; how a remake looks (assumed: `Surrendered` within the first rounds, `last_change` 0).
+- How a remake looks (assumed: `Surrendered` within the first rounds, `last_change` 0).
 - How far back the v4 match list pages.
