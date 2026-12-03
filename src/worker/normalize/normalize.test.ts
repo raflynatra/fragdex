@@ -67,6 +67,15 @@ describe("normalizeMatch", () => {
     expect(db.select().from(matchPlayers).all()).toHaveLength(10)
   })
 
+  it("normalizes and stores a Match with a null queue name (custom game)", () => {
+    const db = setup()
+    const rawMatch = buildMatch("m1")
+    rawMatch.metadata.queue.name = null as unknown as string
+    storeRawMatch(db, "m1", rawMatch)
+    expect(normalizeMatch(db, "m1")).toEqual({ derived: true })
+    expect(db.select().from(matches).all()).toHaveLength(1)
+  })
+
   it("does not count padded Surrendered rounds as played", () => {
     const db = setup()
     storeRawMatch(db, "m1", buildMatch("m1", { rounds: ["Elimination", "Defuse", "Surrendered", "Surrendered"] }))
