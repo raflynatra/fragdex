@@ -75,14 +75,17 @@ function buildStat(allMatchTotals: MatchTotals[], pick: (totals: MatchTotals) =>
   }
 }
 
-/** Tracked Matches of `puuids` that count for the Mode and Act, with Team sizes; the shared base of the round-level aggregates below. */
+/**
+ * Tracked Matches of `puuids` that count for the Mode and Act, with Team sizes; the shared base of the round-level fallbacks below.
+ * Only rows whose round facts are not stored yet (`kast_rounds` null): computed rows are summed straight from `match_players`.
+ */
 function ownMatchesCte(puuids: string[], queueId: string, seasonId: string | "all" | null) {
   return sql`own as materialized (
     select match_players.match_id as match_id, match_players.puuid as puuid, match_players.team_id as team_id, matches.rounds_played as rounds_played,
       (select count(*) from match_players roster where roster.match_id = match_players.match_id and roster.team_id = match_players.team_id) as team_size,
       (select count(*) from match_players roster where roster.match_id = match_players.match_id and roster.team_id <> match_players.team_id) as opponent_size
     from match_players join matches on matches.match_id = match_players.match_id
-    where match_players.puuid in (${sql.join(puuids.map((puuid) => sql`${puuid}`), sql`, `)}) and ${matchFilter(queueId, seasonId)})`
+    where match_players.puuid in (${sql.join(puuids.map((puuid) => sql`${puuid}`), sql`, `)}) and match_players.kast_rounds is null and ${matchFilter(queueId, seasonId)})`
 }
 
 /**
@@ -114,7 +117,7 @@ export function getProfileOverviewStatsFor(db: Db, puuids: string[], queueId: st
   const ownMatches = db.select({
     matchId: matches.matchId, puuid: matchPlayers.puuid, rounds: matches.roundsPlayed, score: matchPlayers.score,
     kills: matchPlayers.kills, deaths: matchPlayers.deaths, damage: matchPlayers.damageDealt, headshots: matchPlayers.headshots,
-    bodyshots: matchPlayers.bodyshots, legshots: matchPlayers.legshots, performanceScore: matchPlayers.performanceScore,
+    bodyshots: matchPlayers.bodyshots, legshots: matchPlayers.legshots, performanceScore: matchPlayers.performanceScore, storedKastRounds: matchPlayers.kastRounds,
   }).from(matchPlayers).innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .where(and(inArray(matchPlayers.puuid, puuids), matchFilter(queueId, seasonId)))
     .orderBy(sql`${matches.startedAt} asc`, matches.matchId).all()
@@ -124,7 +127,7 @@ export function getProfileOverviewStatsFor(db: Db, puuids: string[], queueId: st
     const allMatchTotals: MatchTotals[] = (ownMatchesByPuuid.get(puuid) ?? []).map((match) => ({
       rounds: match.rounds, score: match.score, kills: match.kills, deaths: match.deaths, damage: match.damage,
       headshots: match.headshots, shots: match.headshots + match.bodyshots + match.legshots,
-      kastRounds: match.rounds - (kastLostRounds.get(`${match.matchId}|${puuid}`) ?? 0),
+      kastRounds: match.storedKastRounds ?? match.rounds - (kastLostRounds.get(`${match.matchId}|${puuid}`) ?? 0),
       performanceScore: match.performanceScore,
     }))
     const performancePoints = allMatchTotals.map((totals) => totals.performanceScore).filter((point) => point !== null)
@@ -239,12 +242,29 @@ function getClutchesPlayed(db: Db, puuids: string[], queueId: string, seasonId: 
 export function getRoundImpactStatsFor(db: Db, puuids: string[], queueId: string, seasonId: string | "all" | null): Map<string, RoundImpactStats> {
   const statsByPuuid = new Map(puuids.map((puuid) => [puuid, { firstBloods: 0, clutchesWon: 0, clutchesPlayed: 0, multiKills: { threeK: 0, fourK: 0, fiveK: 0 } } as RoundImpactStats]))
   if (!puuids.length) return statsByPuuid
+  const addImpact = (row: { puuid: string; firstBloods: number; clutchesWon: number; clutchesPlayed: number; threeK: number; fourK: number; fiveK: number }) => {
+    const stats = statsByPuuid.get(row.puuid)!
+    stats.firstBloods += row.firstBloods
+    stats.clutchesWon += row.clutchesWon
+    stats.clutchesPlayed += row.clutchesPlayed
+    stats.multiKills.threeK += row.threeK
+    stats.multiKills.fourK += row.fourK
+    stats.multiKills.fiveK += row.fiveK
+  }
+  // Matches with stored round facts are plain sums.
+  for (const row of db.all<Parameters<typeof addImpact>[0]>(sql`
+    select match_players.puuid as puuid, sum(first_bloods) as firstBloods, sum(clutches_won) as clutchesWon, sum(clutches_played) as clutchesPlayed,
+      sum(three_kills) as threeK, sum(four_kills) as fourK, sum(five_kills) as fiveK
+    from match_players join matches on matches.match_id = match_players.match_id
+    where match_players.puuid in (${sql.join(puuids.map((puuid) => sql`${puuid}`), sql`, `)}) and match_players.kast_rounds is not null and ${matchFilter(queueId, seasonId)}
+    group by match_players.puuid`)) addImpact(row)
+  // Matches stored before the columns existed (not backfilled yet) are derived from rounds and kills.
   for (const row of db.all<{ puuid: string; firstBloods: number; clutchesWon: number }>(sql`
     with ${ownMatchesCte(puuids, queueId, seasonId)}
     select own.puuid as puuid, coalesce(sum(rounds.first_blood_puuid = own.puuid), 0) as firstBloods,
       coalesce(sum(rounds.ceremony = 'CeremonyClutch' and rounds.ceremony_puuid = own.puuid), 0) as clutchesWon
     from own join rounds on rounds.match_id = own.match_id group by own.puuid`)) {
-    Object.assign(statsByPuuid.get(row.puuid)!, { firstBloods: row.firstBloods, clutchesWon: row.clutchesWon })
+    addImpact({ ...row, clutchesPlayed: 0, threeK: 0, fourK: 0, fiveK: 0 })
   }
   // Self-kills (Fall, Bomb, Clove revive) and team kills do not count toward multi-kills.
   for (const row of db.all<{ puuid: string; threeK: number; fourK: number; fiveK: number }>(sql`
@@ -256,9 +276,9 @@ export function getRoundImpactStatsFor(db: Db, puuids: string[], queueId: string
       where kills.victim_puuid is not null and kills.victim_puuid <> '' and (victim.team_id is null or victim.team_id <> own.team_id)
       group by own.puuid, kills.match_id, kills.round_no having count(*) >= 3)
     group by puuid`)) {
-    statsByPuuid.get(row.puuid)!.multiKills = { threeK: row.threeK, fourK: row.fourK, fiveK: row.fiveK }
+    addImpact({ ...row, firstBloods: 0, clutchesWon: 0, clutchesPlayed: 0 })
   }
-  for (const [puuid, clutchesPlayed] of getClutchesPlayed(db, puuids, queueId, seasonId)) statsByPuuid.get(puuid)!.clutchesPlayed = clutchesPlayed
+  for (const [puuid, clutchesPlayed] of getClutchesPlayed(db, puuids, queueId, seasonId)) statsByPuuid.get(puuid)!.clutchesPlayed += clutchesPlayed
   for (const stats of statsByPuuid.values()) stats.clutchesPlayed = Math.max(stats.clutchesPlayed, stats.clutchesWon)
   return statsByPuuid
 }

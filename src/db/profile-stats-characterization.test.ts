@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
+import { fillMatchPlayerFacts } from "@/worker/normalize/match-player-facts"
+import { getFirstDeaths } from "./compare-stats"
 import { getProfileOverviewStats, getRoundImpactStats } from "./profile-stats"
 import { kills, matches, matchPlayers, players, rounds } from "./schema"
 
@@ -16,7 +18,8 @@ function seededRandom(seed: number) {
   }
 }
 
-function buildFixture() {
+/** With `storeFacts` the stored round facts are filled through the real normalize helper; without, stats derive them from kills and rounds. */
+function buildFixture(storeFacts: boolean) {
   const { db } = openDatabase(":memory:")
   migrateDatabase(db)
   const random = seededRandom(115)
@@ -65,11 +68,12 @@ function buildFixture() {
     addMatch(`dm${matchIndex}`, "deathmatch", 5000 + matchIndex, 1, puuids.slice(0, 6).map((puuid) => ({ puuid, teamId: puuid })), {})
   }
   addMatch("short", "competitive", 9000, 3, [{ puuid: "p0", teamId: "Red" }, { puuid: "p1", teamId: "Blue" }], {})
+  if (storeFacts) for (const { matchId } of db.select({ matchId: matches.matchId }).from(matches).all()) fillMatchPlayerFacts(db, matchId)
   return { db, puuids }
 }
 
 describe("Overview and Round impact stats on a messy fixture (characterization)", () => {
-  const { db, puuids } = buildFixture()
+  const { db, puuids } = buildFixture(true)
   for (const [queueId, seasonId] of [["competitive", "all"], ["competitive", "s1"], ["competitive", "s2"], ["deathmatch", "all"]] as const) {
     it(`${queueId} / ${seasonId}`, () => {
       const result = Object.fromEntries(puuids.map((puuid) => [puuid, {
@@ -86,5 +90,17 @@ describe("Overview and Round impact stats on a messy fixture (characterization)"
     const kastValues = puuids.map((puuid) => getProfileOverviewStats(db, puuid, "competitive", "all").kast.value!)
     expect(new Set(kastValues).size).toBeGreaterThan(5)
     expect(getRoundImpactStats(db, "p0", "deathmatch", "all").clutchesPlayed).toBeGreaterThanOrEqual(0)
+  })
+
+  it("stored round facts give the same numbers as deriving them from kills and rounds", () => {
+    const derived = buildFixture(false).db
+    for (const [queueId, seasonId] of [["competitive", "all"], ["competitive", "s1"], ["deathmatch", "all"]] as const) {
+      for (const puuid of puuids) {
+        expect(getRoundImpactStats(db, puuid, queueId, seasonId)).toEqual(getRoundImpactStats(derived, puuid, queueId, seasonId))
+        expect(getProfileOverviewStats(db, puuid, queueId, seasonId)).toEqual(getProfileOverviewStats(derived, puuid, queueId, seasonId))
+        expect(getFirstDeaths(db, puuid, queueId, seasonId)).toBe(getFirstDeaths(derived, puuid, queueId, seasonId))
+      }
+    }
+    expect(puuids.some((puuid) => getFirstDeaths(db, puuid, "competitive", "all") > 0)).toBe(true)
   })
 })
