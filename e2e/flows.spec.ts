@@ -3,7 +3,7 @@ import { gt } from "drizzle-orm"
 import { openDatabase } from "@/db/connection"
 import { syncJobs } from "@/db/schema"
 
-// UF-1 (first-time setup) and UF-4 (backfill) are deferred to a follow-up issue: they need the worker plus a fake-Henrik harness.
+// UF-1 and UF-4 need the worker plus the fake-Henrik harness: see worker-flows.spec.ts.
 
 const profilePath = "/p/natra-subil"
 const matchPath = "/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
@@ -89,6 +89,30 @@ test("Compare page renders", async ({ page }) => {
 })
 
 test.describe("UF-5 fresh data while a page is open", () => {
+  test("a live refresh keeps the scroll position and the selected tab", async ({ page }) => {
+    const { sqlite, db } = openDatabase("data/e2e.db")
+    const baselineJobId = db.select({ id: syncJobs.id }).from(syncJobs).orderBy(syncJobs.id).all().at(-1)?.id ?? 0
+    try {
+      await page.goto(`${matchPath}?tab=rounds&round=3`)
+      await expect(page.getByText("Kill feed")).toBeVisible()
+      await expect(page.getByRole("button", { name: "not synced yet" })).toBeVisible()
+      const scrollTarget = await page.evaluate(() => {
+        window.scrollTo(0, 300)
+        return window.scrollY
+      })
+      expect(scrollTarget).toBeGreaterThan(0) // the page is tall enough to scroll
+      const now = Date.now()
+      db.insert(syncJobs).values({ kind: "sync", status: "done", createdAt: now - 1000, finishedAt: now }).run()
+      await expect(page.getByRole("button", { name: "synced just now" })).toBeVisible({ timeout: 25_000 }) // the refresh happened
+      await expect(page).toHaveURL(/tab=rounds&round=3/)
+      await expect(page.getByText("Kill feed")).toBeVisible()
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollTarget)
+    } finally {
+      db.delete(syncJobs).where(gt(syncJobs.id, baselineJobId)).run()
+      sqlite.close()
+    }
+  })
+
   test("a finished sync refreshes the open page in place; a failed job shows a banner", async ({ page }) => {
     const { sqlite, db } = openDatabase("data/e2e.db")
     const baselineJobId = db.select({ id: syncJobs.id }).from(syncJobs).orderBy(syncJobs.id).all().at(-1)?.id ?? 0
