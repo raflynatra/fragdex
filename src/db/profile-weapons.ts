@@ -9,6 +9,7 @@ type Db = ReturnType<typeof openDatabase>["db"]
 /** Valorant positions are centimetres (docs/api/api-contracts.md, api-findings.md). */
 const CM_PER_METRE = 100
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const isUnknownName = (name: string) => !name || UUID_PATTERN.test(name)
 
 export interface ProfileWeapon {
   weaponId: string
@@ -46,8 +47,8 @@ export function getProfileWeapons(db: Db, puuid: string, queueId: string, season
       }
     })
   // Weapons without content or a readable name (raw UUID) collapse into one "Unknown weapon" row.
-  const known = mapped.filter((weapon) => !UUID_PATTERN.test(weapon.name))
-  const unknown = mapped.filter((weapon) => UUID_PATTERN.test(weapon.name))
+  const known = mapped.filter((weapon) => !isUnknownName(weapon.name))
+  const unknown = mapped.filter((weapon) => isUnknownName(weapon.name))
   const unknownKills = unknown.reduce((total, weapon) => total + weapon.kills, 0)
   const longestUnknown = unknown.reduce<number | null>((longest, weapon) => (weapon.longestKillM === null ? longest : Math.max(longest ?? 0, weapon.longestKillM)), null)
   const combined = unknown.length === 0 ? known : [...known, {
