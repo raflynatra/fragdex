@@ -14,7 +14,6 @@ const END_ICON: Record<RoundEndType, { Icon: LucideIcon; label: string }> = {
   Surrendered: { Icon: Flag, label: "Surrendered" },
   Unknown: { Icon: HelpCircle, label: "Unknown" },
 }
-const SWAP_BEFORE_ROUND = 13
 
 const formatClock = (timeMs: number) => `${Math.floor(timeMs / 60000)}:${String(Math.floor((timeMs % 60000) / 1000)).padStart(2, "0")}`
 const formatMoney = (value: number) => Math.round(value).toLocaleString("en-US")
@@ -57,7 +56,7 @@ export function MatchRoundsTab({ matchId, rounds, agents }: { matchId: string; r
             const isSelected = stripRound.roundNo === selected.roundNo
             return (
               <li key={stripRound.roundNo} className="flex items-start gap-2">
-                {stripRound.roundNo === SWAP_BEFORE_ROUND && (
+                {stripRound.swapBefore && (
                   <span className="flex h-9 rotate-180 items-center border-r border-border pr-2 text-[10px] uppercase tracking-widest text-muted-foreground [writing-mode:vertical-rl]">Swap</span>
                 )}
                 <Link
@@ -92,7 +91,7 @@ export function MatchRoundsTab({ matchId, rounds, agents }: { matchId: string; r
               Round {selected.roundNo} · <span className={selected.squadWon ? "text-win" : "text-loss"}>{selected.squadWon ? "Won" : "Lost"}</span>
             </h2>
             <p className="text-sm text-muted-foreground">
-              {END_ICON[selected.endType].label}
+              {selected.squadSide && `You were on ${selected.squadSide.toLowerCase()} · `}{END_ICON[selected.endType].label}
               {selected.plantSite && ` · spike planted on ${selected.plantSite}${selected.plantMs !== null ? ` at ${formatClock(selected.plantMs)}` : ""}`}
               {selected.defuseMs !== null && ` · defused at ${formatClock(selected.defuseMs)}`}
             </p>

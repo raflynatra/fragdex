@@ -5,7 +5,7 @@ import { normalizeMatch } from "@/worker/normalize/normalize"
 import { storeRawMatch } from "@/worker/normalize/raw-store"
 import { buildMatch } from "@/worker/normalize/test-match"
 import { getMatchDetail } from "./match-detail"
-import { classifyRoundEnd, getMatchRounds, parseRoundParam, TIMER_EXPIRY_RESULT } from "./match-rounds"
+import { classifyRoundEnd, getMatchRounds, parseRoundParam, squadSideOf, swapBeforeFlags, TIMER_EXPIRY_RESULT } from "./match-rounds"
 
 describe("parseRoundParam", () => {
   it.each([[undefined, 1], ["abc", 1], ["0", 1], ["-2", 1], ["1.5", 1], ["99", 1], [["2", "3"], 1], ["2", 2], ["20", 20]] as const)(
@@ -20,6 +20,26 @@ describe("classifyRoundEnd", () => {
     expect(classifyRoundEnd("Defuse")).toBe("Defuse")
     expect(classifyRoundEnd(null)).toBe("Unknown")
     expect(classifyRoundEnd("Weird")).toBe("Unknown")
+  })
+})
+
+describe("squadSideOf", () => {
+  it.each([
+    ["Attacker", true, "Attack"], ["Defender", true, "Defense"], ["Attacker", false, "Defense"], ["Defender", false, "Attack"],
+    ["None", true, null], [null, false, null],
+  ] as const)("%s, squadWon %s -> %s", (role, squadWon, expected) => { expect(squadSideOf(role, squadWon)).toBe(expected) })
+})
+
+describe("swapBeforeFlags", () => {
+  const sides = (pattern: string) => [...pattern].map((letter) => (letter === "A" ? "Attack" : letter === "D" ? "Defense" : null) as "Attack" | "Defense" | null)
+  const flippedIndexes = (pattern: string) => swapBeforeFlags(sides(pattern)).flatMap((flipped, index) => (flipped ? [index] : []))
+  it("flags halftime and overtime flips", () => {
+    expect(flippedIndexes("AAADDD")).toEqual([3])
+    expect(flippedIndexes("AADDDAAD")).toEqual([2, 5, 7])
+  })
+  it("flags nothing when sides are unknown, and skips unknown Rounds", () => {
+    expect(flippedIndexes("???")).toEqual([])
+    expect(flippedIndexes("AA?DD")).toEqual([3])
   })
 })
 
@@ -41,6 +61,10 @@ describe("getMatchRounds", () => {
     expect(selected!.kills[0]).not.toHaveProperty("isHeadshot")
     // p0 is on the Red Team; with no Tracked Players the squad Team is the first one (Blue)
     expect(selected!.kills[0]).toMatchObject({ killerIsTracked: false, killerIsSquadTeam: false, victimIsTracked: false })
+    // Red won both Rounds (Attacker, Defender); squad is Blue, so it lost both: Defense then Attack
+    expect(strip.map((stripRound) => stripRound.squadSide)).toEqual(["Defense", "Attack"])
+    expect(strip.map((stripRound) => stripRound.swapBefore)).toEqual([false, true])
+    expect(selected!.squadSide).toBe("Defense")
     expect(selected!.squadBuy.bankAfter).toBeTypeOf("number")
     expect(selected!.enemyBuy.bankAfter).toBeTypeOf("number")
   })
