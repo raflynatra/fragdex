@@ -1,4 +1,6 @@
 import { AgentIcon } from "@/components/atoms/agent-icon"
+import { cn } from "cn"
+import { winPercentTone } from "./top-maps"
 import type { ProfileAgent } from "@/db/profile-agents"
 import { formatPercent, formatStat } from "@/lib/format-stat"
 
@@ -38,7 +40,7 @@ export function AgentsTable({ agents }: { agents: ProfileAgent[] }) {
                   </span>
                 </span>
               </td>
-              <td className="p-3">{formatPercent(agent.winPercent)}</td>
+              <td className={cn("p-3 font-semibold", winPercentTone(agent.winPercent))}>{formatPercent(agent.winPercent)}</td>
               <td className="p-3">{formatStat(agent.kd, 2)}</td>
               <td className="p-3">{formatStat(agent.acs)}</td>
               <td className="p-3">{formatStat(agent.adr)}</td>
