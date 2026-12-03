@@ -88,7 +88,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 /** Squad cards plus both Team tables. */
 export function MatchScoreboard({ match, tiers, agents }: { match: MatchDetail } & Lookups) {
   const [squadTeam, enemyTeam] = match.teams
-  const lobby = [...squadTeam.players, ...enemyTeam.players].sort((first, second) => (second.acs ?? -1) - (first.acs ?? -1))
+  const lobby = [...squadTeam.players, ...enemyTeam.players].sort((firstPlayer, secondPlayer) => (secondPlayer.acs ?? -1) - (firstPlayer.acs ?? -1))
   const knownRrChanges = match.squad.map((player) => player.rrChange).filter((rrChange): rrChange is number => rrChange !== null)
   const totalRrChange = knownRrChanges.reduce((sum, rrChange) => sum + rrChange, 0)
   return (
