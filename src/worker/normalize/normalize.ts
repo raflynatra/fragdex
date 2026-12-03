@@ -13,6 +13,14 @@ import { readRawMatch, type Database } from "./raw-store"
  */
 export const REMAKE_MAX_ROUNDS = 3
 
+/** Custom games arrive with `metadata.queue.id` "custom" (rule M-6); they are Excluded Matches. */
+export const CUSTOM_QUEUE_ID = "custom"
+
+/** Flags Matches stored before is_custom was set (worker start); idempotent. Returns the rows fixed. */
+export function backfillCustomFlag(db: Database): number {
+  return db.update(matches).set({ isCustom: true }).where(and(eq(matches.queueId, CUSTOM_QUEUE_ID), eq(matches.isCustom, false))).run().changes
+}
+
 export function refreshRemakeFlag(db: Database, matchId: string) {
   const match = db.select().from(matches).where(eq(matches.matchId, matchId)).get()
   if (!match) return
@@ -41,6 +49,7 @@ export function normalizeMatch(db: Database, matchId: string): { derived: boolea
       matchId,
       queueId: metadata.queue.id,
       modeType: metadata.queue.mode_type,
+      isCustom: metadata.queue.id === CUSTOM_QUEUE_ID,
       seasonId: metadata.season.id,
       mapId: metadata.map.id,
       gameVersion: metadata.game_version,
