@@ -101,7 +101,7 @@ test.describe("UF-1 admin adds a friend", () => {
 
     // UF-1: the sync popover warns about the unresolved Riot ID, and the warning clears once it is removed from the config
     await page.getByRole("button", { name: /synced|not synced/ }).click()
-    const warning = page.getByRole("alert", { name: "Unresolved Riot IDs" })
+    const warning = page.getByRole("group", { name: "Unresolved Riot IDs" })
     await expect(warning).toContainText(UNKNOWN_RIOT_ID)
     worker().writeConfig([ADMIN_RIOT_ID])
     await waitFor("unresolved Riot ID cleared", () => { try { return JSON.parse(readFileSync(CONFIG_STATUS_PATH, "utf8")).unresolvedRiotIds } catch { return null } }).toEqual([])
