@@ -4,6 +4,12 @@ import { EmptyBox } from "@/components/layout/state-box"
 import { getContent } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getRecords, type SquadRecord } from "@/db/records"
+import { getAwards } from "@/db/awards"
+import { getActSeasonIds } from "@/db/match-filter"
+import { getPlayedModes } from "@/db/modes"
+import { resolveAct, resolveMode } from "@/lib/act-filter"
+import { currentTimeMs } from "@/lib/directory"
+import { AwardsTable } from "./awards-table"
 import { RecordCard } from "./record-card"
 
 const SINCE_TRACKING = "since tracking began"
@@ -59,10 +65,32 @@ async function Records({ searchParams }: { searchParams: Promise<Record<string, 
   )
 }
 
+async function AwardsSection({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { act: rawAct, mode: rawMode } = await searchParams
+  await connection()
+  const nowMs = currentTimeMs()
+  const { sqlite, db } = openDatabase()
+  const playedModes = getPlayedModes(db)
+  const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
+  const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
+  const awards = getAwards(db, nowMs, queueId, seasonId)
+  sqlite.close()
+  const carriedParams = new URLSearchParams()
+  if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
+  if (typeof rawAct === "string") carriedParams.set("act", rawAct)
+  return <AwardsTable awards={awards} query={carriedParams.toString()} />
+}
+
 export default function SquadPage({ searchParams }: PageProps<"/squad">) {
   return (
     <div className="space-y-4 p-6">
       <h1 className="text-2xl font-semibold">Squad</h1>
+      <section aria-labelledby="awards-heading" className="space-y-3">
+        <h2 id="awards-heading" className="text-lg font-semibold">Awards</h2>
+        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+          <AwardsSection searchParams={searchParams} />
+        </Suspense>
+      </section>
       <section aria-labelledby="records-heading" className="space-y-3">
         <h2 id="records-heading" className="text-lg font-semibold">Records</h2>
         <p className="text-sm text-muted-foreground">All-time, Competitive.</p>
