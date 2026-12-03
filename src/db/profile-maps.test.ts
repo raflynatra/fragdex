@@ -19,9 +19,11 @@ function createDatabase() {
       damageDealt: 0, damageReceived: 0,
     }).run()
   }
-  const addRounds = (matchId: string, winners: string[], planter: { roundNo: number; puuid: string }) => {
+  /** `attackers` is the attacking Team per Round (null: no side); the stored winning role follows from who won. */
+  const addRounds = (matchId: string, winners: string[], attackers: (string | null)[]) => {
     db.insert(rounds).values(winners.map((winningTeam, index) => ({
-      matchId, roundNo: index + 1, winningTeam, planterPuuid: index + 1 === planter.roundNo ? planter.puuid : null, plantSite: index + 1 === planter.roundNo ? "A" : null,
+      matchId, roundNo: index + 1, winningTeam,
+      winningTeamRole: attackers[index] === null ? "None" : attackers[index] === winningTeam ? "Attacker" : "Defender",
     }))).run()
   }
   return { db, addMatch, addRounds }
@@ -38,10 +40,10 @@ describe("getProfileMapStats", () => {
     addMatch("b1", "bind", 13, 5, 4500)
     addMatch("b2", "bind", 5, 13, 3600)
     addMatch("b3", "bind", 10, 10, 4000)
-    // b1: I plant in Round 1, so I attack Rounds 1-12 (Red wins 8 of them) and defend 13-18 (Red wins 5 of 6): attack 8/12, defense 5/6.
-    addRounds("b1", ["Red", "Red", "Red", "Red", "Red", "Red", "Red", "Red", "Blue", "Blue", "Blue", "Blue", "Red", "Red", "Red", "Red", "Red", "Blue"], { roundNo: 1, puuid: "p1" })
-    // b2: the enemy plants in Round 14 (second half), so Red attacked first half: Rounds 1-12 attack (Red wins 2 of 12), 13-18 defense (Red wins 3 of 6).
-    addRounds("b2", Array.from({ length: 18 }, (_, index) => ([1, 2, 13, 14, 15].includes(index + 1) ? "Red" : "Blue")), { roundNo: 14, puuid: "e-b2" })
+    // b1: Red attacks Rounds 1-12 (Red wins 8 of them) and defend 13-18 (Red wins 5 of 6): attack 8/12, defense 5/6.
+    addRounds("b1", ["Red", "Red", "Red", "Red", "Red", "Red", "Red", "Red", "Blue", "Blue", "Blue", "Blue", "Red", "Red", "Red", "Red", "Red", "Blue"], Array.from({ length: 18 }, (_, index) => (index < 12 ? "Red" : "Blue")))
+    // b2: Red attacks first half: Rounds 1-12 attack (Red wins 2 of 12), 13-18 defense (Red wins 3 of 6).
+    addRounds("b2", Array.from({ length: 18 }, (_, index) => ([1, 2, 13, 14, 15].includes(index + 1) ? "Red" : "Blue")), Array.from({ length: 18 }, (_, index) => (index < 12 ? "Red" : "Blue")))
     // Ascent and Split tie on 1 Match: "ascent" first.
     addMatch("s1", "split", 13, 0, 3250)
     addMatch("a1", "ascent", 7, 13, 2000)
@@ -58,7 +60,7 @@ describe("getProfileMapStats", () => {
     // b1: 8/12 attack, 5/6 defense. b2 attack: Red wins Rounds 1, 2, 13, 14, 15: attack 2/12; defense (13-18) 3/6.
     expect(bind.attackWinPercent).toBe(((8 + 2) / 24) * 100)
     expect(bind.defenseWinPercent).toBe(((5 + 3) / 12) * 100)
-    expect(split).toMatchObject({ matches: 1, winPercent: 100, acs: 3250 / 13, attackWinPercent: null, defenseWinPercent: null }) // no plants: no side
+    expect(split).toMatchObject({ matches: 1, winPercent: 100, acs: 3250 / 13, attackWinPercent: null, defenseWinPercent: null }) // no stored roles: no side
     expect(ascent).toMatchObject({ winPercent: 0 })
   })
 
