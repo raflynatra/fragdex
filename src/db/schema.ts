@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import {
   blob,
   index,
@@ -110,11 +111,17 @@ export const matchPlayers = sqliteTable(
     threeKills: integer("three_kills"), // Rounds with exactly 3 / 4 / 5+ Kills on opponents
     fourKills: integer("four_kills"),
     fiveKills: integer("five_kills"),
+    attackRoundsWon: integer("attack_rounds_won"), // Rounds with a known side (winning_team_role), for the Maps tab
+    attackRoundsPlayed: integer("attack_rounds_played"),
+    defenseRoundsWon: integer("defense_rounds_won"),
+    defenseRoundsPlayed: integer("defense_rounds_played"),
   },
   (table) => [
     primaryKey({ columns: [table.matchId, table.puuid] }),
     index("match_players_puuid_match_idx").on(table.puuid, table.matchId),
     index("match_players_match_party_idx").on(table.matchId, table.partyId),
+    // Tiny: only Matches whose round facts are not stored yet, so "is any left?" is a constant-time probe.
+    index("match_players_uncomputed_facts_idx").on(table.kastRounds).where(sql`${table.kastRounds} is null`),
   ],
 )
 
@@ -173,7 +180,10 @@ export const kills = sqliteTable(
     distanceCm: integer("distance_cm"),
     assistantPuuids: text("assistant_puuids", { mode: "json" }).$type<string[]>(),
   },
-  (table) => [index("kills_match_round_time_idx").on(table.matchId, table.roundNo, table.timeMs)],
+  (table) => [
+    index("kills_match_round_time_idx").on(table.matchId, table.roundNo, table.timeMs),
+    index("kills_killer_match_idx").on(table.killerPuuid, table.matchId), // Weapons tab and hero counts read one killer's kills
+  ],
 )
 
 // Keyed by player and Match: a shared Match has one `matches` row and one row per Tracked Player here.
