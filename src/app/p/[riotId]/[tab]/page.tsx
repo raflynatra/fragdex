@@ -7,14 +7,17 @@ import { getDirectory } from "@/db/directory"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getProfileHeroData, lookupProfile } from "@/db/profile"
 import { getPlayedModes } from "@/db/modes"
+import { getProfileAgents } from "@/db/profile-agents"
 import { getProfileOverviewStats, getRoundImpactStats } from "@/db/profile-stats"
 import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
 import { isProfileTab } from "@/lib/profile"
+import { AgentsTable } from "../agents-table"
 import { OverviewStatCards } from "../overview-stat-cards"
 import { ProfileHero } from "../profile-hero"
 import { ProfileTabs } from "../profile-tabs"
 import { RoundImpactStrip } from "../round-impact-strip"
+import { TopAgents } from "../top-agents"
 
 // Reads params per request; nothing to prerender.
 export const instant = false;
@@ -44,6 +47,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const heroData = getProfileHeroData(db, lookup.puuid, queueId, seasonId)
   const overviewStats = tab === "overview" && entry.matchCount > 0 ? getProfileOverviewStats(db, lookup.puuid, queueId, seasonId) : null
   const roundImpact = overviewStats ? getRoundImpactStats(db, lookup.puuid, queueId, seasonId) : null
+  const agents = tab === "overview" || tab === "agents" ? getProfileAgents(db, lookup.puuid, queueId, seasonId) : []
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 
   const mainAgentId = getMainAgentIds(db, seasonId, queueId).get(lookup.puuid)
@@ -82,6 +86,8 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
       {/* ponytail: other tab contents arrive with S21-S28. */}
       {overviewStats && <OverviewStatCards stats={overviewStats} />}
       {roundImpact && <RoundImpactStrip stats={roundImpact} />}
+      {tab === "overview" && agents.length > 0 && <TopAgents agents={agents} />}
+      {tab === "agents" && agents.length > 0 && <AgentsTable agents={agents} />}
       {tabCount === 0 || (tab === "overview" && entry.matchCount === 0) ? (
         <EmptyBox message={`No ${tab === "overview" ? "Matches" : tab} in ${actLabel ?? (seasonId === "all" ? "All-time" : "this Act")} yet`} hint="Play a Match or switch Act → All-time." />
       ) : null}
