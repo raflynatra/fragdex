@@ -1,9 +1,12 @@
+import Link from "next/link"
 import { notFound } from "next/navigation"
 import { connection } from "next/server"
 import { cn } from "cn"
 import { getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getMatchDetail, type MatchDetailTeam } from "@/db/match-detail"
+import { getMatchEconomy } from "@/db/match-economy"
+import { MatchEconomyTab } from "./economy"
 import { MatchScoreboard } from "./scoreboard"
 
 // Reads params per request; nothing to prerender.
@@ -16,6 +19,8 @@ const formatLength = (lengthMs: number | null) =>
 
 export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
   const { matchId } = await props.params;
+  const { tab } = await props.searchParams;
+  const isEconomyTab = tab === "economy" // anything else falls back to the Scoreboard
   await connection() // request-time read: no build-time DB dependence
   const { sqlite, db } = openDatabase()
   const match = getMatchDetail(db, decodeURIComponent(matchId))
@@ -24,6 +29,7 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
   for (const team of match?.teams ?? []) {
     if (team.averageTierId !== null) tierNames.set(team.averageTierId, getContentName(db, "tier", String(team.averageTierId)))
   }
+  const economy = match && isEconomyTab ? getMatchEconomy(db, match) : null
   sqlite.close()
   if (!match) notFound()
 
@@ -50,7 +56,19 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
           <p role="note" className="mt-2 inline-block rounded border border-border px-2 py-0.5 text-xs">{EXCLUDED_MATCH_LABEL}</p>
         )}
       </header>
-      <MatchScoreboard match={match} tierNameOf={tierNameOf} />
+      <nav aria-label="Match sections" className="flex gap-2">
+        {[{ label: "Scoreboard", href: `/m/${matchId}`, isActive: !isEconomyTab }, { label: "Economy", href: `/m/${matchId}?tab=economy`, isActive: isEconomyTab }].map((tabLink) => (
+          <Link
+            key={tabLink.label}
+            href={tabLink.href}
+            aria-current={tabLink.isActive ? "page" : undefined}
+            className={cn("rounded-md px-3 py-1.5 text-sm", tabLink.isActive ? "bg-primary text-primary-foreground" : "border border-border hover:bg-muted")}
+          >
+            {tabLink.label}
+          </Link>
+        ))}
+      </nav>
+      {economy ? <MatchEconomyTab economy={economy} /> : <MatchScoreboard match={match} tierNameOf={tierNameOf} />}
     </div>
   )
 }
