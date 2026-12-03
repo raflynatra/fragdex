@@ -1,6 +1,6 @@
 import type { openDatabase } from "./connection"
 import { getDirectory } from "./directory"
-import { getProfileOverviewStats, type ProfileOverviewStats } from "./profile-stats"
+import { getProfileOverviewStatsFor, type ProfileOverviewStats } from "./profile-stats"
 import { isUnderRankThreshold } from "@/lib/directory"
 import { squadStanding, type SquadStanding } from "@/lib/squad-standing"
 
@@ -17,6 +17,7 @@ const STAT_KEYS: (keyof ProfileOverviewStats)[] = ["acs", "performanceScore", "k
 export function getProfileStandings(db: Db, nowMs: number, puuid: string, queueId: string, seasonId: string | "all" | null): ProfileStandings | null {
   const ranked = getDirectory(db, nowMs, queueId, seasonId).filter((entry) => !isUnderRankThreshold(entry.matchCount))
   if (!ranked.some((entry) => entry.puuid === puuid)) return null
-  const statsByPuuid = ranked.map((entry) => ({ puuid: entry.puuid, stats: getProfileOverviewStats(db, entry.puuid, queueId, seasonId) }))
+  const overviews = getProfileOverviewStatsFor(db, ranked.map((entry) => entry.puuid), queueId, seasonId)
+  const statsByPuuid = ranked.map((entry) => ({ puuid: entry.puuid, stats: overviews.get(entry.puuid)! }))
   return Object.fromEntries(STAT_KEYS.map((key) => [key, squadStanding(puuid, statsByPuuid.map((row) => ({ puuid: row.puuid, value: row.stats[key].value })))])) as ProfileStandings
 }
