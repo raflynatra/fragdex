@@ -9,7 +9,7 @@ export function RoundImpactStrip({ stats }: { stats: RoundImpactStats }) {
     { label: "Multi-kills", value: threeK + fourK + fiveK, detail: `3K ${threeK} · 4K ${fourK} · 5K ${fiveK}` },
   ]
   return (
-    <div className="grid grid-cols-3 gap-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       {items.map(({ label, value, detail }) => (
         <div key={label} className="rounded-lg border border-border bg-muted/30 p-4">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>

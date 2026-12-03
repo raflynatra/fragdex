@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
-import { countClutchesPlayed, countKastRounds,getProfileOverviewStats, getRoundImpactStats, type KillEvent } from "./profile-stats"
+import { countClutchesPlayed, countKastRounds, getProfileOverviewStats, getRoundImpactStats, type KillEvent } from "./profile-stats"
 import { kills, matches, matchPlayers, players, rounds } from "./schema"
 
 function kill(roundNo: number, timeMs: number, killerPuuid: string, victimPuuid: string, assistantPuuids: string[] = []): KillEvent {
@@ -115,7 +115,7 @@ describe("getRoundImpactStats", () => {
     db.insert(rounds).values([
       { matchId: "m1", roundNo: 1, firstBloodPuuid: "p1", ceremony: "CeremonyClutch", ceremonyPuuid: "p1" },
       { matchId: "m1", roundNo: 2, firstBloodPuuid: "p1", ceremony: "CeremonyClutch", ceremonyPuuid: "p2" }, // mate's clutch
-      { matchId: "m1", roundNo: 3, firstBloodPuuid: "e1", ceremony: "CeremonyAce", ceremonyPuuid: "p1" }, // not a clutch
+      { matchId: "m1", roundNo: 3, firstBloodPuuid: "e1", ceremony: "CeremonyTeamAce", ceremonyPuuid: "p1" }, // not a clutch
       { matchId: "excluded", roundNo: 1, firstBloodPuuid: "p1", ceremony: "CeremonyClutch", ceremonyPuuid: "p1" },
     ]).run()
     const killsIn = (matchId: string, roundNo: number, killCount: number) =>
@@ -130,6 +130,20 @@ describe("getRoundImpactStats", () => {
     ]).run()
     // won clutch without a kill-timeline clutch: played is clamped up to won
     expect(getRoundImpactStats(db, "p1", "competitive", "all")).toEqual({ firstBloods: 2, clutchesWon: 1, clutchesPlayed: 1, multiKills: { threeK: 2, fourK: 1, fiveK: 1 } })
+  })
+
+  it("does not count self-kills or team kills toward multi-kills", () => {
+    const { db, addMatch } = createDatabase()
+    addMatch("m1", 100, 6, {})
+    db.insert(kills).values([
+      { matchId: "m1", roundNo: 1, timeMs: 1000, killerPuuid: "p1", victimPuuid: "e1" },
+      { matchId: "m1", roundNo: 1, timeMs: 2000, killerPuuid: "p1", victimPuuid: "v1" },
+      { matchId: "m1", roundNo: 1, timeMs: 3000, killerPuuid: "p1", victimPuuid: "p1" }, // self-kill
+      { matchId: "m1", roundNo: 2, timeMs: 1000, killerPuuid: "p1", victimPuuid: "e1" },
+      { matchId: "m1", roundNo: 2, timeMs: 2000, killerPuuid: "p1", victimPuuid: "v1" },
+      { matchId: "m1", roundNo: 2, timeMs: 3000, killerPuuid: "p1", victimPuuid: "p2" }, // team kill
+    ]).run()
+    expect(getRoundImpactStats(db, "p1", "competitive", "all").multiKills).toEqual({ threeK: 0, fourK: 0, fiveK: 0 })
   })
 })
 

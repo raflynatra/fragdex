@@ -126,6 +126,7 @@ export interface RoundImpactStats {
 /**
  * Rounds (1..roundsPlayed) where `puuid` was alive with every other teammate dead and at least one opponent alive.
  * Kills sharing a timestamp land together: a player dying the same instant as the last teammate is not clutching.
+ * Known gap: a Clove "Not Dead Yet" revive is recorded as a self-kill, after which the replay treats that player as dead, so a clutch after a revive can be missed.
  */
 export function countClutchesPlayed(puuid: string, roundsPlayed: number, matchKills: KillEvent[], teamPuuids: ReadonlySet<string>, opponentPuuids: ReadonlySet<string>): number {
   let clutchesPlayed = 0
@@ -162,18 +163,20 @@ export function getRoundImpactStats(db: Db, puuid: string, queueId: string, seas
     const roster = rosterByMatch.get(match.matchId) ?? []
     const teamPuuids = new Set(roster.filter((row) => row.teamId === match.teamId).map((row) => row.puuid))
     const opponentPuuids = new Set(roster.filter((row) => row.teamId !== match.teamId).map((row) => row.puuid))
-    stats.clutchesPlayed += countClutchesPlayed(puuid, match.roundsPlayed, killsByMatch.get(match.matchId) ?? [], teamPuuids, opponentPuuids)
+    const matchKills = killsByMatch.get(match.matchId) ?? []
+    stats.clutchesPlayed += countClutchesPlayed(puuid, match.roundsPlayed, matchKills, teamPuuids, opponentPuuids)
+    // Self-kills (Fall, Bomb, Clove revive) and team kills do not count toward multi-kills.
+    const killsPerRound = new Map<number, number>()
+    for (const kill of matchKills) {
+      if (kill.killerPuuid !== puuid || !kill.victimPuuid || teamPuuids.has(kill.victimPuuid)) continue
+      killsPerRound.set(kill.roundNo, (killsPerRound.get(kill.roundNo) ?? 0) + 1)
+    }
+    for (const killCount of killsPerRound.values()) {
+      if (killCount === 3) stats.multiKills.threeK++
+      else if (killCount === 4) stats.multiKills.fourK++
+      else if (killCount >= 5) stats.multiKills.fiveK++
+    }
   }
   stats.clutchesPlayed = Math.max(stats.clutchesPlayed, stats.clutchesWon)
-  const killsPerRound = new Map<string, number>()
-  for (const kill of allKills.filter((kill) => kill.killerPuuid === puuid)) {
-    const roundKey = `${kill.matchId}:${kill.roundNo}`
-    killsPerRound.set(roundKey, (killsPerRound.get(roundKey) ?? 0) + 1)
-  }
-  for (const killCount of killsPerRound.values()) {
-    if (killCount === 3) stats.multiKills.threeK++
-    else if (killCount === 4) stats.multiKills.fourK++
-    else if (killCount >= 5) stats.multiKills.fiveK++
-  }
   return stats
 }

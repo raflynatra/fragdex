@@ -46,7 +46,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const roundImpact = overviewStats ? getRoundImpactStats(db, lookup.puuid, queueId, seasonId) : null
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 
-  const mainAgentId = getMainAgentIds(db, seasonId).get(lookup.puuid)
+  const mainAgentId = getMainAgentIds(db, seasonId, queueId).get(lookup.puuid)
   const agentRow = mainAgentId ? getContent(db, "agent", mainAgentId) : null
   const tierRow = entry.rank ? getContent(db, "tier", String(entry.rank.tierId)) : null
   const mapRow = heroData.lastMatch?.mapId ? getContent(db, "map", heroData.lastMatch.mapId) : null
