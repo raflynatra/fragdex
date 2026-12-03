@@ -31,7 +31,7 @@ export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashU
   const isUnderThreshold = isUnderRankThreshold(matchCount)
   return (
     <header
-      className="relative overflow-hidden rounded-lg border border-border bg-card bg-cover bg-center p-6"
+      className="relative left-1/2 -mt-6 w-screen -translate-x-1/2 overflow-hidden border-y border-border bg-card bg-cover bg-center"
       style={mapSplashUrl ? { backgroundImage: `linear-gradient(rgb(0 0 0 / 0.7), rgb(0 0 0 / 0.7)), url(${mapSplashUrl})` } : undefined}
     >
       {agent?.portraitUrl && (
@@ -42,11 +42,11 @@ export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashU
           className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 object-contain object-right opacity-60 [mask-image:linear-gradient(to_right,transparent,black_60%)]"
         />
       )}
-      <div className="relative grid gap-4 lg:grid-cols-[1fr_24rem]">
+      <div className="relative mx-auto grid max-w-7xl gap-4 p-6 lg:grid-cols-[1fr_24rem]">
       <div className="min-w-0">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
-          {agent && <AgentIcon iconUrl={agent.iconUrl} name={agent.name} />}
+          {agent && <AgentIcon iconUrl={agent.iconUrl} name={agent.name} className="size-16 ring-2 ring-primary ring-offset-2 ring-offset-card" />}
           <div>
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
               {isAdmin ? "Your profile" : "Tracked Player"} · {matchCount} Matches {isAllTime ? "all-time" : "this Act"}
@@ -74,7 +74,10 @@ export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashU
         {isUnderThreshold ? (
           <span className="font-mono text-xs text-muted-foreground">{matchCount}/{RANK_PLACEMENT_MATCHES} to rank</span>
         ) : (
-          <ResultPips results={lastTen} />
+          <div>
+            <p className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">Last 10</p>
+            <ResultPips results={lastTen} />
+          </div>
         )}
       </div>
       </div>
