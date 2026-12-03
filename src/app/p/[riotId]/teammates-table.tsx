@@ -5,10 +5,11 @@ import { profileHref } from "@/lib/act-filter"
 import { formatPercent } from "@/lib/format-stat"
 import { cn } from "@/lib/utils"
 import { AgentIcon } from "@/components/atoms/agent-icon"
+import { RankEmblem } from "@/components/atoms/rank-emblem"
 import { winPercentTone } from "./top-maps"
 
 /** Teammates tab: one row per Tracked Player met (Played Together, Head-to-Head W-L) plus the player's Stacks. */
-export function TeammatesTable({ teammates, stacks, query }: { teammates: TeammateRow[]; stacks: StackRow[]; query: string }) {
+export function TeammatesTable({ teammates, stacks, query, iconUrls, ranks }: { teammates: TeammateRow[]; stacks: StackRow[]; query: string; iconUrls: Record<string, string | null>; ranks: Record<string, { name: string; iconUrl: string | null } | null> }) {
   return (
     <div className="space-y-4">
       <table className="w-full text-sm tabular-nums">
@@ -21,15 +22,21 @@ export function TeammatesTable({ teammates, stacks, query }: { teammates: Teamma
             const percent = togetherWinPercent(row)
             return (
               <tr key={row.puuid} className="border-t border-border">
-                <th scope="row" className="py-2 text-left font-medium"><Link href={`${profileHref(row.riotId)}/teammates${query}`} className="hover:underline">{row.riotId}</Link></th>
+                <th scope="row" className="py-2 text-left font-medium">
+                  <span className="flex items-center gap-3">
+                    <AgentIcon iconUrl={iconUrls[row.puuid] ?? null} name={row.riotId} size="lg" />
+                    <Link href={`${profileHref(row.riotId)}/teammates${query}`} className="hover:underline">{row.riotId}</Link>
+                    {ranks[row.puuid] && <RankEmblem iconUrl={ranks[row.puuid]!.iconUrl} name={ranks[row.puuid]!.name} size={24} />}
+                  </span>
+                </th>
                 <td>{row.matchesTogether}</td>
                 <td>
                   <span className="flex items-center gap-2">
-                    <span className="h-2 w-24 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-win" style={{ width: `${percent ?? 0}%` }} /></span>
+                    <span className="h-2 w-24 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full", percent !== null && percent < 50 ? "bg-loss" : "bg-win")} style={{ width: `${percent ?? 0}%` }} /></span>
                     {formatPercent(percent)}
                   </span>
                 </td>
-                <td>{row.headToHead.wins + row.headToHead.losses === 0 ? "—" : `${row.headToHead.wins}–${row.headToHead.losses}`}</td>
+                <td>{row.headToHead.wins + row.headToHead.losses === 0 ? "—" : <><span className="text-win">{row.headToHead.wins}</span>–<span className="text-loss">{row.headToHead.losses}</span></>}</td>
               </tr>
             )
           })}
