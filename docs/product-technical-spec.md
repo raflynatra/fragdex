@@ -265,7 +265,7 @@ Every stat is computed within one Mode and one Act (or All-time), leaving out Ex
 **Excluded Matches**
 
 - Remake: ended by `Surrendered` with 3 or fewer real Rounds and no RR change (heuristic, unverified on real data).
-- Custom game: queue id for customs (not yet seen in real data).
+- Custom game: `metadata.queue.id` is `custom` (mode_type `Skirmish`); flagged `is_custom` in normalize.
 - Saved but counted nowhere.
 
 **Awards** (holder = ranked player leading the category for the selected Mode and Act)
@@ -318,7 +318,7 @@ Four architecture decisions are recorded as ADRs in `docs/a``rchitecture/a``dr/`
 
 **Open questions**
 
-- [ ] How a custom game appears (`queue.id` value) — confirm when one shows up in a Tracked Player's history.
+- [x] How a custom game appears (`queue.id` value) — `custom`.
 - [ ] How a Remake appears — confirm the heuristic (≤ 3 real Rounds, `Surrendered`, no RR change) on a real one.
 - [ ] How far back the v4 match list pages — observe during the first Backfill.
 - [ ] Value of `rounds[].result` when the timer expires (assumed `""`).

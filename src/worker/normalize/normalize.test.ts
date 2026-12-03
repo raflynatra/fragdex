@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { matches, matchPlayers, matchTeams } from "@/db/schema"
 import { matchesSchema } from "@/lib/henrikdev/schemas"
-import { normalizeMatch } from "./normalize"
+import { eq } from "drizzle-orm"
+import { countedMatches } from "@/db/match-filter"
+import { getPlayedModes } from "@/db/modes"
+import { backfillCustomFlag, normalizeMatch } from "./normalize"
 import { readRawMatch, storeRawMatch } from "./raw-store"
 
 const fixturePath = path.resolve(__dirname, "../../../tests/fixtures/henrikdev/matches-v4.json")
@@ -74,6 +77,33 @@ describe("normalizeMatch", () => {
     storeRawMatch(db, "m1", rawMatch)
     expect(normalizeMatch(db, "m1")).toEqual({ derived: true })
     expect(db.select().from(matches).all()).toHaveLength(1)
+  })
+
+  it("flags a custom game Excluded, not a competitive one, and stats and the Mode selector ignore it", () => {
+    const db = setup()
+    const customMatch = buildMatch("custom1")
+    customMatch.metadata.queue = { id: "custom", name: "Custom Game", mode_type: "Skirmish" }
+    storeRawMatch(db, "custom1", customMatch)
+    storeRawMatch(db, "comp1", buildMatch("comp1"))
+    normalizeMatch(db, "custom1")
+    normalizeMatch(db, "comp1")
+    const flagOf = (matchId: string) => db.select().from(matches).where(eq(matches.matchId, matchId)).get()!.isCustom
+    expect(flagOf("custom1")).toBe(true)
+    expect(flagOf("comp1")).toBe(false)
+    expect(getPlayedModes(db).map((mode) => mode.value)).toEqual(["competitive"])
+    expect(db.select({ matchId: matches.matchId }).from(matches).where(countedMatches("custom")).all()).toEqual([])
+  })
+
+  it("backfillCustomFlag flags already-stored custom Matches once", () => {
+    const db = setup()
+    const customMatch = buildMatch("custom1")
+    customMatch.metadata.queue = { id: "custom", name: "Custom Game", mode_type: "Skirmish" }
+    storeRawMatch(db, "custom1", customMatch)
+    normalizeMatch(db, "custom1")
+    db.update(matches).set({ isCustom: false }).run()
+    expect(backfillCustomFlag(db)).toBe(1)
+    expect(backfillCustomFlag(db)).toBe(0)
+    expect(db.select().from(matches).get()!.isCustom).toBe(true)
   })
 
   it("does not count padded Surrendered rounds as played", () => {

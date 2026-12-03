@@ -119,7 +119,7 @@ From the glossary and decision log (all dated 2026-11-27 unless noted).
 
 1. Identity is the PUUID, never the Riot ID `[G]`. Exactly one Admin.
 2. Stats are never mixed across Modes `[G]`; every stat is per Mode and per Act; All-time is an Act option.
-3. Excluded Matches count toward no stat: Remake (ended by surrender, at most 3 real Rounds, no RR change; approved until a real Remake is seen, A-4) and custom games (rule unknown, M-6).
+3. Excluded Matches count toward no stat: Remake (ended by surrender, at most 3 real Rounds, no RR change; approved until a real Remake is seen, A-4) and custom games (`queue.id` = `custom`, M-6).
 4. Rounds played excludes padded `Surrendered` Rounds (a 1-6 surrender has 7 real Rounds, not 14) `[DN]`. Padded Rounds are not stored in `rounds`.
 5. Squad Standing, Awards and leaderboards need at least 10 Matches in the Mode and Act; below that the player is greyed with "n/10 to rank" and does not compete.
 6. Win% = W / (W + L); draws left out and shown as D in records (A-1).
@@ -249,7 +249,7 @@ Status after reading `docs/product-technical-spec.md` (PTS) and the owner's answ
 
 1. ~~Award tie rule and tie handling in Squad MVP points.~~ Decided: tied players share the Award and all show as holders; tied MVP points are split the same way.
 2. ~~M-9: Mode select options.~~ Decided: built from played Modes. Options come from non-Excluded Matches in the DB, label from `queue.name` (known ids may get nicer names), Competitive always listed and default; 8-team Modes stay raw-only.
-3. M-6: custom-game queue id (blocks `is_custom`, T3.8) and the Round `result` when the timer expires (assumed `""`; blocks T10.3). Needs one real recorded Match of each. The Remake heuristic (3 or fewer real Rounds, `Surrendered`, no RR change) is also unverified.
+3. M-6: custom-game queue id is `custom` (resolved); the Round `result` when the timer expires (assumed `""`; blocks T10.3). Needs one real recorded Match. The Remake heuristic (3 or fewer real Rounds, `Surrendered`, no RR change) is also unverified.
 4. M-10: how far back the v4 match list pages (observe during the first Backfill).
 5. ~~Excluded Match label wording.~~ Decided: "Excluded from stats".
 6. ~~Per-Match RR change display for Matches played before tracking began.~~ Decided: show "—" with tooltip "RR not tracked before tracking began".

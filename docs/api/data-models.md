@@ -37,7 +37,7 @@ SQLite (WAL) via Drizzle + better-sqlite3 `[SPEC §6]`. `raw_matches` is the sou
 | | `rounds_played` | int | count of `rounds[]` with `result != "Surrendered"` `[DN]` |
 | | `ended_by_surrender` | int | **Δ** any round `result == "Surrendered"` |
 | | `is_remake` | int | surrender ∧ `rounds_played` ≤ 3 ∧ no RR change (A-4) |
-| | `is_custom` | int | rule M-6 (unknown queue id) |
+| | `is_custom` | int | rule M-6 (`queue_id` = `custom`) |
 | | `mvp_puuid` | text | **Δ** `metadata.mvp.puuid` (C-4) |
 | `match_teams` **Δ** | (`match_id`,`team_id`) | PK | `teams[]` — needed for result, score, Team MVP, draws |
 | | `rounds_won`, `rounds_lost` | int | `teams[].rounds` |
