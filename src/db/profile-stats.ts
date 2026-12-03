@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { matchFilter } from "./match-filter"
-import { kills, matches, matchPlayers } from "./schema"
+import { kills, matches, matchPlayers, rounds } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
 
@@ -111,4 +111,72 @@ export function getProfileOverviewStats(db: Db, puuid: string, queueId: string, 
     hsPercent: buildStat(allMatchTotals, (totals) => [totals.headshots, totals.shots], 100),
     kast: buildStat(allMatchTotals, (totals) => [totals.kastRounds, totals.rounds], 100),
   }
+}
+
+export interface RoundImpactStats {
+  firstBloods: number
+  /** From Riot's CeremonyClutch. */
+  clutchesWon: number
+  /** From the kill timeline, which can disagree with the ceremony count behind `clutchesWon`; clamped to at least `clutchesWon` since a won clutch was played. */
+  clutchesPlayed: number
+  /** Rounds with exactly 3, 4 or 5 Kills by the player. */
+  multiKills: { threeK: number; fourK: number; fiveK: number }
+}
+
+/**
+ * Rounds (1..roundsPlayed) where `puuid` was alive with every other teammate dead and at least one opponent alive.
+ * Kills sharing a timestamp land together: a player dying the same instant as the last teammate is not clutching.
+ * Known gap: a Clove "Not Dead Yet" revive is recorded as a self-kill, after which the replay treats that player as dead, so a clutch after a revive can be missed.
+ */
+export function countClutchesPlayed(puuid: string, roundsPlayed: number, matchKills: KillEvent[], teamPuuids: ReadonlySet<string>, opponentPuuids: ReadonlySet<string>): number {
+  let clutchesPlayed = 0
+  for (let roundNo = 1; roundNo <= roundsPlayed; roundNo++) {
+    const roundKills = matchKills.filter((kill) => kill.roundNo === roundNo).sort((first, second) => first.timeMs - second.timeMs)
+    const deadPuuids = new Set<string>()
+    const aliveCount = (puuids: ReadonlySet<string>) => [...puuids].filter((alive) => !deadPuuids.has(alive)).length
+    for (let index = 0; index < roundKills.length; index++) {
+      const { victimPuuid } = roundKills[index]
+      if (victimPuuid) deadPuuids.add(victimPuuid)
+      if (roundKills[index + 1]?.timeMs === roundKills[index].timeMs) continue
+      if (deadPuuids.has(puuid)) break
+      if (aliveCount(teamPuuids) === 1 && aliveCount(opponentPuuids) > 0) { clutchesPlayed++; break }
+    }
+  }
+  return clutchesPlayed
+}
+
+/** Overview round impact strip: counts over counted Matches of the Mode and Act (Excluded Matches never count). */
+export function getRoundImpactStats(db: Db, puuid: string, queueId: string, seasonId: string | "all" | null): RoundImpactStats {
+  const ownMatches = db.select({ matchId: matches.matchId, roundsPlayed: matches.roundsPlayed, teamId: matchPlayers.teamId }).from(matchPlayers).innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
+    .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId))).all()
+  const matchIds = ownMatches.map((match) => match.matchId)
+  const stats: RoundImpactStats = { firstBloods: 0, clutchesWon: 0, clutchesPlayed: 0, multiKills: { threeK: 0, fourK: 0, fiveK: 0 } }
+  if (!matchIds.length) return stats
+  for (const round of db.select().from(rounds).where(inArray(rounds.matchId, matchIds)).all()) {
+    if (round.firstBloodPuuid === puuid) stats.firstBloods++
+    if (round.ceremony === "CeremonyClutch" && round.ceremonyPuuid === puuid) stats.clutchesWon++
+  }
+  const rosterByMatch = Map.groupBy(db.select({ matchId: matchPlayers.matchId, puuid: matchPlayers.puuid, teamId: matchPlayers.teamId }).from(matchPlayers).where(inArray(matchPlayers.matchId, matchIds)).all(), (row) => row.matchId)
+  const allKills = db.select().from(kills).where(inArray(kills.matchId, matchIds)).all()
+  const killsByMatch = Map.groupBy(allKills, (kill) => kill.matchId)
+  for (const match of ownMatches) {
+    const roster = rosterByMatch.get(match.matchId) ?? []
+    const teamPuuids = new Set(roster.filter((row) => row.teamId === match.teamId).map((row) => row.puuid))
+    const opponentPuuids = new Set(roster.filter((row) => row.teamId !== match.teamId).map((row) => row.puuid))
+    const matchKills = killsByMatch.get(match.matchId) ?? []
+    stats.clutchesPlayed += countClutchesPlayed(puuid, match.roundsPlayed, matchKills, teamPuuids, opponentPuuids)
+    // Self-kills (Fall, Bomb, Clove revive) and team kills do not count toward multi-kills.
+    const killsPerRound = new Map<number, number>()
+    for (const kill of matchKills) {
+      if (kill.killerPuuid !== puuid || !kill.victimPuuid || teamPuuids.has(kill.victimPuuid)) continue
+      killsPerRound.set(kill.roundNo, (killsPerRound.get(kill.roundNo) ?? 0) + 1)
+    }
+    for (const killCount of killsPerRound.values()) {
+      if (killCount === 3) stats.multiKills.threeK++
+      else if (killCount === 4) stats.multiKills.fourK++
+      else if (killCount >= 5) stats.multiKills.fiveK++
+    }
+  }
+  stats.clutchesPlayed = Math.max(stats.clutchesPlayed, stats.clutchesWon)
+  return stats
 }
