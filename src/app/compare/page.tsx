@@ -2,6 +2,7 @@ import { connection } from "next/server"
 import { EmptyBox } from "@/components/layout/state-box"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
+import { getPairStats } from "@/db/compare-pairs"
 import { getFirstDeaths } from "@/db/compare-stats"
 import { getDirectory } from "@/db/directory"
 import { getActSeasonIds } from "@/db/match-filter"
@@ -12,6 +13,7 @@ import { profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { compareHref, limitPlayers, MIN_COMPARE_PLAYERS, parsePlayersParam, type DuelValues } from "@/lib/compare"
 import { currentTimeMs } from "@/lib/directory"
 import { ChipRow } from "./chip-row"
+import { PairList, type PairRow } from "./pair-list"
 import { StatDuel, type DuelPlayer } from "./stat-duel"
 
 // Reads search params per request; nothing to prerender.
@@ -73,6 +75,24 @@ export default async function ComparePage(props: PageProps<"/compare">) {
       values,
     }
   })
+  const riotIdOf = (puuid: string) => directory.find((candidate) => candidate.puuid === puuid)!.riotId
+  const matchQuery = carriedParams.size ? `?${carriedParams}` : ""
+  const pairRows: PairRow[] = puuids.length < MIN_COMPARE_PLAYERS ? [] : getPairStats(db, puuids, queueId, seasonId).map((pair) => {
+    const toViews = (latest: typeof pair.together.latest) => latest.map((match) => ({
+      matchId: match.matchId,
+      href: `/m/${encodeURIComponent(match.matchId)}${matchQuery}`,
+      mapName: (match.mapId && getContentName(db, "map", match.mapId)) || match.mapId || "Unknown map",
+      dateLabel: new Date(match.startedAt).toLocaleDateString("en-GB"),
+      result: match.result,
+    }))
+    return {
+      key: `${pair.a}:${pair.b}`,
+      aRiotId: riotIdOf(pair.a),
+      bRiotId: riotIdOf(pair.b),
+      together: { ...pair.together, latest: toViews(pair.together.latest) },
+      headToHead: { ...pair.headToHead, latest: toViews(pair.headToHead.latest) },
+    }
+  })
   const isPeakRank = directory.some((entry) => puuids.includes(entry.puuid) && entry.rank?.isPeak)
   sqlite.close()
 
@@ -91,7 +111,10 @@ export default async function ComparePage(props: PageProps<"/compare">) {
       {puuids.length < MIN_COMPARE_PLAYERS ? (
         <EmptyBox message="Add a friend to compare" hint="Pick at least two Tracked Players with + add." />
       ) : (
-        <StatDuel players={duelPlayers} rankLabelPrefix={isPeakRank ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null} />
+        <>
+          <StatDuel players={duelPlayers} rankLabelPrefix={isPeakRank ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null} />
+          <PairList pairs={pairRows} />
+        </>
       )}
     </div>
   )
