@@ -97,7 +97,7 @@ Then add this line to `.env.local` and run the app (`npm run dev`, or build and 
 FRAGDEX_DB_PATH=data/fragdex.fixture.db
 ```
 
-`db:seed` writes `data/fragdex.fixture.db` (or the path you pass: `npm run db:seed -- <path>`). It only rebuilds files it created itself and refuses to overwrite any other database. If you run the worker against the demo database it will start syncing the Tracked Players from your config into it, so remove the line from `.env.local` to go back to your real data.
+`db:seed` writes `data/fragdex.fixture.db` (or the path you pass: `npm run db:seed -- <path>`). It only rebuilds files it created itself and refuses to overwrite any other database (so don't point it at one made by `db:migrate`; use a separate path). The demo needs no `tracked-players.json`. If you run the worker against the demo database it will start syncing the Tracked Players from your config into it, so remove the line from `.env.local` to go back to your real data.
 
 ## Tests
 
