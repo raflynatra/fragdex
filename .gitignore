@@ -50,7 +50,8 @@ next-env.d.ts
 
 # local
 .claude/worktrees/
-tests/
+/tests/*
+!/tests/fixtures/
 
 # real tracked players config (copy from tracked-players.example.json)
 /tracked-players.json

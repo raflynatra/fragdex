@@ -120,8 +120,8 @@ test.describe("UF-1 admin adds a friend", () => {
     expect(readDatabase((db) => db.select({ total: count() }).from(players).get()!.total)).toBe(1) // no second player, no Backfill queued
     expect(readDatabase((db) => db.select().from(syncJobs).where(eq(syncJobs.kind, "backfill")).all())).toHaveLength(0)
 
-    await page.goto("/p/natra-subil/overview") // the old Riot ID redirects, history intact
-    await expect(page).toHaveURL(/\/p\/natra2-subil\/overview/)
+    await page.goto("/p/player0-1000/overview") // the old Riot ID redirects, history intact
+    await expect(page).toHaveURL(/\/p\/renamed0-1000\/overview/)
     await expect(page.getByRole("heading", { name: RENAMED_ADMIN_RIOT_ID })).toBeVisible()
     await expect(page.getByText("7 Matches").first()).toBeVisible()
   })

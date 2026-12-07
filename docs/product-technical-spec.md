@@ -288,7 +288,7 @@ Every stat is computed within one Mode and one Act (or All-time), leaving out Ex
 
 ## 10. Testing and quality
 
-Tests never call the live API; they run on recorded HenrikDev responses in `tests/fixtures/henrikdev/` (anonymise other players' Riot IDs before committing them).
+Tests never call the live API; they run on recorded HenrikDev responses in `tests/fixtures/henrikdev/` (committed; every player, including the tracked one, is anonymised by `scripts/anonymise-fixtures.mjs`; a missing fixture fails the suite).
 
 | Layer | Tool | Covers |
 | --- | --- | --- |

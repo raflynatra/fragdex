@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import path from "node:path"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
@@ -109,7 +109,7 @@ describe("rounds, economy and kills", () => {
     })
   })
 
-  it.skipIf(!existsSync(fixturePath))("fixture: derived rows are consistent with the API totals", () => {
+  it("fixture: derived rows are consistent with the API totals", () => {
     const db = setup()
     const fixtureMatches = matchesSchema.parse(JSON.parse(readFileSync(fixturePath, "utf8"))).data
     for (const match of fixtureMatches) storeRawMatch(db, match.metadata.match_id, match)

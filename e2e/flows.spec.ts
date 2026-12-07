@@ -5,15 +5,15 @@ import { syncJobs } from "@/db/schema"
 
 // UF-1 and UF-4 need the worker plus the fake-Henrik harness: see worker-flows.spec.ts.
 
-const profilePath = "/p/natra-subil"
+const profilePath = "/p/player0-1000"
 const matchPath = "/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
 
 test.describe("UF-2 checking how tonight went", () => {
   test("Home card -> Profile -> Match -> Rounds ?round=N -> player profile", async ({ page }) => {
     await page.goto("/")
     await page.locator(`a[href^="${profilePath}"]`).first().click()
-    await expect(page).toHaveURL(/\/p\/natra-subil\/overview/)
-    await expect(page.getByRole("heading", { name: "natra#subil" })).toBeVisible()
+    await expect(page).toHaveURL(/\/p\/player0-1000\/overview/)
+    await expect(page.getByRole("heading", { name: "Player0#1000" })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Recent matches" })).toBeVisible()
 
     await page.locator('a[href^="/m/"]').first().click()
@@ -27,8 +27,8 @@ test.describe("UF-2 checking how tonight went", () => {
     await expect(page.getByText("Round 5 ·")).toBeVisible()
 
     await page.goto(matchPath)
-    await page.locator('a[href^="/p/natra-subil"]').first().click()
-    await expect(page).toHaveURL(/\/p\/natra-subil/)
+    await page.locator('a[href^="/p/player0-1000"]').first().click()
+    await expect(page).toHaveURL(/\/p\/player0-1000/)
   })
 
   test("match tabs Scoreboard / Rounds / Economy", async ({ page }) => {
@@ -72,8 +72,8 @@ test.describe("Profile", () => {
 
   test("old Riot ID redirects to the current one, keeping tab and filters", async ({ page }) => {
     await page.goto("/p/oldname-1234/agents?mode=unrated")
-    await expect(page).toHaveURL(/\/p\/natra-subil\/agents\?mode=unrated/)
-    await expect(page.getByText("natra#subil")).toBeVisible()
+    await expect(page).toHaveURL(/\/p\/player0-1000\/agents\?mode=unrated/)
+    await expect(page.getByText("Player0#1000")).toBeVisible()
   })
 
   test("unknown Riot ID is a 404", async ({ page }) => {
@@ -83,8 +83,8 @@ test.describe("Profile", () => {
 })
 
 test("Compare page renders", async ({ page }) => {
-  await page.goto("/compare?players=natra-subil")
-  await expect(page.getByText("natra#subil")).toBeVisible()
+  await page.goto("/compare?players=player0-1000")
+  await expect(page.getByText("Player0#1000")).toBeVisible()
   await expect(page.getByText("Add a friend to compare")).toBeVisible()
 })
 
