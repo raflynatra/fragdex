@@ -16,7 +16,8 @@ export default defineConfig({
     url: `http://localhost:${port}`,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { FRAGDEX_DB_PATH: "data/e2e.db" },
+    // The worker started by e2e/harness.ts writes this same status file; the sync popover reads it.
+    env: { FRAGDEX_DB_PATH: "data/e2e.db", FRAGDEX_CONFIG_STATUS_PATH: "data/e2e-config-status.json" },
   },
 })
 

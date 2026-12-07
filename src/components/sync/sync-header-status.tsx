@@ -1,6 +1,6 @@
 import { Suspense } from "react"
 import { connection } from "next/server"
-import { readConfigError } from "@/config/config-status"
+import { readConfigError, readConfigStatus } from "@/config/config-status"
 import { readSyncStatusSafely } from "@/db/sync-status"
 import { chipText, kindLabel } from "@/lib/sync-chip"
 import { SyncBanner } from "./sync-banner"
@@ -18,6 +18,7 @@ async function SyncChipLoader() {
       chipLabel={chipText(status?.activeJob ?? null, status?.lastSyncedAt ?? null, nowMs)}
       isActive={status?.activeJob != null}
       recentJobs={status?.recentJobs ?? []}
+      unresolvedRiotIds={readConfigStatus().unresolvedRiotIds}
       nowMs={nowMs}
     />
   )

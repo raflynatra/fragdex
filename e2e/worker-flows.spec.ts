@@ -90,7 +90,6 @@ test.describe("UF-1 admin adds a friend", () => {
     await waitFor("unresolved Riot ID recorded", () => { try { return JSON.parse(readFileSync(CONFIG_STATUS_PATH, "utf8")).unresolvedRiotIds } catch { return null } })
       .toEqual([UNKNOWN_RIOT_ID])
     expect(henrik.requestsMatching("ghost")).toHaveLength(1)
-    // ponytail: docs/discovery/user-flows.md UF-1 promises a warning in the sync popover; the app shows none yet (see report), so only the data side is asserted.
     const { playerCount, aliasCount } = readDatabase((db) => ({
       playerCount: db.select({ total: count() }).from(players).get()!.total,
       aliasCount: db.select({ total: count() }).from(playerAliases).where(eq(playerAliases.riotId, UNKNOWN_RIOT_ID)).get()!.total,
@@ -99,6 +98,17 @@ test.describe("UF-1 admin adds a friend", () => {
     expect(readDatabase((db) => db.select().from(players).get()?.status)).toBe("active") // an unresolved entry never removes anyone
     await page.goto("/")
     await expect(page.getByText("1 Tracked Player", { exact: false }).first()).toBeVisible()
+
+    // UF-1: the sync popover warns about the unresolved Riot ID, and the warning clears once it is removed from the config
+    await page.getByRole("button", { name: /synced|not synced/ }).click()
+    const warning = page.getByRole("group", { name: "Unresolved Riot IDs" })
+    await expect(warning).toContainText(UNKNOWN_RIOT_ID)
+    worker().writeConfig([ADMIN_RIOT_ID])
+    await waitFor("unresolved Riot ID cleared", () => { try { return JSON.parse(readFileSync(CONFIG_STATUS_PATH, "utf8")).unresolvedRiotIds } catch { return null } }).toEqual([])
+    await page.reload()
+    await page.getByRole("button", { name: /synced|not synced/ }).click()
+    await expect(page.getByText("Recent jobs")).toBeVisible()
+    await expect(warning).toHaveCount(0)
   })
 
   test("known PUUID under a new Riot ID: rename keeps history and the old alias", async ({ page }) => {
