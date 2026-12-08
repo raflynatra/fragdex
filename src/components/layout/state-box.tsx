@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 const boxClassName = "rounded-lg border border-border bg-muted/30 p-6 text-sm"
 
 /** Shared empty state: what is missing for the current filter, plus what fills it or a way out. */
-export function EmptyBox({ message, hint }: { message: string; hint?: string }) {
+export function EmptyBox({ message, hint }: { message: string; hint?: React.ReactNode }) {
   return (
     <div className={boxClassName}>
       <p>{message}</p>

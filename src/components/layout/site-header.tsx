@@ -1,6 +1,4 @@
-import { Suspense } from "react"
 import Link from "next/link"
-import { PrototypeAdminTrigger } from "@/components/prototype/prototype-admin-trigger"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { LiveRefresh } from "@/components/sync/live-refresh"
 import { SyncHeaderBanner, SyncHeaderChip } from "@/components/sync/sync-header-status"
@@ -20,13 +18,9 @@ export function SiteHeader() {
         <ModeSelect />
         <ActSelect />
         <div className="ml-auto"><SyncHeaderChip /></div>
-        <Suspense fallback={null}>
-          <PrototypeAdminTrigger>
-            <Avatar role="img" aria-label="Admin">
-              <AvatarFallback>A</AvatarFallback>
-            </Avatar>
-          </PrototypeAdminTrigger>
-        </Suspense>
+        <Avatar role="img" aria-label="Admin">
+          <AvatarFallback>A</AvatarFallback>
+        </Avatar>
       </div>
       <SyncHeaderBanner />
       <LiveRefresh />

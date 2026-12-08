@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import Link from "next/link"
 import { connection } from "next/server"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
 import { PlayerCard } from "./player-card"
@@ -11,8 +12,6 @@ import { getPlayedModes } from "@/db/modes"
 import { getDirectory } from "@/db/directory"
 import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs, homeEmptyKind } from "@/lib/directory"
-import { PrototypeEditorHost } from "@/components/prototype/prototype-editor-host"
-import { PrototypeSwitcher } from "@/components/prototype/prototype-switcher"
 
 /** Admin card: full portrait (content `imageUrl`); other cards: bust portrait (`extra.bustPortrait`), else the small icon. */
 function agentPortraitUrl(db: ReturnType<typeof openDatabase>["db"], agentId: string, isAdmin: boolean): string | null {
@@ -36,7 +35,7 @@ function PlayerCardsSkeleton() {
 }
 
 async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { act: rawAct, mode: rawMode, variant } = await searchParams
+  const { act: rawAct, mode: rawMode } = await searchParams
   await connection() // request-time read: no build-time DB dependence
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
@@ -64,21 +63,16 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
   )
   sqlite.close()
 
-  // prototype: opt-in editor variants (?variant=A|B|C)
-  const prototypeVariant = typeof variant === "string" ? variant : undefined
-  const seed = entries.map((entry) => ({ puuid: entry.puuid, riotId: entry.riotId, isAdmin: entry.isAdmin }))
-  const wrap = (node: React.ReactNode) => (prototypeVariant ? <PrototypeEditorHost variant={prototypeVariant} seed={seed}>{node}</PrototypeEditorHost> : node)
-
   const emptyKind = homeEmptyKind(entries)
   if (emptyKind === "no-players") {
-    return wrap(<EmptyBox message="No Tracked Player yet" hint="Add a Riot ID to the config file and start the app." />)
+    return <EmptyBox message="No Tracked Player yet" hint={<>Add one on the <Link href="/players" className="underline">Players page</Link>.</>} />
   }
   if (emptyKind === "no-matches") {
-    return wrap(<EmptyBox message={`No ${modeLabel} Matches in ${actLabel ?? "this Act"} yet`} hint="Play a Match or switch Act → All-time." />)
+    return <EmptyBox message={`No ${modeLabel} Matches in ${actLabel ?? "this Act"} yet`} hint="Play a Match or switch Act → All-time." />
   }
 
   const playedTodayCount = entries.filter((entry) => entry.today).length
-  return wrap(
+  return (
     <>
       <p className="-mt-3 mb-4 text-sm text-muted-foreground">
         {entries.length} Tracked {entries.length === 1 ? "Player" : "Players"} · {playedTodayCount} played today
@@ -97,7 +91,7 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
           />
         ))}
       </ul>
-    </>,
+    </>
   )
 }
 
@@ -105,7 +99,6 @@ export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <div className="p-6">
       <h1 className="mb-4 font-display text-2xl font-semibold uppercase tracking-wider">The squad</h1>
-      <Suspense><PrototypeSwitcher /></Suspense>
       <Suspense fallback={<PlayerCardsSkeleton />}>
         <TrackedPlayerCards searchParams={searchParams} />
       </Suspense>

@@ -9,9 +9,10 @@ Chosen designs for every page, with the prototype variant that defines the look.
 | Match | `/m/[matchId]` | `match-variants.tsx` D (tabs + squad cards) | F08 |
 | Squad | `/squad` | `squad-bragging-variants.tsx` C (hall of fame) | F09 |
 | Shell | every page | `home-chrome.tsx` | F05 |
+| Players | `/players` | brief `players-page-design.md` | #136, #137 |
 
 ## App shell
-Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · nav (Home · Squad; Matches/Agents removed for v1, C-5) · Mode select · Act select · sync chip (popover: recent jobs + "Sync now") · Admin avatar. Failure banner under the header only when a job failed. Tab title: "Fragdex · Valorant squad stats". Footer: Riot notice ("Fragdex isn't endorsed by Riot Games…") + "Data: HenrikDev · Assets: valorant-api.com".
+Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · nav (Home · Squad · Players; Matches/Agents removed for v1, C-5) · Mode select · Act select · sync chip (popover: recent jobs + "Sync now") · Admin avatar. Failure banner under the header only when a job failed. Tab title: "Fragdex · Valorant squad stats". Footer: Riot notice ("Fragdex isn't endorsed by Riot Games…") + "Data: HenrikDev · Assets: valorant-api.com".
 
 ## Home — player directory
 - Title "The squad", subtitle "n Tracked Players · n played today".
@@ -46,6 +47,9 @@ Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · na
 - Hero: "Squad MVP · {Act}", Admin-style portrait of the MVP, points and Awards held as amber chips, #2 and #3 chips, the points rule as small print.
 - Records: 3-column cards over map art (title in amber, value, holder, context), each linking to its Match.
 - Awards table: Award (icon, name, stat), holder, value, "Chasing: {player} at {value}".
+
+## Players
+Full brief: `docs/design/players-page-design.md`. Title "Players", subtitle "n Tracked Players · n backfilling". Two columns on lg: sticky "Add a player" card (Riot ID input, Region select, "Add player") and a "Tracked players" panel with a count. Each row: agent avatar (admin ringed), Riot ID with muted `#Tag`, Admin pill, region badge, status (Active, Looking up…, Backfilling n% or "Backfilling · N saved" with a progress bar, Removed with a 24 h undo countdown), and actions (Make admin, Remove via popover, Undo). Guards: the admin and the only remaining player cannot be removed. Empty, loading and error follow the shared pattern below.
 
 ## UI states (cross-page)
 Specified: sync chip states, failure banner, "n/10 to rank", "not ranked yet". Not yet specified: ties in Awards (F09).
