@@ -29,4 +29,4 @@ docs/
         └── readiness-report.md       ← READY / BLOCKED, decisions requested
 ```
 
-Start with `discovery/requirements.md`, then `implementation/reviews/readiness-report.md` for what is open. Outside this folder: real API fixtures in `tests/fixtures/henrikdev/`, prototype code on branch `prototype/ui-variants`. The shared spec doc https://claude.ai/artifact/LY9miTouS2SpLhrRuxe3Jc is copied to `product-technical-spec.md` (refresh it with the doc's Export → Markdown after the doc changes).
+Start with `discovery/requirements.md`, then `implementation/reviews/readiness-report.md` for what is open. Outside this folder: real API fixtures in `tests/fixtures/henrikdev/`, prototype code on branch `prototype/ui-variants`. The shared spec doc `product-technical-spec.md` (refresh it with the doc's Export → Markdown after the doc changes).
