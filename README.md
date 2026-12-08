@@ -110,3 +110,7 @@ npm run typecheck
 ```
 
 Smoke test: [docs/smoke-test.md](docs/smoke-test.md) is a manual checklist for a run against the real HenrikDev API.
+
+## License
+
+[MIT](LICENSE). Fragdex is not affiliated with or endorsed by Riot Games or HenrikDev. Riot Games content (agent and map art, game data) belongs to Riot Games.
