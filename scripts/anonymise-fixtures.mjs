@@ -1,7 +1,7 @@
-// Anonymises recorded HenrikDev fixtures in place: every non-tracked player gets a fake Riot ID
-// (Player<N>#<1000+N>) and a fake PUUID derived from that fake name. Original third-party names are
-// discovered from the data, never hard-coded. Idempotent: already-anonymised players keep their number.
-// tests/ is gitignored, so run this after record-henrikdev-fixtures.mjs.
+// Anonymises recorded HenrikDev fixtures in place: every player gets a fake Riot ID (Player<N>#<1000+N>) and a fake
+// PUUID derived from that fake name. The tracked player (the account in account-v1.json) is always Player0#1000.
+// Original names are discovered from the data, never hard-coded. Idempotent: already-anonymised players keep their number.
+// Run this after record-henrikdev-fixtures.mjs, then commit tests/fixtures.
 // Usage: node scripts/anonymise-fixtures.mjs
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -10,7 +10,7 @@ const fixturesDirectory = new URL("../tests/fixtures/henrikdev/", import.meta.ur
 const fixtureFileNames = ["account-v1.json", "matches-v4.json", "mmr-history-v2.json"];
 const fixtures = fixtureFileNames.map((fileName) => ({ fileName, data: JSON.parse(readFileSync(new URL(fileName, fixturesDirectory), "utf8")) }));
 
-// The tracked player is the account the fixtures were recorded for; their identity stays as recorded.
+// The tracked player is the account the fixtures were recorded for; it is always Player0.
 const trackedPuuid = fixtures[0].data.data.puuid;
 const fakeNamePattern = /^Player(\d+)$/;
 
@@ -24,25 +24,25 @@ function forEachIdentity(node, visit) {
   }
 }
 
-const fakeIdentityByPuuid = new Map();
+const fakeNumberByPuuid = new Map([[trackedPuuid, 0]]);
 const originalNames = new Set();
-const originalTags = new Set();
+const originalPuuids = new Set();
 let highestFakeNumber = 0;
 
 // Pass 1: keep numbers of already-fake players so reruns do not renumber.
 forEachIdentity(fixtures, (identity) => {
   const fakeNumber = Number(fakeNamePattern.exec(identity.name)?.[1]);
-  if (fakeNumber) {
-    fakeIdentityByPuuid.set(identity.puuid, fakeNumber);
+  if (fakeNumber && identity.puuid !== trackedPuuid) {
+    fakeNumberByPuuid.set(identity.puuid, fakeNumber);
     highestFakeNumber = Math.max(highestFakeNumber, fakeNumber);
   }
 });
-// Pass 2: number the real third parties in order of first appearance.
+// Pass 2: number the real players in order of first appearance (the tracked player is already Player0).
 forEachIdentity(fixtures, (identity) => {
-  if (identity.puuid === trackedPuuid || fakeIdentityByPuuid.has(identity.puuid)) return;
-  fakeIdentityByPuuid.set(identity.puuid, ++highestFakeNumber);
+  if (fakeNamePattern.test(identity.name)) return;
+  if (!fakeNumberByPuuid.has(identity.puuid)) fakeNumberByPuuid.set(identity.puuid, ++highestFakeNumber);
   originalNames.add(identity.name);
-  originalTags.add(identity.tag);
+  originalPuuids.add(identity.puuid);
 });
 
 // Deterministic UUIDv5-shaped PUUID derived from the fake name only.
@@ -53,14 +53,13 @@ function fakePuuid(fakeNumber) {
 }
 
 forEachIdentity(fixtures, (identity) => {
-  if (identity.puuid === trackedPuuid) return;
-  const fakeNumber = fakeIdentityByPuuid.get(identity.puuid);
+  const fakeNumber = fakeNumberByPuuid.get(identity.puuid);
   identity.name = `Player${fakeNumber}`;
   identity.tag = String(1000 + fakeNumber);
   identity.puuid = fakePuuid(fakeNumber);
 });
 
-// Safety net: no discovered original name may survive anywhere (plain, lowercase or URL-encoded).
+// Safety net: no discovered original name or PUUID may survive anywhere (plain, lowercase or URL-encoded).
 const serializedByFileName = fixtures.map(({ fileName, data }) => ({ fileName, text: JSON.stringify(data) }));
 for (const originalName of originalNames) {
   if (originalName.length < 4) continue;
@@ -69,5 +68,10 @@ for (const originalName of originalNames) {
     if (variants.some((variant) => text.toLowerCase().includes(variant))) throw new Error(`Original name still present in ${fileName}; aborting before write`);
   }
 }
+for (const originalPuuid of originalPuuids) {
+  for (const { fileName, text } of serializedByFileName) {
+    if (text.toLowerCase().includes(originalPuuid.toLowerCase())) throw new Error(`Original PUUID still present in ${fileName}; aborting before write`);
+  }
+}
 for (const { fileName, text } of serializedByFileName) writeFileSync(new URL(fileName, fixturesDirectory), text);
-console.log(`anonymised ${fakeIdentityByPuuid.size} players (${originalNames.size} newly) in ${fixtureFileNames.join(", ")}`);
+console.log(`anonymised ${fakeNumberByPuuid.size} players (${originalNames.size} newly) in ${fixtureFileNames.join(", ")}`);

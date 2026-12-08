@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
@@ -10,8 +10,6 @@ import { getActLabel, getContentName, getMainAgentIds, refreshContentIfStale } f
 const fixturesDir = path.resolve(__dirname, "../../tests/fixtures")
 const matchesFixturePath = path.join(fixturesDir, "henrikdev/matches-v4.json")
 const contentFixtureDir = path.join(fixturesDir, "valorant-api")
-// tests/ is gitignored, so recorded fixtures are absent in CI; the fixture tests skip then.
-const hasFixtures = existsSync(matchesFixturePath) && existsSync(path.join(contentFixtureDir, "seasons.json"))
 
 interface FixtureMatch {
   metadata: { match_id: string; queue: { id: string }; season: { id: string } }
@@ -143,7 +141,7 @@ describe("getMainAgentIds", () => {
   })
 })
 
-describe.skipIf(!hasFixtures)("recorded fixtures", () => {
+describe("recorded fixtures", () => {
   const readJson = (filePath: string) => JSON.parse(readFileSync(filePath, "utf8"))
   const recordedContent = () =>
     fakeFetch(Object.fromEntries(Object.entries(endpointFiles).map(([endpointPath, fileName]) => [endpointPath, readJson(path.join(contentFixtureDir, fileName))])))

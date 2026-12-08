@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import path from "node:path"
 import { eq } from "drizzle-orm"
 import { describe, expect, it, vi } from "vitest"
@@ -12,9 +12,7 @@ import { buildMatch } from "./normalize/test-match"
 import { enqueueBackfillIfNeeded, enqueueSyncIfIdle, processNextJob, registerConfigPlayers, startWorkerLoop } from "./sync"
 
 const fixturePath = path.resolve(__dirname, "../../tests/fixtures/henrikdev/matches-v4.json")
-// tests/ is gitignored, so the recorded fixture is absent in CI; the fixture tests skip then.
-const hasFixture = existsSync(fixturePath)
-const fixtureMatches = hasFixture ? matchesSchema.parse(JSON.parse(readFileSync(fixturePath, "utf8"))).data : []
+const fixtureMatches = matchesSchema.parse(JSON.parse(readFileSync(fixturePath, "utf8"))).data
 // A normal 2-Team, 18-round Match from the fixture; the tracked player is its first player.
 const fixtureMatch = fixtureMatches.find((match) => match.teams.length === 2 && match.rounds.length === 18)!
 const trackedPlayer = fixtureMatch?.players[0]
@@ -132,7 +130,7 @@ describe("Sync jobs", () => {
   })
 })
 
-describe.skipIf(!hasFixture)("Sync with recorded Matches", () => {
+describe("Sync with recorded Matches", () => {
   it("saves raw + derived rows; a second run inserts no duplicates; card shows hand-computed ACS and K/D", async () => {
     const getMatches = vi.fn().mockResolvedValue([fixtureMatch])
     const { db, henrik } = await registered({
@@ -288,7 +286,7 @@ describe("Backfill jobs", () => {
   })
 })
 
-describe.skipIf(!hasFixture)("Backfill with recorded Matches", () => {
+describe("Backfill with recorded Matches", () => {
   it("saves each page, advances the cursor, records progress and stops at an empty page", async () => {
     const pages = [
       Array.from({ length: 10 }, (_, index) => ({ ...fixtureMatch, metadata: { ...fixtureMatch.metadata, match_id: `bf-${index}` } })),

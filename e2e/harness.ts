@@ -9,15 +9,15 @@ import { openDatabase } from "@/db/connection"
 import { playerAliases, players, syncJobs, mmrHistory } from "@/db/schema"
 import { FIXTURE_NOW } from "@/worker/seed-fixtures"
 
-// tests/fixtures is gitignored / local-only (owner decision): the stub serves the recordings from there. No network.
+// tests/fixtures holds the committed, anonymised recordings that the stub serves. No network.
 const fixturesDirectory = "tests/fixtures/henrikdev"
 const readFixture = (fileName: string) => JSON.parse(readFileSync(path.join(fixturesDirectory, fileName), "utf8"))
 
 export const DATABASE_PATH = "data/e2e.db"
 export const CONFIG_STATUS_PATH = "data/e2e-config-status.json" // the web server gets this same path via FRAGDEX_CONFIG_STATUS_PATH in playwright.config.ts (keep the two in sync)
-export const ADMIN_RIOT_ID = "natra#subil"
+export const ADMIN_RIOT_ID = "Player0#1000"
 export const FRIEND_RIOT_ID = "Player4#1004" // recorded teammate present in every fixture Match
-export const RENAMED_ADMIN_RIOT_ID = "natra2#subil"
+export const RENAMED_ADMIN_RIOT_ID = "Renamed0#1000"
 export const UNKNOWN_RIOT_ID = "ghost#0000"
 
 export interface RecordedRequest { path: string }
@@ -36,7 +36,7 @@ export async function startFakeHenrik() {
   const accountFor = (name: string, tag: string, puuid: string) => ({ status: 200, data: { ...fixtureAccount.data, puuid, name, tag } })
   const accounts = new Map<string, unknown>([
     [ADMIN_RIOT_ID.toLowerCase(), fixtureAccount],
-    [RENAMED_ADMIN_RIOT_ID.toLowerCase(), accountFor("natra2", "subil", fixtureAccount.data.puuid)], // same PUUID, new name
+    [RENAMED_ADMIN_RIOT_ID.toLowerCase(), accountFor("Renamed0", "1000", fixtureAccount.data.puuid)], // same PUUID, new name
     [FRIEND_RIOT_ID.toLowerCase(), accountFor("Player4", "1004", friendPuuid)],
   ])
   const requests: RecordedRequest[] = []

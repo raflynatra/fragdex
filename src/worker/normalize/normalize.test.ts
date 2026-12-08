@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
@@ -130,7 +130,7 @@ describe("normalizeMatch", () => {
     expect(snapshot(db)).toBe(firstRun)
   })
 
-  it.skipIf(!existsSync(fixturePath))("normalizes the recorded fixture (1-6 surrender = 7 rounds, not 14)", () => {
+  it("normalizes the recorded fixture (1-6 surrender = 7 rounds, not 14)", () => {
     const db = setup()
     const fixtureMatches = matchesSchema.parse(JSON.parse(readFileSync(fixturePath, "utf8"))).data
     for (const match of fixtureMatches) storeRawMatch(db, match.metadata.match_id, match)
