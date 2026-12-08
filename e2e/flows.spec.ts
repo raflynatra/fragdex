@@ -3,6 +3,10 @@ import { gt } from "drizzle-orm"
 import { openDatabase } from "@/db/connection"
 import { syncJobs } from "@/db/schema"
 
+// LiveRefresh records its baseline job marker on its first poll (a server action, after hydration). A job inserted before
+// that poll is folded into the baseline and never triggers a refresh, so wait for it; dev compiles make hydration slow.
+const isBaselinePoll = (response: import("@playwright/test").Response) => response.request().method() === "POST" && "next-action" in response.request().headers()
+
 // UF-1 and UF-4 need the worker plus the fake-Henrik harness: see worker-flows.spec.ts.
 
 const profilePath = "/p/Player0-1000"
@@ -93,7 +97,9 @@ test.describe("UF-5 fresh data while a page is open", () => {
     const { sqlite, db } = openDatabase("data/e2e.db")
     const baselineJobId = db.select({ id: syncJobs.id }).from(syncJobs).orderBy(syncJobs.id).all().at(-1)?.id ?? 0
     try {
+      const baselinePoll = page.waitForResponse(isBaselinePoll)
       await page.goto(`${matchPath}?tab=rounds&round=3`)
+      await baselinePoll
       await expect(page.getByText("Kill feed")).toBeVisible()
       await expect(page.getByRole("button", { name: "not synced yet" })).toBeVisible()
       const scrollTarget = await page.evaluate(() => {
@@ -117,7 +123,9 @@ test.describe("UF-5 fresh data while a page is open", () => {
     const { sqlite, db } = openDatabase("data/e2e.db")
     const baselineJobId = db.select({ id: syncJobs.id }).from(syncJobs).orderBy(syncJobs.id).all().at(-1)?.id ?? 0
     try {
+      const baselinePoll = page.waitForResponse(isBaselinePoll)
       await page.goto(`${profilePath}/overview`)
+      await baselinePoll
       await expect(page.getByRole("button", { name: "not synced yet" })).toBeVisible()
       // Stand-in for the worker finishing a Sync; LiveRefresh polls every 10 s, no reload here.
       const now = Date.now()
