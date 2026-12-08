@@ -108,3 +108,5 @@ npm run test:perf   # performance tests
 npm run lint
 npm run typecheck
 ```
+
+Smoke test: [docs/smoke-test.md](docs/smoke-test.md) is a manual checklist for a run against the real HenrikDev API.
