@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { createHenrikClient } from "./client"
@@ -7,7 +7,6 @@ import {
 } from "./errors"
 
 const fixturesDirectory = path.resolve(__dirname, "../../../tests/fixtures/henrikdev")
-const hasFixtures = existsSync(fixturesDirectory)
 const readFixture = (fileName: string) => readFileSync(path.join(fixturesDirectory, fileName), "utf8")
 
 const jsonResponse = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -30,11 +29,11 @@ function buildClient(handler: (requestIndex: number) => Response | Promise<Respo
 
 const accountBody = { status: 200, data: { puuid: "p", region: "ap", name: "n", tag: "t" } }
 
-describe.skipIf(!hasFixtures)("recorded fixtures (local tests/fixtures only)", () => {
+describe("recorded fixtures (local tests/fixtures only)", () => {
   it("parses account, matches and MMR history", async () => {
     const bodies = ["account-v1.json", "matches-v4.json", "mmr-history-v2.json"].map(readFixture)
     const { client } = buildClient((requestIndex) => jsonResponse(bodies[requestIndex]))
-    const account = await client.getAccount("natra", "subil")
+    const account = await client.getAccount("Player0", "1000")
     const matches = await client.getMatches(account.region, account.puuid)
     const mmrHistory = await client.getMmrHistory(account.region, account.puuid)
     expect(account.region).toBe("ap")

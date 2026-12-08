@@ -1,5 +1,5 @@
 import Database from "better-sqlite3"
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -7,8 +7,6 @@ import { matchesSchema } from "@/lib/henrikdev/schemas"
 import { seedFixtureDatabase } from "./seed-fixtures"
 
 const fixturesDirectory = path.resolve(__dirname, "../../tests/fixtures")
-// tests/ is gitignored, so recorded fixtures are absent in CI; these tests skip then.
-const hasFixtures = existsSync(path.join(fixturesDirectory, "henrikdev/matches-v4.json")) && existsSync(path.join(fixturesDirectory, "valorant-api/seasons.json"))
 
 /** Every table's rows in rowid order (blobs as hex), so equal dumps mean equal content. */
 function dumpDatabase(databasePath: string) {
@@ -23,7 +21,7 @@ function dumpDatabase(databasePath: string) {
   return dump
 }
 
-describe.skipIf(!hasFixtures)("seedFixtureDatabase", () => {
+describe("seedFixtureDatabase", () => {
   const workDirectory = mkdtempSync(path.join(tmpdir(), "fragdex-seed-"))
   afterAll(() => { try { rmSync(workDirectory, { recursive: true, force: true }) } catch { /* Windows can keep the directory locked; the OS temp dir cleans up */ } })
 
