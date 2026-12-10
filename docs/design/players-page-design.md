@@ -3,7 +3,7 @@
 Source: ui-architect brief, 2026-12-08. Follow the code's tokens and components, not the older wording in design-system.md (code uses `rounded-lg`, page padding `p-6`).
 
 ## Owner decisions taken (recommendations, veto if wrong)
-1. Nav: add "Players" as a third nav item (`src/components/layout/header-nav.tsx` `navItems`): Home · Squad · Players.
+1. Nav: **no Players nav item** (owner, 2026-12-10). Nav stays Home · Squad; `/players` is reached only through the header Admin avatar menu ("Manage players"), plus the contextual links in the sync chip and the Home empty state. Supersedes the earlier recommendation of a third nav item.
 2. Remove confirm: a Popover anchored to the Remove button (`src/components/ui/popover.tsx`).
 3. Backfill progress: show `Backfilling n%` only if the worker gives a total; otherwise `Backfilling · N saved` (same string as the header chip, `describeProgress` in `src/lib/sync-chip.ts`) with an indeterminate pulsing bar. Never invent a percentage.
 4. Removing the only remaining player is blocked (same guard popover as the admin guard).
@@ -107,7 +107,7 @@ Row hover `hover:bg-accent/40`; links `focus-visible:ring-2 focus-visible:ring-r
 ## Also change
 - `src/components/sync/sync-chip.tsx`: "Check the spelling in tracked-players.json" becomes "Check the spelling on the Players page" (link to `/players`).
 - `src/app/page.tsx` line ~67 empty-state hint "Add a Riot ID to the config file and start the app." becomes "Add one on the Players page" with a link.
-- `docs/design/ui-specifications.md`: nav becomes Home · Squad · Players; add a Players section.
+- `docs/design/ui-specifications.md`: header line says Players is reached only through the Admin avatar menu; add a Players section.
 
 ## New files
 `src/app/players/page.tsx` (server), `player-editor.tsx` (client, `useOptimistic`, live region), `add-player-form.tsx`, `player-row.tsx`, `player-status.tsx`, `remove-player-popover.tsx` (colocated), `src/components/atoms/progress-bar.tsx`, `src/components/atoms/status-dot.tsx`.
@@ -117,6 +117,7 @@ No search/filter, bulk actions, per-player settings, edit-in-place of a Riot ID,
 
 ## Owner verdict (2026-12-10, from the prototype on branch `chore/141-editor-prototype`) — binding for the real build
 - **Layout: variant A** (side add form + list panel, as specified above). Variants B (top bar + cards) and C (dense table + dialog) are rejected; they exist only on the prototype branch.
+- **Players is not in the nav**: the avatar menu ("Manage players") is the only nav entry to `/players`.
 - **Header avatar becomes an admin menu** (replaces the static "A" placeholder in `src/components/layout/site-header.tsx`):
   - Shows the active admin's icon (main agent via `getMainAgentIds` / `resolveAgentIcons`, fallback: first 2 letters of the Name); falls back to the "A" circle when there is no admin. Same size as today.
   - Opens on **hover** (about 100 ms open delay, 200 ms close delay) and on click/tap/keyboard (Popover, `align="end"`, `w-60`). Do not rely on hover alone.
