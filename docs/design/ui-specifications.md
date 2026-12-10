@@ -12,7 +12,7 @@ Chosen designs for every page, with the prototype variant that defines the look.
 | Players | `/players` | brief `players-page-design.md` | #136, #137 |
 
 ## App shell
-Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · nav (Home · Squad · Players; Matches/Agents removed for v1, C-5) · Mode select · Act select · sync chip (popover: recent jobs + "Sync now") · Admin avatar. Failure banner under the header only when a job failed. Tab title: "Fragdex · Valorant squad stats". Footer: Riot notice ("Fragdex isn't endorsed by Riot Games…") + "Data: HenrikDev · Assets: valorant-api.com".
+Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · nav (Home · Squad; Players is reached only through the Admin avatar menu; Matches/Agents removed for v1, C-5) · Mode select · Act select · sync chip (popover: recent jobs + "Sync now") · Admin avatar. Failure banner under the header only when a job failed. Tab title: "Fragdex · Valorant squad stats". Footer: Riot notice ("Fragdex isn't endorsed by Riot Games…") + "Data: HenrikDev · Assets: valorant-api.com".
 
 ## Home — player directory
 - Title "The squad", subtitle "n Tracked Players · n played today".

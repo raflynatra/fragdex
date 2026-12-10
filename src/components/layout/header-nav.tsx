@@ -9,7 +9,6 @@ import { carryParams } from "@/lib/act-filter"
 const navItems = [
   { href: "/", label: "Home" },
   { href: "/squad", label: "Squad" },
-  { href: "/players", label: "Players" },
 ]
 
 function HeaderNavLinks({ carriedParams }: { carriedParams?: URLSearchParams }) {
