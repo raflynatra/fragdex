@@ -1,10 +1,36 @@
+import { Suspense } from "react"
 import Link from "next/link"
+import { connection } from "next/server"
+import { and, eq } from "drizzle-orm"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { resolveAgentIcons } from "@/components/squad/holder-icon"
+import { getMainAgentIds } from "@/content/cache"
+import { openDatabase } from "@/db/connection"
+import { players } from "@/db/schema"
+import { AdminMenu } from "./admin-menu"
 import { LiveRefresh } from "@/components/sync/live-refresh"
 import { SyncHeaderBanner, SyncHeaderChip } from "@/components/sync/sync-header-status"
 import { ModeSelect } from "./mode-select"
 import { ActSelect } from "./act-select"
 import { HeaderNav } from "./header-nav"
+
+function AdminPlaceholder() {
+  return (
+    <Avatar role="img" aria-label="Admin">
+      <AvatarFallback>A</AvatarFallback>
+    </Avatar>
+  )
+}
+
+async function AdminSlot() {
+  await connection() // request-time read: no build-time DB dependence
+  const { sqlite, db } = openDatabase()
+  const admin = db.select().from(players).where(and(eq(players.status, "active"), eq(players.isAdmin, true))).get()
+  const mainAgentId = admin ? getMainAgentIds(db).get(admin.puuid) : undefined
+  const agent = mainAgentId ? resolveAgentIcons(db, [mainAgentId])[mainAgentId] ?? null : null
+  sqlite.close()
+  return admin ? <AdminMenu admin={{ riotId: admin.riotId, agent }} /> : <AdminPlaceholder />
+}
 
 export function SiteHeader() {
   return (
@@ -18,9 +44,9 @@ export function SiteHeader() {
         <ModeSelect />
         <ActSelect />
         <div className="ml-auto"><SyncHeaderChip /></div>
-        <Avatar role="img" aria-label="Admin">
-          <AvatarFallback>A</AvatarFallback>
-        </Avatar>
+        <Suspense fallback={<AdminPlaceholder />}>
+          <AdminSlot />
+        </Suspense>
       </div>
       <SyncHeaderBanner />
       <LiveRefresh />

@@ -1,0 +1,59 @@
+"use client"
+
+import Link from "next/link"
+import { Suspense, useState } from "react"
+import { useSearchParams } from "next/navigation"
+import { AgentIcon } from "@/components/atoms/agent-icon"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { carryParams, profileHref } from "@/lib/act-filter"
+
+export type AdminMenuData = { riotId: string; agent: { iconUrl: string | null; name: string } | null }
+
+const itemClassName = "rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+const triggerClassName = "rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+
+function AdminMenuPopover({ admin, carriedParams }: { admin: AdminMenuData; carriedParams?: URLSearchParams }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [name, tag] = admin.riotId.split("#")
+  return (
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <PopoverTrigger aria-label="Admin menu" className={triggerClassName}>
+        <AgentIcon iconUrl={admin.agent?.iconUrl ?? null} name={admin.agent?.name ?? name} />
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-60 gap-1">
+        <div className="flex items-center gap-2 px-2 py-1.5">
+          <span className="min-w-0 flex-1 truncate font-display font-semibold">
+            {name}
+            {tag !== undefined && <span className="text-muted-foreground">#{tag}</span>}
+          </span>
+          <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">Admin</span>
+        </div>
+        <nav aria-label="Admin" className="flex flex-col border-t border-border pt-1">
+          <Link
+            href={carriedParams ? carryParams(profileHref(admin.riotId), carriedParams) : profileHref(admin.riotId)}
+            className={itemClassName}
+            onClick={() => setIsOpen(false)}
+          >
+            View profile
+          </Link>
+          <Link href="/players" className={itemClassName} onClick={() => setIsOpen(false)}>
+            Manage players
+          </Link>
+        </nav>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function AdminMenuWithParams({ admin }: { admin: AdminMenuData }) {
+  return <AdminMenuPopover admin={admin} carriedParams={useSearchParams()} />
+}
+
+/** Header avatar menu for the admin Tracked Player; the profile link carries mode/act once the search params resolve. */
+export function AdminMenu({ admin }: { admin: AdminMenuData }) {
+  return (
+    <Suspense fallback={<AdminMenuPopover admin={admin} />}>
+      <AdminMenuWithParams admin={admin} />
+    </Suspense>
+  )
+}
