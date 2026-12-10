@@ -89,7 +89,7 @@ Server-only query layer `[AC] 3.5`, computed at request time per Mode and Act: `
   - Matches: grouped by day (W-L, avg ACS, net RR) over Match rows.
   - Agents: table (agent and role, share bar, Win%, K/D, ACS, ADR, HS%).
   - Maps: tiles (name, Win%, attack/defense split, Matches and ACS).
-  - Weapons: table (art and category, kills bar and share, longest kill in m); only `weapon.type == "Weapon"`; no HS%, no K/D-with-weapon column.
+  - Weapons: table (art and category, kills bar and share, longest kill in m); only `weapon.type == "Weapon"`; no HS%. (K/D-with-weapon column added later by v1.1 #138.)
   - Teammates: table (teammate, Matches together, Win% bar, Head-to-Head W-L) plus Stacks.
 
 ### FR-8 Match `/m/[matchId]` (F8)
@@ -286,7 +286,7 @@ Quality gates
 ## 15. Out of scope (v1)
 
 - Public lookup of any Riot ID; live-match overlay or desktop app; internet hosting, login or accounts; global percentiles; Riot's official API (production key and RSO) `[SPEC §2]`.
-- UI for editing the Tracked Player list; header search (M-4); nav items "Matches" and "Agents" (C-5); "K/D with weapon" column (M-8); per-kill headshot marker (no data).
+- UI for editing the Tracked Player list; header search (M-4); nav items "Matches" and "Agents" (C-5); "K/D with weapon" column (M-8; added by v1.1 #138); per-kill headshot marker (no data).
 - Statistics for Modes with other than 2 Teams (stored raw only, re-derivable later).
 - Exact RR history before tracking began (not available from the API).
 - Worker HTTP endpoint or `instrumentation.ts` sync loop (rejected in ADR-3); hosting on Vercel (ADR-2).
