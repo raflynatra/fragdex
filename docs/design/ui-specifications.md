@@ -25,7 +25,7 @@ Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · na
 - Overview: left sidebar (Top maps with thumbnails and win %, Plays with) · main: 6 stat cards (3 × 2) with sparkline and Squad Standing ("best in squad" in teal) · round impact strip (First Bloods, Clutches, Multi-kills) · top-3 agent portrait cards · Recent matches (5) with "All matches →".
 - Matches: grouped by day header (W-L, avg ACS, net RR) over `MatchRow`s.
 - Agents: table (agent + role, share bar, Win%, K/D, ACS, ADR, HS%).
-- Maps: 4-column map-art tiles (name, win %, attack/defense split bar, Matches · ACS).
+- Maps: 4-column map-art tiles (name, win %, attack/defense split bar, Matches · ACS) that pick a map via `?map=`; the selected map shows a detail panel: K/D · ADR · HS% · avg RR, agent breakdown, squad vs solo win %, and its 5 latest Matches.
 - Weapons: table (weapon art + category, kills bar + share, longest kill m). No HS% or K/D-with column (M-8).
 - Teammates: table (teammate, Matches together, win% bar, Head-to-Head W–L) + Stacks (A-6).
 
