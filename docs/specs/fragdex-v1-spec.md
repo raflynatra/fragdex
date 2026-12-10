@@ -4,7 +4,7 @@ Status: DRAFT for approval. Date: 2026-11-27. Nothing is implemented beyond the 
 
 This is a consolidation, not new product thinking. Every rule below cites its source. Where the docs or the prototype are silent, the item is in section 13 (Open questions) and not invented here.
 
-Sources: `docs/discovery/*` (requirements, glossary `[G]`, user flows), `docs/architecture/adr/001-004` `[ADR-n]`, `docs/architecture/system-architecture.md`, `docs/api/*` (`api-contracts.md` `[AC]`, `api-findings.md` `[DN]`, `data-models.md` `[DM]`), `docs/design/*`, `docs/implementation/feature-specifications/F01-F11` `[Fn]`, `docs/implementation/reviews/*` (decision log), `docs/product-technical-spec.md` `[SPEC]`, prototype under `src/` `[PROTO]`. Vocabulary follows the glossary (Tracked Player, Match, Mode, Act, Squad, Party, Stack, Removal, Sync, Backfill, Excluded Match, ...). Framework note: Next.js 16.4 with breaking changes (`AGENTS.md`); `cacheComponents: true`, `PageProps<"/route">` helpers and `export const instant = false` are already used in `src/app`. Implementers must read `node_modules/next/dist/docs/` before writing code.
+Sources: `docs/discovery/*` (requirements, glossary `[G]`, user flows), `docs/architecture/adr/001-005` `[ADR-n]`, `docs/architecture/system-architecture.md`, `docs/api/*` (`api-contracts.md` `[AC]`, `api-findings.md` `[DN]`, `data-models.md` `[DM]`), `docs/design/*`, `docs/implementation/feature-specifications/F01-F11` `[Fn]`, `docs/implementation/reviews/*` (decision log), `docs/product-technical-spec.md` `[SPEC]`, prototype under `src/` `[PROTO]`. Vocabulary follows the glossary (Tracked Player, Match, Mode, Act, Squad, Party, Stack, Removal, Sync, Backfill, Excluded Match, ...). Framework note: Next.js 16.4 with breaking changes (`AGENTS.md`); `cacheComponents: true`, `PageProps<"/route">` helpers and `export const instant = false` are already used in `src/app`. Implementers must read `node_modules/next/dist/docs/` before writing code.
 
 ## 1. Feature objectives
 
@@ -20,7 +20,7 @@ Non-functional targets: LAN-only, no login `[ADR-2]` (NFR-1); at most 30 HenrikD
 
 | Role | Does | Access |
 | --- | --- | --- |
-| Admin | Edits `tracked-players.json`, runs the app; exactly one, also a Tracked Player, featured first on Home `[G]` | Admin PC |
+| Admin | Edits the Tracked Player list (file in v1, Players page in v1.1 [ADR-5]), runs the app; exactly one, also a Tracked Player, featured first on Home `[G]` | Admin PC |
 | Tracked Player / viewer | Reads Home, Profile, Match, Squad, Compare; can press "Sync now" | Same PC or home LAN, no login |
 
 ## 3. User stories
@@ -51,11 +51,11 @@ Non-functional targets: LAN-only, no login `[ADR-2]` (NFR-1); at most 30 HenrikD
 Requirement IDs FR-1..FR-11 map to features F1..F11. Detail lives in the feature files; the contract-level statements are repeated here.
 
 ### FR-1 Tracked Player list and identity (F1)
-- Read `tracked-players.json` on worker start and on file change (`fs.watch`). Format (APPROVED, `[AC] 3.1`): `{ "admin": "name#tag", "players": [{ "riotId": "name#tag", "region": "ap|eu|na|kr|latam|br" }] }`.
+- v1.1 [ADR-5]: the database owns the list; the Players page edits it through `add_player` / `remove_player` / `set_admin` jobs. `tracked-players.json` is imported once when the database has no players, then ignored. v1 behaviour, kept as the import format (APPROVED, `[AC] 3.1`): `{ "admin": "name#tag", "players": [{ "riotId": "name#tag", "region": "ap|eu|na|kr|latam|br" }] }`.
 - Resolve unknown Riot IDs via account v1; create the `players` row and queue one `backfill` job; record every Riot ID seen in `player_aliases`.
 - Same PUUID under a new Riot ID is a rename: history kept; old `/p/old-name` redirects.
 - Riot ID that stops resolving: keep the player, log a warning.
-- No UI for editing the list.
+- v1: no UI for editing the list. Superseded in v1.1 by the Players page [ADR-5].
 
 ### FR-2 Sync and Backfill (F2)
 - Sync on worker start, every 30 min, and on `requestSync()`. Per active player: matches v4 page 0 (size 10) plus MMR history v2; stop paging when a page holds only known Matches; append new `mmr_history` rows (API returns only the newest 20 Competitive entries).
@@ -218,7 +218,7 @@ Pages always render last saved data when a Sync fails. HenrikDev's error body sh
 ## 12. Authorization requirements
 
 - No authentication, no accounts, no roles in the app `[ADR-2]`. The network boundary (Admin PC and home LAN) is the only control; the server must not be exposed to the internet. Exposing it later requires a tunnel and auth (new ADR).
-- Admin powers exist only as write access to `tracked-players.json` on the host and `.env.local`; there are no admin UI actions.
+- v1: admin powers exist only as write access to `tracked-players.json` on the host and `.env.local`. v1.1: the Admin also edits the list on the Players page (no login, ADR-2) [ADR-5].
 - Any viewer may call `requestSync()`; it is idempotent (one pending/running sync at a time).
 - Secrets: `HENRIKDEV_API_KEY` only in the worker environment (`.env.local`), never sent to the browser, never in a client bundle.
 - Privacy: only consenting Tracked Players; Removal purge honours withdrawal within 24 h.
