@@ -10,7 +10,8 @@ import { carryParams, profileHref } from "@/lib/act-filter"
 export type AdminMenuData = { riotId: string; agent: { iconUrl: string | null; name: string } | null }
 
 const itemClassName = "rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-const triggerClassName = "rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+const triggerClassName =
+  "cursor-pointer rounded-full outline-none ring-2 ring-transparent transition hover:scale-105 hover:ring-primary data-popup-open:ring-primary focus-visible:ring-ring"
 
 function AdminMenuPopover({ admin, carriedParams }: { admin: AdminMenuData; carriedParams?: URLSearchParams }) {
   const [isOpen, setIsOpen] = useState(false)
