@@ -10,7 +10,7 @@ import { getPlayedModes } from "@/db/modes"
 import { getActProgressMatches } from "@/db/act-progress"
 import { deriveActProgress, tierIdOfElo } from "@/lib/act-progress"
 import { getProfileMatches } from "@/db/profile-matches"
-import { getProfileMaps } from "@/db/profile-maps"
+import { getProfileMapDetail, getProfileMaps } from "@/db/profile-maps"
 import { getProfileAgents } from "@/db/profile-agents"
 import { getProfileTeammates } from "@/db/profile-teammates"
 import { getProfileWeapons } from "@/db/profile-weapons"
@@ -21,6 +21,7 @@ import { currentTimeMs } from "@/lib/directory"
 import { isProfileTab } from "@/lib/profile"
 import { LatestMatches, MatchesList, type MatchRowView } from "../matches-list"
 import { MapsGrid } from "../maps-grid"
+import { MapDetail } from "../map-detail"
 import { ActProgressChart } from "../act-progress-chart"
 import { AgentsTable } from "../agents-table"
 import { OverviewStatCards } from "../overview-stat-cards"
@@ -37,7 +38,7 @@ export const instant = false;
 
 export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]">) {
   const { riotId: riotIdSegment, tab } = await props.params;
-  const { act: rawAct, mode: rawMode } = await props.searchParams;
+  const { act: rawAct, mode: rawMode, map: rawMap } = await props.searchParams;
   if (!isProfileTab(tab)) notFound()
   await connection() // request-time read: no build-time DB dependence
   const { sqlite, db } = openDatabase()
@@ -65,8 +66,10 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const actProgress = entry.matchCount > 0 ? deriveActProgress(getActProgressMatches(db, lookup.puuid, queueId, seasonId)) : []
   const maps = tab === "overview" || tab === "maps" ? getProfileMaps(db, lookup.puuid, queueId, seasonId) : []
   const agents = tab === "overview" || tab === "agents" ? getProfileAgents(db, lookup.puuid, queueId, seasonId) : []
-  const matchRows: MatchRowView[] = tab === "overview" || tab === "matches"
-    ? getProfileMatches(db, lookup.puuid, queueId, seasonId, tab === "overview" ? 5 : undefined).map((match) => {
+  const selectedMap = maps.find((candidate) => candidate.mapId === rawMap) ?? maps[0]
+  const mapDetail = tab === "maps" && selectedMap ? getProfileMapDetail(db, lookup.puuid, queueId, seasonId, selectedMap.mapId) : null
+  const matchRows: MatchRowView[] = tab === "overview" || tab === "matches" || mapDetail
+    ? getProfileMatches(db, lookup.puuid, queueId, seasonId, tab === "matches" ? undefined : 5, mapDetail ? selectedMap!.mapId : undefined).map((match) => {
         const matchMap = match.mapId ? getContent(db, "map", match.mapId) : null
         const agent = match.agentId ? getContent(db, "agent", match.agentId) : null
         const partyIcons = match.partyTeammates.map((teammate) => {
@@ -76,6 +79,13 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
         return { ...match, partyIcons, mapName: matchMap?.name ?? match.mapId ?? "Unknown map", mapImageUrl: matchMap?.imageUrl ?? null, agentName: agent?.name ?? "Unknown agent", agentIconUrl: agent?.iconUrl ?? null }
       })
     : []
+  const mapDetailView = mapDetail && {
+    ...mapDetail,
+    agents: mapDetail.agents.map((agentRecord) => {
+      const agentContent = getContent(db, "agent", agentRecord.agentId)
+      return { ...agentRecord, name: agentContent?.name ?? "Unknown agent", iconUrl: agentContent?.iconUrl ?? null }
+    }),
+  }
   const weapons = tab === "weapons" ? getProfileWeapons(db, lookup.puuid, queueId, seasonId) : []
   const { teammates, stacks } = getProfileTeammates(db, lookup.puuid, queueId, seasonId)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
@@ -148,7 +158,12 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
         </div>
       )}
       {tab === "matches" && matchRows.length > 0 && <MatchesList matches={matchRows} query={query} />}
-      {tab === "maps" && maps.length > 0 && <MapsGrid maps={maps} />}
+      {tab === "maps" && selectedMap && mapDetailView && (
+        <div className="flex flex-col gap-4">
+          <MapsGrid maps={maps} selectedMapId={selectedMap.mapId} query={query} riotHref={`${profileHref(lookup.riotId)}/maps`} />
+          <MapDetail map={selectedMap} detail={mapDetailView} matches={matchRows} query={query} matchesHref={`${profileHref(lookup.riotId)}/matches${query}`} />
+        </div>
+      )}
       {tab === "teammates" && teammates.length > 0 && <TeammatesTable teammates={teammates} stacks={stacks} query={query} iconUrls={teammateIconUrls} ranks={teammateRanks} />}
       {tab === "agents" && agents.length > 0 && <AgentsTable agents={agents} />}
       {tab === "weapons" && weapons.length > 0 && <WeaponsTable weapons={weapons} />}
