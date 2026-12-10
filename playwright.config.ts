@@ -13,7 +13,8 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${port}`, browserName: "chromium" },
   webServer: {
     command: `npx next dev --webpack -p ${port}`,
-    url: `http://localhost:${port}`,
+    // Probe a static route: "/" opens data/e2e.db, and on Windows the server's open handle makes globalSetup's rmSync fail with EPERM.
+    url: `http://localhost:${port}/favicon.ico`,
     reuseExistingServer: false,
     timeout: 120_000,
     // The worker started by e2e/harness.ts writes this same status file; the sync popover reads it.
