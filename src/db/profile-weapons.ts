@@ -18,6 +18,10 @@ export interface ProfileWeapon {
   category: string | null
   artUrl: string | null
   kills: number
+  /** The player's deaths where the killer's weapon was this one. */
+  deaths: number
+  /** kills / deaths; kills when deaths is 0; null when both are 0. */
+  kd: number | null
   /** Share of the player's weapon kills, 0-100. */
   share: number
   /** Metres; null when no kill with this weapon had a killer position. */
@@ -31,6 +35,11 @@ export function getProfileWeapons(db: Db, puuid: string, queueId: string, season
   }).from(kills).innerJoin(matches, eq(matches.matchId, kills.matchId))
     .where(and(eq(kills.killerPuuid, puuid), eq(kills.weaponType, "Weapon"), isNotNull(kills.weaponId), matchFilter(queueId, seasonId)))
     .groupBy(kills.weaponId).all()
+  const deathRows = db.select({ weaponId: kills.weaponId, deaths: sql<number>`count(*)` }).from(kills).innerJoin(matches, eq(matches.matchId, kills.matchId))
+    .where(and(eq(kills.victimPuuid, puuid), eq(kills.weaponType, "Weapon"), isNotNull(kills.weaponId), matchFilter(queueId, seasonId)))
+    .groupBy(kills.weaponId).all()
+  const deathsByWeapon = new Map(deathRows.map((row) => [row.weaponId!, row.deaths]))
+  const kdOf = (killCount: number, deaths: number) => (deaths === 0 ? (killCount === 0 ? null : killCount) : killCount / deaths)
   const totalKills = rows.reduce((total, row) => total + row.kills, 0)
   const mapped = rows
     .map((row) => {
@@ -42,6 +51,8 @@ export function getProfileWeapons(db: Db, puuid: string, queueId: string, season
         category: rawCategory?.replace(/^.*::/, "") ?? null, // "EEquippableCategory::Rifle" -> "Rifle"
         artUrl: content?.imageUrl ?? null,
         kills: row.kills,
+        deaths: deathsByWeapon.get(row.weaponId!) ?? 0,
+        kd: kdOf(row.kills, deathsByWeapon.get(row.weaponId!) ?? 0),
         share: (row.kills / totalKills) * 100,
         longestKillM: row.longestCm === null ? null : row.longestCm / CM_PER_METRE,
       }
@@ -50,9 +61,10 @@ export function getProfileWeapons(db: Db, puuid: string, queueId: string, season
   const known = mapped.filter((weapon) => !isUnknownName(weapon.name))
   const unknown = mapped.filter((weapon) => isUnknownName(weapon.name))
   const unknownKills = unknown.reduce((total, weapon) => total + weapon.kills, 0)
+  const unknownDeaths = unknown.reduce((total, weapon) => total + weapon.deaths, 0)
   const longestUnknown = unknown.reduce<number | null>((longest, weapon) => (weapon.longestKillM === null ? longest : Math.max(longest ?? 0, weapon.longestKillM)), null)
   const combined = unknown.length === 0 ? known : [...known, {
-    weaponId: "unknown", name: "Unknown weapon", category: null, artUrl: null, kills: unknownKills, share: (unknownKills / totalKills) * 100, longestKillM: longestUnknown,
+    weaponId: "unknown", name: "Unknown weapon", category: null, artUrl: null, kills: unknownKills, deaths: unknownDeaths, kd: kdOf(unknownKills, unknownDeaths), share: (unknownKills / totalKills) * 100, longestKillM: longestUnknown,
   }]
   return combined.sort((left, right) => right.kills - left.kills || (left.weaponId < right.weaponId ? -1 : 1))
 }
