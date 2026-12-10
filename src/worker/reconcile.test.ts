@@ -113,7 +113,7 @@ describe("config status file", () => {
     const logError = vi.spyOn(console, "error").mockImplementation(() => {})
     writeFileSync(filePath, configFile(["ana#1"]))
     expect(await reconcileConfig(db, henrik, filePath)).toBe(false)
-    expect(readConfigError(statusPath)).toBe("HENRIKDEV_API_KEY is not set. Add it to .env and restart the worker.")
+    expect(readConfigError(statusPath)).toBe("HENRIKDEV_API_KEY is not set. Add it to .env.local and restart the worker.")
     getAccount.mockResolvedValue({ puuid: "puuid-1", region: "ap", name: "ana", tag: "1" })
     await reconcileConfig(db, henrik, filePath)
     expect(readConfigError(statusPath)).toBeNull()
