@@ -29,7 +29,7 @@ async function AdminSlot() {
   const mainAgentId = admin ? getMainAgentIds(db).get(admin.puuid) : undefined
   const agent = mainAgentId ? resolveAgentIcons(db, [mainAgentId])[mainAgentId] ?? null : null
   sqlite.close()
-  return admin ? <AdminMenu admin={{ riotId: admin.riotId, agent }} /> : <AdminPlaceholder />
+  return <AdminMenu admin={admin ? { riotId: admin.riotId, agent } : null} />
 }
 
 export function SiteHeader() {
