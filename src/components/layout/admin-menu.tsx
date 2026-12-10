@@ -17,7 +17,7 @@ function AdminMenuPopover({ admin, carriedParams }: { admin: AdminMenuData; carr
   const [name, tag] = admin.riotId.split("#")
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger aria-label="Admin menu" className={triggerClassName}>
+      <PopoverTrigger aria-label="Admin menu" className={triggerClassName} openOnHover delay={100} closeDelay={200}>
         <AgentIcon iconUrl={admin.agent?.iconUrl ?? null} name={admin.agent?.name ?? name} />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-60 gap-1">
