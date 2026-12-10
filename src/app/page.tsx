@@ -1,5 +1,4 @@
 import { Suspense } from "react"
-import Link from "next/link"
 import { connection } from "next/server"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
 import { PlayerCard } from "./player-card"
@@ -65,7 +64,7 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
 
   const emptyKind = homeEmptyKind(entries)
   if (emptyKind === "no-players") {
-    return <EmptyBox message="No Tracked Player yet" hint={<>Add one on the <Link href="/players" className="underline">Players page</Link>.</>} />
+    return <EmptyBox message="No Tracked Player yet" hint="Use the admin menu (top right) and choose Manage players." />
   }
   if (emptyKind === "no-matches") {
     return <EmptyBox message={`No ${modeLabel} Matches in ${actLabel ?? "this Act"} yet`} hint="Play a Match or switch Act → All-time." />
