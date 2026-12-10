@@ -4,6 +4,8 @@ Fragdex is a personal Valorant match tracker. A background worker pulls the Matc
 
 Fragdex runs on your own PC and is meant to be reached only from that PC or your home LAN (see [ADR-2](docs/architecture/adr/002-self-hosted-sqlite-lan-only.md)). It has no login and no hosted deployment: it needs a persistent local SQLite file, so do not expose it to the internet.
 
+`main` may hold unreleased work. For a stable version, use the [latest release](https://github.com/raflynatra/fragdex/releases/latest).
+
 ## Requirements
 
 - Node.js 22 or newer (`better-sqlite3` requires `>=22`; CI uses 22).
@@ -56,10 +58,9 @@ The worker re-reads this file while running, so edits take effect without a rest
 
 ### Database
 
-Create the data folder and apply the migrations:
+Apply the migrations (this creates the `data/` folder if it is missing):
 
 ```bash
-mkdir data
 npm run db:migrate
 ```
 
