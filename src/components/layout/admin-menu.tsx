@@ -19,7 +19,7 @@ function AdminMenuPopover({ admin, carriedParams }: { admin: AdminMenuData; carr
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger aria-label="Admin menu" className={triggerClassName} openOnHover delay={100} closeDelay={200}>
-        <AgentIcon iconUrl={admin.agent?.iconUrl ?? null} name={admin.agent?.name ?? name} />
+        <AgentIcon iconUrl={admin.agent?.iconUrl ?? null} name={admin.agent?.name ?? name} showTitle={false} />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-60 gap-1">
         <div className="flex items-center gap-2 px-2 py-1.5">
