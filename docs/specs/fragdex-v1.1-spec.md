@@ -42,8 +42,8 @@ Acceptance: existing installs import once and behave the same; unresolvable ID c
 Blockers: V2.
 
 ### V4 Tracked-player editor UI (`feat`)
-Editor in the app: list, add (Riot ID + region), remove, undo within 24 h, set admin; shows job progress via the sync chip. Design to be done by `ui-architect` against `docs/design/design-system.md` (no prototype exists).
-Acceptance: add, remove, undo and admin change work from the UI with no file edit; invalid input is rejected with a message; e2e flow added (extends UF-1/UF-4).
+Editor in the app: list, add (Riot ID + region), remove, undo within 24 h, set admin; shows job progress via the sync chip. Design and owner verdict (variant A, plus the header admin menu with hover) are in `docs/design/players-page-design.md`; follow it, do not re-open the variants.
+Acceptance: add, remove, undo and admin change work from the UI with no file edit; invalid input is rejected with a message; the header avatar is the admin menu per the design doc (hover and click, no title tooltip, follows the DB admin); e2e flow added (extends UF-1/UF-4).
 Blockers: V3.
 
 ### V5 K/D with weapon column (`feat`)
