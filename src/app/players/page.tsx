@@ -7,6 +7,8 @@ import { getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { players } from "@/db/schema"
 import { currentTimeMs } from "@/lib/directory"
+import { VariantSwitcher } from "@/components/dev/variant-switcher"
+import { parseVariant } from "@/components/dev/variants"
 import { PlayerEditor, type PlayerRowData } from "./player-editor"
 
 const MINUTE_MS = 60_000
@@ -24,7 +26,7 @@ function sampleRows(nowMs: number): PlayerRowData[] {
 }
 
 async function PlayerList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { act: rawAct, mode: rawMode, empty } = await searchParams
+  const { act: rawAct, mode: rawMode, empty, variant } = await searchParams
   await connection() // request-time read: no build-time DB dependence
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
@@ -51,7 +53,7 @@ async function PlayerList({ searchParams }: { searchParams: Promise<Record<strin
   // `?empty=1` reaches the empty state; dev only
   const showEmpty = process.env.NODE_ENV !== "production" && empty === "1"
   const seedRows = showEmpty ? [] : [...realRows, ...sampleRows(nowMs)]
-  return <PlayerEditor seedRows={seedRows} nowMs={nowMs} carriedQuery={carriedParams.toString()} />
+  return <PlayerEditor seedRows={seedRows} nowMs={nowMs} carriedQuery={carriedParams.toString()} variant={parseVariant(variant)} />
 }
 
 export default function PlayersPage({ searchParams }: PageProps<"/players">) {
@@ -60,6 +62,9 @@ export default function PlayersPage({ searchParams }: PageProps<"/players">) {
       <h1 className="font-display text-2xl font-semibold uppercase tracking-wider">Players</h1>
       <Suspense fallback={<LoadingBox className="mt-4 h-64" />}>
         <PlayerList searchParams={searchParams} />
+      </Suspense>
+      <Suspense>
+        <VariantSwitcher />
       </Suspense>
     </div>
   )

@@ -3,8 +3,12 @@
 import { useEffect, useRef, useState } from "react"
 import { EmptyBox } from "@/components/layout/state-box"
 import { currentTimeMs } from "@/lib/directory"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { AddPlayerForm, REGIONS } from "./add-player-form"
+import { PlayerCard } from "./player-card"
 import { PlayerRow } from "./player-row"
+import { PlayerTableRow } from "./player-table-row"
 
 export type PlayerRowData = {
   id: string
@@ -39,10 +43,11 @@ function sortRows(rows: PlayerRowData[]) {
 }
 
 // ponytail: all mutations are in-memory stubs until the write API (#136/#137) exists; swap for server actions then.
-export function PlayerEditor({ seedRows, nowMs, carriedQuery }: { seedRows: PlayerRowData[]; nowMs: number; carriedQuery: string }) {
+export function PlayerEditor({ seedRows, nowMs, carriedQuery, variant }: { seedRows: PlayerRowData[]; nowMs: number; carriedQuery: string; variant: string }) {
   const [rows, setRows] = useState(seedRows)
   const [clockMs, setClockMs] = useState(nowMs)
   const [announcement, setAnnouncement] = useState("")
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
   const nextId = useRef(0)
 
   useEffect(() => {
@@ -114,13 +119,108 @@ export function PlayerEditor({ seedRows, nowMs, carriedQuery }: { seedRows: Play
   const backfillingCount = rows.filter((row) => row.status === "backfilling").length
   const trackedRows = rows.filter(isTracked)
 
+  const rowProps = (row: PlayerRowData) => ({
+    row,
+    nowMs: clockMs,
+    carriedQuery,
+    otherTrackedCount: trackedRows.filter((trackedRow) => trackedRow.id !== row.id).length,
+    onMakeAdmin: () => makeAdmin(row),
+    onRemove: () => removePlayer(row),
+    onUndo: () => undoRemove(row),
+    onDismiss: () => dismissRow(row.id),
+  })
+  const sortedRows = sortRows(rows)
+  const summary = (
+    <p className="text-sm text-muted-foreground">
+      {trackedCount} Tracked {trackedCount === 1 ? "Player" : "Players"}
+      {backfillingCount > 0 && ` · ${backfillingCount} backfilling`}
+    </p>
+  )
+  const liveRegion = <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
+  const listHeading = (
+    <h2 id="list-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Tracked players</h2>
+  )
+
+  if (variant === "B") {
+    return (
+      <>
+        <div className="mb-4">{summary}</div>
+        {liveRegion}
+        <div className="space-y-6">
+          <section aria-labelledby="add-heading">
+            <AddPlayerForm onAdd={addPlayer} layout="bar" />
+          </section>
+          <section aria-labelledby="list-heading">
+            <div className="mb-3 flex items-center justify-between">
+              {listHeading}
+              <span className="font-mono text-xs text-muted-foreground">{trackedCount}</span>
+            </div>
+            {rows.length === 0 ? (
+              <EmptyBox message="No Tracked Player yet" hint="Add a Riot ID above. The first player you add becomes the admin." />
+            ) : (
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {sortedRows.map((row) => <PlayerCard key={row.id} {...rowProps(row)} />)}
+              </ul>
+            )}
+          </section>
+        </div>
+      </>
+    )
+  }
+
+  if (variant === "C") {
+    return (
+      <>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          {summary}
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger render={<Button />}>Add player</DialogTrigger>
+            <DialogContent>
+              <DialogTitle className="font-display text-lg font-semibold uppercase tracking-wider">Add a player</DialogTitle>
+              <DialogDescription className="mb-4 text-sm text-muted-foreground">Track another player and backfill their Matches.</DialogDescription>
+              <AddPlayerForm onAdd={addPlayer} layout="dialog" onAdded={() => setIsDialogOpen(false)} />
+            </DialogContent>
+          </Dialog>
+        </div>
+        {liveRegion}
+        <section aria-labelledby="list-heading">
+          {rows.length === 0 ? (
+            <>
+              <div className="mb-3">{listHeading}</div>
+              <EmptyBox message="No Tracked Player yet" hint="Use Add player above. The first player you add becomes the admin." />
+            </>
+          ) : (
+            <div className="overflow-hidden rounded-lg border border-border bg-card">
+              <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+                {listHeading}
+                <span className="font-mono text-xs text-muted-foreground">{trackedCount}</span>
+              </div>
+              <div className="max-h-[calc(100vh-16rem)] overflow-auto">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 z-10 bg-card text-left text-[11px] uppercase tracking-wider text-muted-foreground shadow-[0_1px_0_var(--border)]">
+                    <tr>
+                      <th scope="col" className="px-4 py-2 font-normal">Player</th>
+                      <th scope="col" className="px-4 py-2 font-normal">Region</th>
+                      <th scope="col" className="px-4 py-2 font-normal">Status</th>
+                      <th scope="col" className="px-4 py-2 text-right font-normal">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {sortedRows.map((row) => <PlayerTableRow key={row.id} {...rowProps(row)} />)}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </section>
+      </>
+    )
+  }
+
   return (
     <>
-      <p className="mb-4 text-sm text-muted-foreground">
-        {trackedCount} Tracked {trackedCount === 1 ? "Player" : "Players"}
-        {backfillingCount > 0 && ` · ${backfillingCount} backfilling`}
-      </p>
-      <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
+      <div className="mb-4">{summary}</div>
+      {liveRegion}
       <div className="space-y-6 lg:grid lg:grid-cols-[20rem_1fr] lg:items-start lg:gap-6 lg:space-y-0">
         <section aria-labelledby="add-heading">
           <AddPlayerForm onAdd={addPlayer} />
