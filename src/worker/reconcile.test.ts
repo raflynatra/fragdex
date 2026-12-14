@@ -178,3 +178,15 @@ describe("importTrackedPlayersIfEmpty", () => {
     logError.mockRestore()
   })
 })
+
+describe("importTrackedPlayersIfEmpty with players present", () => {
+  it("clears a stale error banner", async () => {
+    const { db, filePath, henrik } = setup({ ana: "puuid-1" })
+    writeFileSync(filePath, configFile(["ana#1"]))
+    await reconcileConfig(db, henrik, filePath)
+    configStatus.error = "tracked-players.json is invalid"
+    expect(await importTrackedPlayersIfEmpty(db, henrik, filePath)).toBe(true)
+    expect(configStatus.error).toBeNull()
+    expect(readConfigError()).toBeNull()
+  })
+})

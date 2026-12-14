@@ -36,7 +36,12 @@ export async function reconcileConfig(db: Database, henrik: HenrikClient, filePa
  * do; false while the import still has to be retried (invalid file, or no player resolved).
  */
 export async function importTrackedPlayersIfEmpty(db: Database, henrik: HenrikClient, filePath: string = configPath(), now: () => number = Date.now) {
-  if (db.select().from(players).get()) return true
+  if (db.select().from(players).get()) {
+    // The database owns the list now: an old invalid-file / nothing-resolved banner no longer applies.
+    configStatus.error = null
+    writeConfigStatus(configStatus)
+    return true
+  }
   if (!existsSync(filePath)) {
     writeConfigStatus(configStatus)
     return true

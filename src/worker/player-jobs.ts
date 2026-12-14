@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm"
 import { writeConfigStatus } from "@/config/config-status"
+import { regionSchema, riotIdSchema } from "@/config/tracked-players"
 import { players, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import type { Database } from "./normalize/raw-store"
@@ -51,10 +52,16 @@ export async function runPlayerJob(db: Database, henrik: HenrikClient, jobId: nu
   const job = db.select().from(syncJobs).where(eq(syncJobs.id, jobId)).get()!
   try {
     if (job.kind === "add_player") {
-      if (!job.payload) throw new Error("add_player job has no Riot ID")
-      await addPlayer(db, henrik, job.payload.riotId, job.payload.region, now)
-    } else if (job.kind === "remove_player") removePlayer(db, job.puuid ?? "", now)
-    else setAdmin(db, job.puuid ?? "")
+      const riotId = riotIdSchema.safeParse(job.payload?.riotId)
+      const region = regionSchema.safeParse(job.payload?.region)
+      if (!riotId.success) throw new Error("add_player job has an invalid Riot ID (expected Name#Tag)")
+      if (!region.success) throw new Error("add_player job has an invalid region")
+      await addPlayer(db, henrik, riotId.data, region.data, now)
+    } else {
+      if (!job.puuid) throw new Error(`${job.kind} job has no puuid`)
+      if (job.kind === "remove_player") removePlayer(db, job.puuid, now)
+      else setAdmin(db, job.puuid)
+    }
     db.update(syncJobs).set({ status: "done", finishedAt: now() }).where(eq(syncJobs.id, jobId)).run()
   } catch (error) {
     db.update(syncJobs).set({ status: "failed", error: error instanceof Error ? error.message : String(error), finishedAt: now() }).where(eq(syncJobs.id, jobId)).run()

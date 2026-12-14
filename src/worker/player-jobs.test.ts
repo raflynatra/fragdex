@@ -5,7 +5,7 @@ import { playerAliases, players, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { enqueuePurgesDue, REMOVAL_GRACE_MS } from "./purge"
 import { configStatus } from "./reconcile"
-import { processNextJob } from "./sync"
+import { processNextJob, startWorkerLoop } from "./sync"
 
 const puuidsByName: Record<string, string> = { ana: "puuid-ana", bob: "puuid-bob" }
 
@@ -135,5 +135,53 @@ describe("set_admin", () => {
     await runAll(context)
     expect(context.db.select().from(players).all().map((player) => [player.puuid, player.isAdmin])).toEqual([["puuid-ana", false], ["puuid-bob", true]])
     expect(jobStatuses(context, "set_admin")).toEqual(["done", "failed"])
+  })
+})
+
+describe("payload validation and restart recovery", () => {
+  const insertJob = (context: Context, values: Partial<typeof syncJobs.$inferInsert>) =>
+    context.db.insert(syncJobs).values({ kind: "add_player", status: "pending", createdAt: 0, ...values }).run()
+
+  it("fails a bad Riot ID, a bad region or a missing puuid without calling the API", async () => {
+    const context = setup()
+    insertJob(context, { payload: { riotId: "no-tag", region: "ap" } })
+    insertJob(context, { payload: { riotId: "ana#1", region: "mars" }, createdAt: 1 })
+    insertJob(context, { kind: "remove_player", createdAt: 2 })
+    insertJob(context, { kind: "set_admin", createdAt: 3 })
+    await runAll(context)
+    expect(context.getAccount).not.toHaveBeenCalled()
+    const jobs = context.db.select().from(syncJobs).all()
+    expect(jobs.map((job) => job.status)).toEqual(["failed", "failed", "failed", "failed"])
+    expect(jobs.map((job) => job.error)).toEqual([
+      "add_player job has an invalid Riot ID (expected Name#Tag)",
+      "add_player job has an invalid region",
+      "remove_player job has no puuid",
+      "set_admin job has no puuid",
+    ])
+  })
+
+  it("a player job left running at restart is reset to pending and then completes", async () => {
+    const context = setup()
+    insertJob(context, { payload: { riotId: "ana#1", region: "ap" }, status: "running" })
+    const stop = startWorkerLoop(context.db, context.henrik, { pollMs: 1_000_000, intervalMs: 1_000_000 })
+    stop()
+    expect(jobStatuses(context, "add_player")).toEqual(["pending"])
+    await runAll(context)
+    expect(jobStatuses(context, "add_player")).toEqual(["done"])
+  })
+
+  it("an unresolvable re-add of an expired removed player leaves its data intact", async () => {
+    const context = setup()
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    queueAdd(context, "ana#1")
+    queueAdd(context, "bob#1", 1)
+    await runAll(context)
+    queueRemove(context, "puuid-bob", 100)
+    await runAll(context, () => 100)
+    context.getAccount.mockRejectedValueOnce(new Error("api down"))
+    queueAdd(context, "bob#1", 200)
+    await runAll(context, () => 100 + REMOVAL_GRACE_MS)
+    expect(context.db.select().from(players).where(eq(players.puuid, "puuid-bob")).get()).toMatchObject({ status: "removed", removedAt: 100 })
+    expect(context.db.select().from(playerAliases).where(eq(playerAliases.puuid, "puuid-bob")).all()).toHaveLength(1)
   })
 })
