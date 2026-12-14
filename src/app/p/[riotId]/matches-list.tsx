@@ -44,23 +44,23 @@ function StatColumn({ value, label }: { value: string; label: string }) {
   )
 }
 
-function MatchRow({ match, query }: { match: MatchRowView; query: string }) {
+export function MatchRow({ match, query, hideMap = false }: { match: MatchRowView; query: string; hideMap?: boolean }) {
   const style = resultStyle[match.result]
   const params = new URLSearchParams(query.replace(/^\?/, ""))
   return (
     <li className="relative flex items-center gap-3 overflow-hidden rounded-lg border border-border bg-card p-3 pl-4">
       <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", style.stripe)} />
-      <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-md bg-muted">
+      {!hideMap && <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-md bg-muted">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {match.mapImageUrl && <img src={match.mapImageUrl} alt="" className="h-full w-full object-cover" />}
         <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1.5 pb-0.5 pt-3 font-display text-[10px] font-bold uppercase tracking-wider text-white">{match.mapName}</span>
-      </div>
+      </div>}
       <AgentIcon iconUrl={match.agentIconUrl} name={match.agentName} />
       <div className="min-w-0 flex-1 font-display font-semibold">
         <Link href={carryParams(`/m/${encodeURIComponent(match.matchId)}`, params)} className="rounded-md uppercase outline-none before:absolute before:inset-0 hover:underline focus-visible:ring-2 focus-visible:ring-ring">
           <span className={style.text}>{style.label}</span>
         </Link>
-        <p className="font-mono text-xs font-normal text-muted-foreground">{match.roundsWon} : {match.roundsLost}</p>
+        <p className="whitespace-nowrap font-mono text-xs font-normal text-muted-foreground">{match.roundsWon} : {match.roundsLost}</p>
       </div>
       <div className="hidden w-32 text-center sm:block" aria-label="Kills, deaths, assists">
         <p className="font-mono text-sm font-semibold">{match.kills} / <span className="text-loss">{match.deaths}</span> / {match.assists}</p>

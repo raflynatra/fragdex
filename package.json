@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:perf": "vitest run --config vitest.perf.config.ts",
     "test:e2e": "playwright test",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node -e \"require('fs').mkdirSync('data',{recursive:true})\" && drizzle-kit migrate",
     "db:seed": "tsx --tsconfig tsconfig.json scripts/seed-fixture-db.ts"
   },
   "dependencies": {

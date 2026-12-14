@@ -85,7 +85,7 @@ Composed from the artifacts above; no new decisions. Files moved, not rewritten:
 | M-5 | **RESOLVED 2026-11-27:** one shared empty / loading / error pattern, plain tone (`ui-specifications.md`) | All pages |
 | M-6 | Custom-game queue id; timer-expiry round result value | Stats exclusions, Rounds tab |
 | M-7 | **RESOLVED 2026-11-27:** peak tier in that Act, labelled "Peak · {Act}" | Profile, Home |
-| M-8 | **RESOLVED 2026-11-27:** "K/D with weapon" column dropped | Weapons tab |
+| M-8 | **RESOLVED 2026-11-27:** "K/D with weapon" column dropped; **reversed by v1.1 (#138):** column added | Weapons tab |
 | M-9 | Mode select options (which queue ids are listed, labels) | App shell |
 | M-10 | How far back the v4 match list pages | Backfill expectations |
 

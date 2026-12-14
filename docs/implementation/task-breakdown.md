@@ -43,7 +43,7 @@ Each module of `docs/implementation/implementation-plan.md` split into tasks sma
 - [ ] T5.4 First Bloods / First Deaths, multi-kills, Clutches won (ceremony)
 - [ ] T5.5 Clutches played (kill timeline)
 - [ ] T5.6 KAST, 3 s trade window [A-2]
-- [ ] T5.7 Agent, map (attack/defense), weapon stats (`type == "Weapon"`, longest kill); no K/D with weapon [M-8]
+- [ ] T5.7 Agent, map (attack/defense), weapon stats (`type == "Weapon"`, longest kill); no K/D with weapon [M-8, reversed by v1.1 #138: K/D column added]
 - [ ] T5.8 Played Together, Stacks (Party), Head-to-Head
 - [ ] T5.9 Squad Standing (≥ 10 Matches), Awards, Squad MVP — ⛔ tie rule [F09]
 - [ ] T5.10 Records; RR-based ones only over Matches with RR data, labelled "since tracking began" [C-7]

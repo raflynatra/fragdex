@@ -1,7 +1,7 @@
 import type { ProfileWeapon } from "@/db/profile-weapons"
-import { formatPercent } from "@/lib/format-stat"
+import { formatKd, formatPercent } from "@/lib/format-stat"
 
-/** Weapons tab: one row per weapon, most kills first, with a share bar of the player's weapon kills. No HS% or K/D (owner decision M-8). */
+/** Weapons tab: one row per weapon, most kills first, with a share bar of the player's weapon kills. K/D with the weapon (kills / deaths to it; v1.1 #138). No HS%. */
 export function WeaponsTable({ weapons }: { weapons: ProfileWeapon[] }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
@@ -12,6 +12,7 @@ export function WeaponsTable({ weapons }: { weapons: ProfileWeapon[] }) {
             <th scope="col" className="p-3 text-left font-medium">Kills</th>
             <th scope="col" className="p-3 font-medium">Share</th>
             <th scope="col" className="p-3 font-medium">Longest kill</th>
+            <th scope="col" className="p-3 font-medium">K/D</th>
           </tr>
         </thead>
         <tbody>
@@ -37,6 +38,7 @@ export function WeaponsTable({ weapons }: { weapons: ProfileWeapon[] }) {
               </td>
               <td className="p-3">{formatPercent(weapon.share)}</td>
               <td className="p-3">{weapon.longestKillM === null ? "" : `${weapon.longestKillM.toFixed(1)} m`}</td>
+              <td className="p-3">{formatKd(weapon.kd)}</td>
             </tr>
           ))}
         </tbody>
