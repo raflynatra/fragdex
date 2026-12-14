@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs"
 import { z } from "zod"
 
 // Format: docs/api/api-contracts.md section 3.1.
-const regionSchema = z.enum(["ap", "eu", "na", "kr", "latam", "br"])
-const riotIdSchema = z.string().refine((riotId) => riotId.split("#").length === 2 && riotId.split("#").every(Boolean), "riotId must contain exactly one #")
+export const regionSchema = z.enum(["ap", "eu", "na", "kr", "latam", "br"])
+export const riotIdSchema = z.string().refine((riotId) => riotId.split("#").length === 2 && riotId.split("#").every(Boolean), "riotId must contain exactly one #")
 
 export const trackedPlayersConfigSchema = z
   .object({

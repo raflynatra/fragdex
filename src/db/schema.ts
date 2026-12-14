@@ -228,8 +228,10 @@ export const syncJobs = sqliteTable(
   "sync_jobs",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    kind: text("kind", { enum: ["sync", "backfill", "purge"] }).notNull(),
-    puuid: text("puuid"),
+    kind: text("kind", { enum: ["sync", "backfill", "purge", "add_player", "remove_player", "set_admin"] }).notNull(),
+    puuid: text("puuid"), // target of remove_player / set_admin
+    // add_player: the Riot ID and region to resolve (ADR 005).
+    payload: text("payload", { mode: "json" }).$type<{ riotId: string; region: string } | null>(),
     status: text("status", { enum: ["pending", "running", "done", "failed"] })
       .notNull()
       .default("pending"),

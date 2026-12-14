@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test"
 import { eq, inArray, count } from "drizzle-orm"
 import { matches, playerAliases, players, syncJobs } from "@/db/schema"
 import {
-  ADMIN_RIOT_ID, CONFIG_STATUS_PATH, createWorkerHarness, FRIEND_RIOT_ID, findJob, findPlayer, readDatabase,
+  ADMIN_RIOT_ID, CONFIG_STATUS_PATH, createWorkerHarness, FRIEND_RIOT_ID, findJob, findPlayer, queueAddPlayer, queueRemovePlayer, readDatabase,
   RENAMED_ADMIN_RIOT_ID, resetPlayersToSeed, startFakeHenrik, UNKNOWN_RIOT_ID, type FakeHenrik,
 } from "./harness"
 
@@ -49,10 +49,8 @@ const waitFor = (description: string, condition: () => unknown) => expect.poll(c
 /** No job is queued or running, so nothing is about to call the stub. */
 const jobsAreIdle = () => readDatabase((db) => db.select().from(syncJobs).where(inArray(syncJobs.status, ["pending", "running"])).all().length === 0)
 
-async function startWorkerWith(riotIds: string[]) {
-  worker().writeConfig(riotIds)
-  worker().start()
-}
+/** The seeded DB already holds the admin, so the worker ignores the config file; every later change is a queued job. */
+const startWorker = () => worker().start()
 
 /** Re-reads the page until `check` passes (the worker writes the DB behind the page; no wait for the 10 s live refresh). */
 async function reloadUntil(page: Page, check: () => Promise<void>) {
@@ -64,14 +62,14 @@ async function reloadUntil(page: Page, check: () => Promise<void>) {
 
 test.describe("UF-1 admin adds a friend", () => {
   test("new Riot ID: Player created, Backfill runs, card appears on Home", async ({ page }) => {
-    await startWorkerWith([ADMIN_RIOT_ID])
+    startWorker()
     await waitFor("first sync done", () => jobsAreIdle() && readDatabase((db) => db.select().from(syncJobs).all().length > 0)).toBe(true)
 
     await page.goto("/")
     await expect(page.getByText("1 Tracked Player", { exact: false }).first()).toBeVisible()
     await expect(page.locator(friendCardLink)).toHaveCount(0)
 
-    worker().writeConfig([ADMIN_RIOT_ID, FRIEND_RIOT_ID]) // the worker sees the file change
+    queueAddPlayer(FRIEND_RIOT_ID)
     await waitFor("friend created", () => findPlayer(henrik.friendPuuid)?.riotId).toBe(FRIEND_RIOT_ID)
     await waitFor("friend Backfill done", () => findJob("backfill", henrik.friendPuuid, "done")).toBeTruthy()
     expect(findPlayer(henrik.friendPuuid)?.backfillDoneAt).not.toBeNull()
@@ -86,7 +84,9 @@ test.describe("UF-1 admin adds a friend", () => {
   })
 
   test("unresolvable Riot ID: nothing changes", async ({ page }) => {
-    await startWorkerWith([ADMIN_RIOT_ID, UNKNOWN_RIOT_ID])
+    startWorker()
+    await waitFor("first sync done", () => jobsAreIdle() && readDatabase((db) => db.select().from(syncJobs).all().length > 0)).toBe(true)
+    queueAddPlayer(UNKNOWN_RIOT_ID)
     await waitFor("unresolved Riot ID recorded", () => { try { return JSON.parse(readFileSync(CONFIG_STATUS_PATH, "utf8")).unresolvedRiotIds } catch { return null } })
       .toEqual([UNKNOWN_RIOT_ID])
     expect(henrik.requestsMatching("ghost")).toHaveLength(1)
@@ -99,11 +99,12 @@ test.describe("UF-1 admin adds a friend", () => {
     await page.goto("/")
     await expect(page.getByText("1 Tracked Player", { exact: false }).first()).toBeVisible()
 
-    // UF-1: the sync popover warns about the unresolved Riot ID, and the warning clears once it is removed from the config
+    // UF-1: the sync popover warns about the unresolved Riot ID, and the warning clears once a later add of it succeeds
     await page.getByRole("button", { name: /synced|not synced/ }).click()
     const warning = page.getByRole("group", { name: "Unresolved Riot IDs" })
     await expect(warning).toContainText(UNKNOWN_RIOT_ID)
-    worker().writeConfig([ADMIN_RIOT_ID])
+    henrik.makeResolvable(UNKNOWN_RIOT_ID)
+    queueAddPlayer(UNKNOWN_RIOT_ID)
     await waitFor("unresolved Riot ID cleared", () => { try { return JSON.parse(readFileSync(CONFIG_STATUS_PATH, "utf8")).unresolvedRiotIds } catch { return null } }).toEqual([])
     await page.reload()
     await page.getByRole("button", { name: /synced|not synced/ }).click()
@@ -113,7 +114,8 @@ test.describe("UF-1 admin adds a friend", () => {
 
   test("known PUUID under a new Riot ID: rename keeps history and the old alias", async ({ page }) => {
     const adminPuuid = readDatabase((db) => db.select().from(players).get()!.puuid)
-    await startWorkerWith([RENAMED_ADMIN_RIOT_ID])
+    startWorker()
+    queueAddPlayer(RENAMED_ADMIN_RIOT_ID)
     await waitFor("player renamed", () => findPlayer(adminPuuid)?.riotId).toBe(RENAMED_ADMIN_RIOT_ID)
     const aliasRiotIds = readDatabase((db) => db.select().from(playerAliases).where(eq(playerAliases.puuid, adminPuuid)).all().map((alias) => alias.riotId))
     expect(aliasRiotIds).toEqual(expect.arrayContaining([ADMIN_RIOT_ID.toLowerCase(), RENAMED_ADMIN_RIOT_ID.toLowerCase()]))
@@ -130,7 +132,8 @@ test.describe("UF-1 admin adds a friend", () => {
 test.describe("UF-4 player removal and undo", () => {
   /** Worker running with the admin and the friend, friend Backfill finished and nothing else queued. */
   async function startWithFriendBackfilled() {
-    await startWorkerWith([ADMIN_RIOT_ID, FRIEND_RIOT_ID])
+    startWorker()
+    queueAddPlayer(FRIEND_RIOT_ID)
     await waitFor("friend Backfill done", () => findJob("backfill", henrik.friendPuuid, "done")).toBeTruthy()
     await waitFor("jobs idle", jobsAreIdle).toBe(true)
   }
@@ -140,7 +143,7 @@ test.describe("UF-4 player removal and undo", () => {
     await page.goto("/")
     await expect(page.locator(friendCardLink).first()).toBeVisible()
 
-    worker().writeConfig([ADMIN_RIOT_ID])
+    queueRemovePlayer(henrik.friendPuuid)
     await waitFor("friend removed", () => findPlayer(henrik.friendPuuid)?.status).toBe("removed")
     expect(findPlayer(henrik.friendPuuid)?.removedAt).not.toBeNull()
     await reloadUntil(page, async () => {
@@ -150,7 +153,7 @@ test.describe("UF-4 player removal and undo", () => {
     expect((await page.goto("/p/player4-1004/overview"))?.status()).toBe(404) // gone from the pages, not only Home
 
     henrik.clear()
-    worker().writeConfig([ADMIN_RIOT_ID, FRIEND_RIOT_ID]) // undo
+    queueAddPlayer(FRIEND_RIOT_ID) // undo
     await waitFor("friend active again", () => findPlayer(henrik.friendPuuid)?.status).toBe("active")
     expect(findPlayer(henrik.friendPuuid)?.removedAt).toBeNull()
     await waitFor("jobs idle", jobsAreIdle).toBe(true)
@@ -162,7 +165,7 @@ test.describe("UF-4 player removal and undo", () => {
 
   test("after the 24 h mark the player is purged; shared Matches survive for the remaining friend", async ({ page }) => {
     await startWithFriendBackfilled()
-    worker().writeConfig([ADMIN_RIOT_ID])
+    queueRemovePlayer(henrik.friendPuuid)
     await waitFor("friend removed", () => findPlayer(henrik.friendPuuid)?.status).toBe("removed")
     await waitFor("jobs idle", jobsAreIdle).toBe(true)
     const matchCountBefore = readDatabase((db) => db.select({ total: count() }).from(matches).get()!.total)
