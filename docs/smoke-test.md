@@ -8,16 +8,18 @@ Where the docs leave something unspecified, the step says "Not specified; note w
 
 - [ ] Node.js 22 or newer: `node --version`.
 - [ ] `npm install` done, and `.env.local` in the repo root contains `HENRIKDEV_API_KEY=<your key>` (see [README](../README.md#setup)).
-- [ ] `tracked-players.json` exists with your real players (copy `tracked-players.example.json`; format in the README). Use at least 2 players, ideally one pair that has played together (needed for shared Matches and Squad). `admin` is one of them.
+- [ ] No file to edit: you add the players in the app in section 1 (**Manage players**, see the README). Plan at least 2 players, ideally one pair that has played together (needed for shared Matches and Squad). The first one you add becomes the admin.
 - [ ] Use a throwaway database and status file so your real data is untouched. Set these in the shell you start the app from (a shell value wins over `.env.local`; make sure `.env.local` does not set the same variables):
   - bash: `export FRAGDEX_DB_PATH=data/smoke.db FRAGDEX_CONFIG_STATUS_PATH=data/smoke-config-status.json`
   - PowerShell: `$env:FRAGDEX_DB_PATH="data/smoke.db"; $env:FRAGDEX_CONFIG_STATUS_PATH="data/smoke-config-status.json"`
 - [ ] `npm run build`, then `npm start` (web app and worker together). Open <http://localhost:3000>.
-- [ ] Expected: the terminal shows `[worker] running: Sync at start, every 30 min and on queued jobs` and no `[worker] fatal:` line. (A missing or invalid `tracked-players.json` makes the worker exit with `[worker] fatal:` naming the file; a missing key shows as a "Setup problem" banner. Both come from the code; fix and restart.)
+- [ ] Expected: the terminal shows `[worker] running: Sync at start, every 30 min and on queued jobs` and no `[worker] fatal:` line. (A missing API key shows as a "Setup problem" banner; fix `.env.local` and restart.)
 
 Inspecting data: the repo has no query command. The app itself shows job progress: open the sync chip in the header (it lists recent jobs, a "Sync now" button and any unresolved Riot IDs). For row counts, the `sqlite3` CLI works on `data/smoke.db` if you have it installed (not a repo dependency, optional). Tables: `players`, `player_aliases`, `raw_matches`, `matches`, `match_players`, `mmr_history`, `sync_jobs`. The step expectations below can all be checked in the UI without it.
 
 ## 1. First Sync and Backfill
+
+- [ ] On the empty database, Home shows "No Tracked Player yet" with a hint to use the admin menu. The header avatar shows "A"; open it (hover or click) and choose **Manage players**. Add your players one by one (Riot ID + region), as in section 5.
 
 Source: F02, `src/worker/sync.ts`.
 
@@ -55,27 +57,27 @@ You cannot force a 429 on demand. The first Backfill of several players is the l
 
 Source: UF-1, `registerConfigPlayers`.
 
-- [ ] Add a player with a misspelled Riot ID to `tracked-players.json` (e.g. your own name with a wrong tag), save. The worker re-reads the file on change; no restart.
-- [ ] Expected: the worker logs `[worker] could not resolve <riotId>, keeping the known player: ...`. The sync chip popover shows "Could not find these Riot IDs. Check the spelling in tracked-players.json:" with that ID. Nothing else changes: existing players stay, no new player row, no job for it.
+- [ ] In **Manage players**, add a player with a misspelled Riot ID (e.g. your own name with a wrong tag). Expected: the row shows "Looking up…", then turns into an error row "Could not find <riotId> in <REGION>. Nothing was changed." with a Dismiss button.
+- [ ] Expected: the worker logs `[worker] could not resolve <riotId>, keeping the known player: ...`. The sync chip popover shows "Could not find these Riot IDs. Check the spelling in Manage players (admin menu, top right):" with that ID. Nothing else changes: existing players stay, no new player row.
+- [ ] Also try the form validation: an empty field and `nope` are rejected with a message before anything is queued.
 - [ ] Expected: while any Riot ID is unresolved, nobody is removed (a lookup problem never removes a player). Remove a different, valid player from the file at the same time only if you want to confirm this; otherwise skip.
-- [ ] Fix the Riot ID: the warning goes away on the next reconcile (file change, or within 30 min) and the player is added (section 5).
-- [ ] Break the file itself (invalid JSON, or an `admin` that is not in `players`) and save. Expected: the previous list keeps working, the log shows `[worker] config reconcile failed, keeping the previous Tracked Players:`, and a `Setup problem: ...` banner shows. Revert it and the banner clears.
+- [ ] Add the corrected Riot ID: the warning goes away once it resolves and the player is added (section 5).
 
 ## 5. Adding a player
 
 Source: UF-1, F02.
 
-- [ ] Add a new, valid player (with `region`) to `tracked-players.json` and save.
-- [ ] Expected: within a moment a `players` row and a Backfill job appear; the sync chip shows Backfill progress; the player's card appears on Home. Matches already stored from a friend are not fetched again (a Match is stored once).
+- [ ] In **Manage players**, add a new, valid player (Riot ID and region) and press Add player.
+- [ ] Expected: the row shows "Looking up…", then "Backfill queued" / "Backfilling · N saved"; a `players` row and a Backfill job appear; the sync chip shows Backfill progress; the player's card appears on Home. Matches already stored from a friend are not fetched again (a Match is stored once).
 - [ ] Rename check (optional, if you have an account that changed its Riot ID): the same PUUID under a new Riot ID keeps its row and Matches; the old Riot ID becomes an alias. Not specified how the UI shows the old name; note what you see.
 
 ## 6. Removing a Tracked Player and the 24 h undo
 
 Source: F03, UF-4, `src/worker/purge.ts`. Use a player who shares at least one Match with another tracked player.
 
-- [ ] Delete that player from `tracked-players.json` and save (do not delete `admin`; the file must stay valid).
-- [ ] Expected, within one config reload: the player is gone from Home, Squad, Compare and the header lists at once. `select riot_id,status,removed_at from players;` shows `removed` with a timestamp. Their data is still in the database. No new jobs for them.
-- [ ] Undo: put the same entry back within 24 h. Expected: status `active`, `removed_at` empty, all their stats are back, and no HenrikDev call is made for them (no new account lookup or refetch; only a Backfill if theirs never finished).
+- [ ] In **Manage players**, press Remove on that player and confirm. Also check that the admin cannot be removed while others remain (the popover says to make another player admin first), and that Make admin moves the ring, the Admin pill and the header avatar.
+- [ ] Expected: the row shows "Removed · 23h 59m left to undo" with an Undo button (focus moves to it), and the player is gone from Home, Squad, Compare and the header lists at once. `select riot_id,status,removed_at from players;` shows `removed` with a timestamp. Their data is still in the database. No new jobs for them.
+- [ ] Undo: press Undo within 24 h. Expected: status `active`, `removed_at` empty, all their stats are back, and no HenrikDev call is made for them (no new account lookup or refetch; only a Backfill if theirs never finished).
 - [ ] Remove again. To avoid waiting 24 h, age the removal in the throwaway database while the worker is running: `sqlite3 data/smoke.db "update players set removed_at = removed_at - 90000000 where status='removed';"` (25 h in ms). Alternatively wait 24 h with the worker running or restart it after 24 h.
 - [ ] Expected after the next purge check (worker start or the next 30-minute interval): a `purge` job ends `done`; the player row, aliases and `mmr_history` rows are gone; Matches only that player was in are gone; Matches shared with another tracked player still exist and still render on the Match page and in the other friend's profile.
 - [ ] Re-adding after the purge: the player registers as new (fresh lookup, new Backfill).

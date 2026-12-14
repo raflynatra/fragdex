@@ -11,7 +11,7 @@ Chosen designs for every page, with the prototype variant that defines the look.
 | Shell | every page | `home-chrome.tsx` | F05 |
 
 ## App shell
-Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · nav (Home · Squad; Matches/Agents removed for v1, C-5) · Mode select · Act select · sync chip (popover: recent jobs + "Sync now") · Admin avatar. Failure banner under the header only when a job failed. Tab title: "Fragdex · Valorant squad stats". Footer: Riot notice ("Fragdex isn't endorsed by Riot Games…") + "Data: HenrikDev · Assets: valorant-api.com".
+Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · nav (Home · Squad; Matches/Agents removed for v1, C-5) · Mode select · Act select · sync chip (popover: recent jobs + "Sync now") · Admin avatar (the admin menu: opens on hover and click, links to the admin profile and Players; the only way to reach Players, which is not in the nav). Failure banner under the header only when a job failed. Tab title: "Fragdex · Valorant squad stats". Footer: Riot notice ("Fragdex isn't endorsed by Riot Games…") + "Data: HenrikDev · Assets: valorant-api.com".
 
 ## Home — player directory
 - Title "The squad", subtitle "n Tracked Players · n played today".
@@ -41,6 +41,9 @@ Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · na
 - Scoreboard: "Your squad in this match" (+RR on the right) with one portrait card per Tracked Player (lobby position, crown if #1, 6 stats); then Your team / Enemy team tables (ACS, PS (Performance Score, "—" before 13.06), K, D, A, +/−, K/D, ADR, HS%, FB, FD, MK), Match MVP / Team MVP badges, Tracked rows tinted and linked.
 - Rounds: round strip (icon per end type, coloured by winner, "Swap" divider at 13), legend, selected Round card (result, side, plant info, score after, both buys, kill feed with time, killer → weapon art → victim). The prototype's headshot marker is dropped: the API has no per-kill headshot flag (`docs/api/api-findings.md`).
 - Economy: 4 tiles (Pistol/Eco/Half/Full won of played) + grouped bar chart of both Teams' loadout per Round (faded = lost).
+
+## Players (`/players`)
+Tracked Player editor: add form (Riot ID + region) on the left, list on the right with Make admin, Remove (confirm popover) and Undo (24 h). Full design: `docs/design/players-page-design.md`.
 
 ## Squad — hall of fame
 - Hero: "Squad MVP · {Act}", Admin-style portrait of the MVP, points and Awards held as amber chips, #2 and #3 chips, the points rule as small print.

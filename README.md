@@ -28,33 +28,15 @@ Optional environment variables (defaults shown):
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `FRAGDEX_DB_PATH` | `data/fragdex.db` | SQLite database file |
-| `FRAGDEX_CONFIG_PATH` | `tracked-players.json` | Tracked Players config file |
+| `FRAGDEX_CONFIG_PATH` | `tracked-players.json` | Optional one-time import file for an empty database |
 | `FRAGDEX_CONFIG_STATUS_PATH` | `data/config-status.json` | Config status file the worker writes for the web app |
 | `HENRIKDEV_BASE_URL` | HenrikDev's public API URL | Override the API base URL |
 
 ### Tracked Players
 
-Copy the example and edit it:
+Manage them in the app: open the avatar menu in the top right and choose **Manage players**. There you can add a player (Riot ID as `Name#Tag` plus region), remove one, undo a removal within 24 hours, and change the admin. Adding starts a Backfill; progress shows in the sync chip. The first player you add becomes the admin. There is no login: the app is meant for your own network only.
 
-```bash
-cp tracked-players.example.json tracked-players.json
-```
-
-```json
-{
-  "admin": "ExamplePlayer#0000",
-  "players": [
-    { "riotId": "ExamplePlayer#0000", "region": "ap" },
-    { "riotId": "AnotherExample#0001", "region": "ap" }
-  ]
-}
-```
-
-- `players` needs at least one entry; `riotId` is `Name#Tag` and must not repeat.
-- `region` is one of `ap`, `eu`, `na`, `kr`, `latam`, `br`.
-- `admin` must be one of the listed Riot IDs.
-
-The worker re-reads this file while running, so edits take effect without a restart. A bad edit keeps the previous list.
+Optional one-time import: on a database with no players, the worker reads `tracked-players.json` once (copy `tracked-players.example.json`, set `FRAGDEX_CONFIG_PATH` to use another path) and registers the players in it. After that the database owns the list and the file is never read or written again.
 
 ### Database
 
@@ -98,7 +80,7 @@ Then add this line to `.env.local` and run the app (`npm run dev`, or build and 
 FRAGDEX_DB_PATH=data/fragdex.fixture.db
 ```
 
-`db:seed` writes `data/fragdex.fixture.db` (or the path you pass: `npm run db:seed -- <path>`). It only rebuilds files it created itself and refuses to overwrite any other database (so don't point it at one made by `db:migrate`; use a separate path). The demo needs no `tracked-players.json`. If you run the worker against the demo database it will start syncing the Tracked Players from your config into it, so remove the line from `.env.local` to go back to your real data.
+`db:seed` writes `data/fragdex.fixture.db` (or the path you pass: `npm run db:seed -- <path>`). It only rebuilds files it created itself and refuses to overwrite any other database (so don't point it at one made by `db:migrate`; use a separate path). The demo needs no `tracked-players.json`. The demo database already holds its players, so the worker does not import any file into it; remove the line from `.env.local` to go back to your real data.
 
 ## Tests
 
