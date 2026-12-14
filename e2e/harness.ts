@@ -123,7 +123,7 @@ export function createWorkerHarness(henrikBaseUrl: string) {
 export function resetPlayersToSeed() {
   const { sqlite, db } = openDatabase(DATABASE_PATH)
   try {
-    const admin = db.select().from(players).where(eq(players.isAdmin, true)).all().find((player) => player.backfillDoneAt === FIXTURE_NOW)
+    const admin = db.select().from(players).all().find((player) => player.backfillDoneAt === FIXTURE_NOW) // the seeded admin, whoever holds the admin flag now
     if (!admin) throw new Error("e2e DB has no seeded admin")
     db.transaction((transaction) => {
       transaction.delete(syncJobs).run()
