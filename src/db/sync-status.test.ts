@@ -40,7 +40,7 @@ describe("getSyncStatus", () => {
     expect(status.activeJob?.kind).toBe("backfill")
     expect(status.lastSyncedAt).toBe(100)
     expect(status.failedJob).toBeNull()
-    expect(chipText(status.activeJob, status.lastSyncedAt, 0)).toBe("Backfill · 30 saved")
+    expect(chipText(status.activeJob, status.lastSyncedAt, 0)).toBe("Backfilling · 30 saved")
   })
 
   it("shows the failure only while the newest finished job failed", () => {
