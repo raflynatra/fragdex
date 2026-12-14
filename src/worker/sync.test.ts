@@ -313,6 +313,6 @@ describe("config", () => {
   })
 
   it("throws on a missing file", () => {
-    expect(() => loadTrackedPlayersConfig("does-not-exist.json")).toThrow(/does-not-exist\.json.*tracked-players\.example\.json/)
+    expect(() => loadTrackedPlayersConfig("does-not-exist.json")).toThrow(/does-not-exist\.json.*one-time import.*Manage players/)
   })
 })
