@@ -1,0 +1,139 @@
+import { eq } from "drizzle-orm"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { migrateDatabase, openDatabase } from "@/db/connection"
+import { playerAliases, players, syncJobs } from "@/db/schema"
+import type { HenrikClient } from "@/lib/henrikdev/client"
+import { enqueuePurgesDue, REMOVAL_GRACE_MS } from "./purge"
+import { configStatus } from "./reconcile"
+import { processNextJob } from "./sync"
+
+const puuidsByName: Record<string, string> = { ana: "puuid-ana", bob: "puuid-bob" }
+
+function setup() {
+  const { db } = openDatabase(":memory:")
+  migrateDatabase(db)
+  const getAccount = vi.fn(async (name: string) => {
+    if (!(name in puuidsByName)) throw new Error("account not found")
+    return { puuid: puuidsByName[name], region: "ap", name, tag: "1" }
+  })
+  return { db, getAccount, henrik: { getAccount } as unknown as HenrikClient }
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  configStatus.unresolvedRiotIds = []
+})
+
+type Context = ReturnType<typeof setup>
+const queueAdd = (context: Context, riotId: string, now = 0) =>
+  context.db.insert(syncJobs).values({ kind: "add_player", payload: { riotId, region: "ap" }, status: "pending", createdAt: now }).run()
+const queueRemove = (context: Context, puuid: string, now = 0) =>
+  context.db.insert(syncJobs).values({ kind: "remove_player", puuid, status: "pending", createdAt: now }).run()
+const runAll = async (context: Context, now = () => 0) => {
+  while (await processNextJob(context.db, context.henrik, now));
+}
+const jobStatuses = (context: Context, kind: "add_player" | "remove_player" | "set_admin") =>
+  context.db.select().from(syncJobs).where(eq(syncJobs.kind, kind)).all().map((job) => job.status)
+
+describe("add_player", () => {
+  it("resolves, registers (the first player becomes admin) and queues a Backfill", async () => {
+    const context = setup()
+    queueAdd(context, "ana#1")
+    queueAdd(context, "bob#1", 1)
+    await runAll(context)
+    expect(context.db.select().from(players).all().map((player) => [player.puuid, player.isAdmin])).toEqual([["puuid-ana", true], ["puuid-bob", false]])
+    expect(context.db.select().from(syncJobs).where(eq(syncJobs.kind, "backfill")).all()).toHaveLength(2)
+    expect(jobStatuses(context, "add_player")).toEqual(["done", "done"])
+  })
+
+  it("an unresolvable Riot ID changes nothing, fails the job and surfaces the warning; a later success clears it", async () => {
+    const context = setup()
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    queueAdd(context, "ghost#1")
+    await runAll(context)
+    expect(context.db.select().from(players).all()).toHaveLength(0)
+    expect(context.db.select().from(playerAliases).all()).toHaveLength(0)
+    expect(context.db.select().from(syncJobs).where(eq(syncJobs.kind, "add_player")).get()).toMatchObject({ status: "failed", error: "could not find ghost#1" })
+    expect(configStatus.unresolvedRiotIds).toEqual(["ghost#1"])
+    puuidsByName.ghost = "puuid-ghost"
+    queueAdd(context, "ghost#1", 5)
+    await runAll(context)
+    delete puuidsByName.ghost
+    expect(configStatus.unresolvedRiotIds).toEqual([])
+    warn.mockRestore()
+  })
+
+  it("adding an active player again is a no-op that keeps the admin flag", async () => {
+    const context = setup()
+    queueAdd(context, "ana#1")
+    await runAll(context)
+    context.getAccount.mockClear()
+    queueAdd(context, "ANA#1", 1)
+    await runAll(context)
+    expect(context.getAccount).not.toHaveBeenCalled()
+    expect(context.db.select().from(players).get()).toMatchObject({ isAdmin: true })
+  })
+})
+
+describe("remove_player and undo (F03)", () => {
+  async function pair() {
+    const context = setup()
+    queueAdd(context, "ana#1")
+    queueAdd(context, "bob#1", 1)
+    await runAll(context)
+    return context
+  }
+
+  it("hides the player at once; the data stays until the purge", async () => {
+    const context = await pair()
+    queueRemove(context, "puuid-bob", 100)
+    await runAll(context, () => 100)
+    expect(context.db.select().from(players).where(eq(players.puuid, "puuid-bob")).get()).toMatchObject({ status: "removed", removedAt: 100 })
+    expect(enqueuePurgesDue(context.db, () => 100 + REMOVAL_GRACE_MS - 1)).toBe(0)
+    expect(enqueuePurgesDue(context.db, () => 100 + REMOVAL_GRACE_MS)).toBe(1) // purge itself is covered by purge.test.ts
+  })
+
+  it("undo within 24 h (add_player for the same Riot ID) restores with no API call", async () => {
+    const context = await pair()
+    queueRemove(context, "puuid-bob", 100)
+    await runAll(context, () => 100)
+    context.getAccount.mockClear()
+    queueAdd(context, "bob#1", 200)
+    await runAll(context, () => 100 + REMOVAL_GRACE_MS - 1)
+    expect(context.getAccount).not.toHaveBeenCalled()
+    expect(context.db.select().from(players).where(eq(players.puuid, "puuid-bob")).get()).toMatchObject({ status: "active", removedAt: null })
+  })
+
+  it("after 24 h the stale data is purged first and the player registers as new", async () => {
+    const context = await pair()
+    queueRemove(context, "puuid-bob", 100)
+    await runAll(context, () => 100)
+    queueAdd(context, "bob#1", 200)
+    await runAll(context, () => 100 + REMOVAL_GRACE_MS)
+    expect(context.getAccount).toHaveBeenCalledWith("bob", "1")
+    expect(context.db.select().from(players).where(eq(players.puuid, "puuid-bob")).get()).toMatchObject({ status: "active", backfillDoneAt: null })
+  })
+
+  it("rejects removing the admin while others remain, and removing an unknown player", async () => {
+    const context = await pair()
+    queueRemove(context, "puuid-ana", 100)
+    queueRemove(context, "puuid-nobody", 101)
+    await runAll(context, () => 100)
+    expect(jobStatuses(context, "remove_player")).toEqual(["failed", "failed"])
+    expect(context.db.select().from(players).all().map((player) => player.status)).toEqual(["active", "active"])
+  })
+})
+
+describe("set_admin", () => {
+  it("moves the single admin flag to an active player and rejects others", async () => {
+    const context = setup()
+    queueAdd(context, "ana#1")
+    queueAdd(context, "bob#1", 1)
+    await runAll(context)
+    context.db.insert(syncJobs).values({ kind: "set_admin", puuid: "puuid-bob", status: "pending", createdAt: 2 }).run()
+    context.db.insert(syncJobs).values({ kind: "set_admin", puuid: "puuid-nobody", status: "pending", createdAt: 3 }).run()
+    await runAll(context)
+    expect(context.db.select().from(players).all().map((player) => [player.puuid, player.isAdmin])).toEqual([["puuid-ana", false], ["puuid-bob", true]])
+    expect(jobStatuses(context, "set_admin")).toEqual(["done", "failed"])
+  })
+})

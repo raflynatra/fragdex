@@ -1,13 +1,14 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { eq } from "drizzle-orm"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { readConfigError } from "@/config/config-status"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { HenrikMissingApiKeyError } from "@/lib/henrikdev/errors"
-import { matches, playerAliases, players } from "@/db/schema"
+import { matches, playerAliases, players, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
-import { configStatus, reconcileConfig, startConfigReconcile } from "./reconcile"
+import { configStatus, importTrackedPlayersIfEmpty, reconcileConfig } from "./reconcile"
 
 const temporaryDirectories: string[] = []
 afterEach(() => {
@@ -92,19 +93,11 @@ describe("config status file", () => {
     logError.mockRestore()
   })
 
-  it("is written at start (overwriting a stale file) and when the watcher fails", async () => {
-    const { db, filePath, henrik, statusPath } = setupStatusFile({ ana: "puuid-1" })
+  it("a missing file on an empty database is not an error; the import stays done", async () => {
+    const { db, filePath, henrik, statusPath } = setupStatusFile({})
     writeFileSync(statusPath, JSON.stringify({ error: "stale", unresolvedRiotIds: [], checkedAt: 1 }))
-    writeFileSync(filePath, configFile(["ana#1"]))
-    const stop = await startConfigReconcile(db, henrik, { filePath, debounceMs: 50, retryMs: 10_000 })
-    expect(readConfigError(statusPath)).toBeNull()
-    stop()
-    const logError = vi.spyOn(console, "error").mockImplementation(() => {})
-    const missingFilePath = path.join(path.dirname(filePath), "gone", "tracked-players.json")
-    const stopMissing = await startConfigReconcile(db, henrik, { filePath: missingFilePath, debounceMs: 50, retryMs: 10_000 })
-    expect(readConfigError(statusPath)).toContain("gone")
-    stopMissing()
-    logError.mockRestore()
+    expect(await importTrackedPlayersIfEmpty(db, henrik, filePath)).toBe(true)
+    expect(readConfigError(statusPath)).toBeNull() // a stale failure is cleared
   })
 
   it("a missing API key sets the error, even though no player could be registered", async () => {
@@ -148,52 +141,40 @@ describe("config status file", () => {
   })
 })
 
-describe("startConfigReconcile", () => {
-  it("picks up an edit while running, debounces rapid saves, and retries after a failure", async () => {
+
+describe("importTrackedPlayersIfEmpty", () => {
+  it("imports the file once into an empty database, then ignores later edits", async () => {
     const { db, filePath, getAccount, henrik } = setup({ ana: "puuid-1", bob: "puuid-2" })
+    writeFileSync(filePath, configFile(["ana#1", "bob#1"], "bob#1"))
+    expect(await importTrackedPlayersIfEmpty(db, henrik, filePath)).toBe(true)
+    expect(db.select().from(players).all().map((player) => [player.riotId, player.isAdmin, player.status])).toEqual([["ana#1", false, "active"], ["bob#1", true, "active"]])
+    expect(db.select().from(syncJobs).where(eq(syncJobs.kind, "backfill")).all()).toHaveLength(2)
     writeFileSync(filePath, configFile(["ana#1"]))
-    const stop = await startConfigReconcile(db, henrik, { filePath, debounceMs: 100, retryMs: 300 })
-    expect(getAccount).toHaveBeenCalledTimes(1)
-    for (let save = 0; save < 5; save++) writeFileSync(filePath, configFile(["ana#1", "bob#1"]))
-    await vi.waitFor(() => expect(db.select().from(players).all()).toHaveLength(2), { timeout: 3000 })
-    await new Promise((resolve) => setTimeout(resolve, 250))
-    expect(getAccount).toHaveBeenCalledTimes(3) // 1 start + 2 players once, not once per save
-    writeFileSync(filePath, "garbage")
-    await vi.waitFor(() => expect(configStatus.error).not.toBeNull(), { timeout: 3000 })
-    const callsAfterFailure = getAccount.mock.calls.length
-    writeFileSync(filePath, configFile(["ana#1", "bob#1"])) // fixed while the failure is outstanding
-    await vi.waitFor(() => expect(configStatus.error).toBeNull(), { timeout: 3000 })
-    expect(getAccount.mock.calls.length).toBeGreaterThan(callsAfterFailure)
-    stop()
+    getAccount.mockClear()
+    expect(await importTrackedPlayersIfEmpty(db, henrik, filePath)).toBe(true)
+    expect(getAccount).not.toHaveBeenCalled()
+    expect(db.select().from(players).all().map((player) => player.status)).toEqual(["active", "active"]) // the file no longer removes anyone
   })
 
-  it("a missing config directory does not throw and sets the failure", async () => {
+  it("does not import when the database already has players, even removed ones", async () => {
+    const { db, filePath, getAccount, henrik } = setup({ ana: "puuid-1" })
+    db.insert(players).values({ puuid: "puuid-9", riotId: "old#1", region: "ap", status: "removed", removedAt: 1 }).run()
+    writeFileSync(filePath, configFile(["ana#1"]))
+    expect(await importTrackedPlayersIfEmpty(db, henrik, filePath)).toBe(true)
+    expect(getAccount).not.toHaveBeenCalled()
+    expect(db.select().from(players).all()).toHaveLength(1)
+  })
+
+  it("stays retryable while nothing resolved or the file is invalid", async () => {
     const { db, filePath, henrik } = setup({})
-    const missingFilePath = path.join(path.dirname(filePath), "gone", "tracked-players.json")
-    const logError = vi.spyOn(console, "error").mockImplementation(() => {})
-    const stop = await startConfigReconcile(db, henrik, { filePath: missingFilePath, debounceMs: 50, retryMs: 50 })
-    expect(configStatus.error).not.toBeNull()
-    stop()
-    logError.mockRestore()
-  })
-
-  it("overlapping triggers never run two reconciles at once", async () => {
-    const { db, filePath, getAccount, henrik } = setup({})
-    writeFileSync(filePath, configFile(["ghost#1"])) // stays unresolved, so the retry timer keeps firing
-    let concurrentCalls = 0
-    let maxConcurrentCalls = 0
-    getAccount.mockImplementation(async () => {
-      maxConcurrentCalls = Math.max(maxConcurrentCalls, ++concurrentCalls)
-      await new Promise((resolve) => setTimeout(resolve, 150))
-      concurrentCalls--
-      throw new Error("account not found")
-    })
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
-    const stop = await startConfigReconcile(db, henrik, { filePath, debounceMs: 10, retryMs: 20 })
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    stop()
-    expect(getAccount.mock.calls.length).toBeGreaterThan(1)
-    expect(maxConcurrentCalls).toBe(1)
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {})
+    writeFileSync(filePath, configFile(["ghost#1"]))
+    expect(await importTrackedPlayersIfEmpty(db, henrik, filePath)).toBe(false)
+    writeFileSync(filePath, "{ not json")
+    expect(await importTrackedPlayersIfEmpty(db, henrik, filePath)).toBe(false)
+    expect(db.select().from(players).all()).toHaveLength(0)
     warn.mockRestore()
+    logError.mockRestore()
   })
 })

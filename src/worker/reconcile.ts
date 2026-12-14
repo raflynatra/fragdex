@@ -1,13 +1,10 @@
-import { type FSWatcher, watch } from "node:fs"
-import path from "node:path"
+import { existsSync } from "node:fs"
 import { writeConfigStatus } from "@/config/config-status"
 import { configPath, loadTrackedPlayersConfig } from "@/config/tracked-players"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { players } from "@/db/schema"
 import type { Database } from "./normalize/raw-store"
-import { registerConfigPlayers, SYNC_INTERVAL_MS } from "./sync"
-
-export const CONFIG_DEBOUNCE_MS = 500
+import { registerConfigPlayers } from "./sync"
 
 /** Outcome of the last reconcile; the failure banner (S16) reads `error`. Process-local: the worker owns it. */
 export const configStatus: { error: string | null; unresolvedRiotIds: string[]; checkedAt: number | null } = { error: null, unresolvedRiotIds: [], checkedAt: null }
@@ -33,60 +30,17 @@ export async function reconcileConfig(db: Database, henrik: HenrikClient, filePa
 }
 
 /**
- * Reconciles now, on every (debounced) change of the config file, and again each interval while the last attempt
- * failed or left a player unresolved. Resolves (after the first reconcile) to a stop function.
- * ponytail: watches the parent directory so editors that replace the file are seen; add polling if a platform drops events.
+ * One-time import (ADR 005): when the database has no players at all, registers the players of tracked-players.json
+ * through the same path as the old reconcile. After that the file is ignored (no watching). A missing file on an
+ * empty database is fine (the editor adds players). Returns true once the database has players or nothing is left to
+ * do; false while the import still has to be retried (invalid file, or no player resolved).
  */
-export async function startConfigReconcile(db: Database, henrik: HenrikClient, options: { filePath?: string; debounceMs?: number; retryMs?: number; now?: () => number } = {}) {
-  const { filePath = configPath(), debounceMs = CONFIG_DEBOUNCE_MS, retryMs = SYNC_INTERVAL_MS, now = Date.now } = options
-  // One run at a time; triggers during a run collapse into a single rerun, so the last write still wins.
-  let running = false
-  let rerunWanted = false
-  const run = async () => {
-    if (running) {
-      rerunWanted = true
-      return
-    }
-    running = true
-    try {
-      do {
-        rerunWanted = false
-        await reconcileConfig(db, henrik, filePath, now)
-      } while (rerunWanted)
-    } finally {
-      running = false
-    }
-  }
-  await run()
-  let debounceTimer: NodeJS.Timeout | undefined
-  let watcher: FSWatcher | undefined
-  const reportWatcherFailure = (error: unknown) => {
-    watcher?.close()
-    watcher = undefined
-    configStatus.error = `config watcher failed: ${error instanceof Error ? error.message : String(error)}`
-    console.error("[worker]", configStatus.error)
+export async function importTrackedPlayersIfEmpty(db: Database, henrik: HenrikClient, filePath: string = configPath(), now: () => number = Date.now) {
+  if (db.select().from(players).get()) return true
+  if (!existsSync(filePath)) {
     writeConfigStatus(configStatus)
+    return true
   }
-  const watchConfigDirectory = () => {
-    try {
-      watcher = watch(path.dirname(path.resolve(filePath)), (_eventType, changedFileName) => {
-        if (changedFileName && changedFileName !== path.basename(filePath)) return
-        clearTimeout(debounceTimer)
-        debounceTimer = setTimeout(() => void run(), debounceMs)
-      })
-      watcher.on("error", reportWatcherFailure)
-    } catch (error) {
-      reportWatcherFailure(error)
-    }
-  }
-  watchConfigDirectory()
-  const retryTimer = setInterval(() => {
-    if (!watcher) watchConfigDirectory() // the directory may be back
-    if (configStatus.error || configStatus.unresolvedRiotIds.length) void run()
-  }, retryMs)
-  return () => {
-    watcher?.close()
-    clearTimeout(debounceTimer)
-    clearInterval(retryTimer)
-  }
+  await reconcileConfig(db, henrik, filePath, now)
+  return db.select().from(players).get() !== undefined
 }

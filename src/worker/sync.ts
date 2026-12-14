@@ -5,6 +5,7 @@ import type { HenrikClient } from "@/lib/henrikdev/client"
 import { enqueuePurgesDue, markRemoved, purgePlayer, REMOVAL_GRACE_MS, runPurgeJob } from "./purge"
 import { HenrikMissingApiKeyError } from "@/lib/henrikdev/errors"
 import { normalizeMatch, refreshRemakeFlag } from "./normalize/normalize"
+import { runPlayerJob } from "./player-jobs"
 import { storeRawMatch, type Database } from "./normalize/raw-store"
 
 const PAGE_SIZE = 10
@@ -12,6 +13,49 @@ const PAGE_SIZE = 10
 export const MAX_SYNC_PAGES = 3
 export const SYNC_INTERVAL_MS = 30 * 60_000 // A-7
 export const JOB_POLL_MS = 2_000 // A-7
+
+/**
+ * Registers one player: restores a removed one within the grace period (no API call), else resolves the Riot ID and
+ * upserts player + alias rows (a known PUUID under a new Riot ID keeps its row and the old ID becomes an alias), then
+ * queues a Backfill. An undefined `isAdmin` leaves an existing flag alone. Returns the PUUID, or null when the Riot ID cannot be resolved (nothing is changed).
+ */
+export async function registerPlayer(db: Database, henrik: HenrikClient, { riotId, region, isAdmin }: { riotId: string; region: string; isAdmin?: boolean }, now: () => number = Date.now) {
+  const removedAlias = db.select({ puuid: playerAliases.puuid }).from(playerAliases)
+    .innerJoin(players, eq(players.puuid, playerAliases.puuid))
+    .where(and(eq(playerAliases.riotId, riotId.toLowerCase()), eq(players.status, "removed"))).get()
+  if (removedAlias) {
+    const removedPlayer = db.select().from(players).where(eq(players.puuid, removedAlias.puuid)).get()!
+    if (removedPlayer.removedAt != null && now() - removedPlayer.removedAt < REMOVAL_GRACE_MS) {
+      db.update(players).set({ riotId, region, ...(isAdmin === undefined ? {} : { isAdmin }), status: "active", removedAt: null }).where(eq(players.puuid, removedAlias.puuid)).run()
+      enqueueBackfillIfNeeded(db, removedAlias.puuid, now)
+      return removedAlias.puuid
+    }
+    purgePlayer(db, removedAlias.puuid, now)
+  }
+  const [name, tag] = riotId.split("#")
+  let puuid: string
+  try {
+    puuid = (await henrik.getAccount(name, tag)).puuid
+  } catch (error) {
+    if (error instanceof HenrikMissingApiKeyError) throw error // every player would fail; surfaced as the config error
+    console.warn(`[worker] could not resolve ${riotId}, keeping the known player:`, error instanceof Error ? error.message : error)
+    return null
+  }
+  const knownPlayer = db.select().from(players).where(eq(players.puuid, puuid)).get()
+  if (knownPlayer && knownPlayer.riotId.toLowerCase() !== riotId.toLowerCase()) {
+    db.insert(playerAliases).values({ riotId: knownPlayer.riotId.toLowerCase(), puuid, lastSeenAt: now() }).onConflictDoNothing().run()
+  }
+  db.insert(players)
+    .values({ puuid, riotId, region, isAdmin: isAdmin ?? false })
+    .onConflictDoUpdate({ target: players.puuid, set: { riotId, region, ...(isAdmin === undefined ? {} : { isAdmin }), status: "active", removedAt: null } })
+    .run()
+  db.insert(playerAliases)
+    .values({ riotId: riotId.toLowerCase(), puuid, lastSeenAt: now() })
+    .onConflictDoUpdate({ target: playerAliases.riotId, set: { puuid, lastSeenAt: now() } })
+    .run()
+  enqueueBackfillIfNeeded(db, puuid, now)
+  return puuid
+}
 
 /**
  * Resolves every configured player to a PUUID and upserts player + alias rows. A known PUUID under a new Riot ID
@@ -27,44 +71,9 @@ export async function registerConfigPlayers(db: Database, henrik: HenrikClient, 
   const unresolvedRiotIds: string[] = []
   const configuredPuuids = new Set<string>()
   for (const { riotId, region } of config.players) {
-    const isAdmin = riotId.toLowerCase() === config.admin.toLowerCase()
-    const removedAlias = db.select({ puuid: playerAliases.puuid }).from(playerAliases)
-      .innerJoin(players, eq(players.puuid, playerAliases.puuid))
-      .where(and(eq(playerAliases.riotId, riotId.toLowerCase()), eq(players.status, "removed"))).get()
-    if (removedAlias) {
-      const removedPlayer = db.select().from(players).where(eq(players.puuid, removedAlias.puuid)).get()!
-      if (removedPlayer.removedAt != null && now() - removedPlayer.removedAt < REMOVAL_GRACE_MS) {
-        db.update(players).set({ riotId, region, isAdmin, status: "active", removedAt: null }).where(eq(players.puuid, removedAlias.puuid)).run()
-        configuredPuuids.add(removedAlias.puuid)
-        enqueueBackfillIfNeeded(db, removedAlias.puuid, now)
-        continue
-      }
-      purgePlayer(db, removedAlias.puuid, now)
-    }
-    const [name, tag] = riotId.split("#")
-    let puuid: string
-    try {
-      puuid = (await henrik.getAccount(name, tag)).puuid
-    } catch (error) {
-      if (error instanceof HenrikMissingApiKeyError) throw error // every player would fail; surfaced as the config error
-      console.warn(`[worker] could not resolve ${riotId}, keeping the known player:`, error instanceof Error ? error.message : error)
-      unresolvedRiotIds.push(riotId)
-      continue
-    }
-    configuredPuuids.add(puuid)
-    const knownPlayer = db.select().from(players).where(eq(players.puuid, puuid)).get()
-    if (knownPlayer && knownPlayer.riotId.toLowerCase() !== riotId.toLowerCase()) {
-      db.insert(playerAliases).values({ riotId: knownPlayer.riotId.toLowerCase(), puuid, lastSeenAt: now() }).onConflictDoNothing().run()
-    }
-    db.insert(players)
-      .values({ puuid, riotId, region, isAdmin })
-      .onConflictDoUpdate({ target: players.puuid, set: { riotId, region, isAdmin, status: "active", removedAt: null } })
-      .run()
-    db.insert(playerAliases)
-      .values({ riotId: riotId.toLowerCase(), puuid, lastSeenAt: now() })
-      .onConflictDoUpdate({ target: playerAliases.riotId, set: { puuid, lastSeenAt: now() } })
-      .run()
-    enqueueBackfillIfNeeded(db, puuid, now)
+    const puuid = await registerPlayer(db, henrik, { riotId, region, isAdmin: riotId.toLowerCase() === config.admin.toLowerCase() }, now)
+    if (puuid) configuredPuuids.add(puuid)
+    else unresolvedRiotIds.push(riotId)
   }
   if (unresolvedRiotIds.length === 0) {
     const activePuuids = db.select({ puuid: players.puuid }).from(players).where(eq(players.status, "active")).all().map((row) => row.puuid)
@@ -205,13 +214,14 @@ export async function runBackfillJob(db: Database, henrik: HenrikClient, jobId: 
   }
 }
 
-/** Claims a pending job (set running) and runs it: Syncs first, then purges ("sync" > "purge" > "backfill", so kind desc), oldest first within a kind. Returns false when none is pending. */
+/** Claims a pending job (set running) and runs it: Syncs first, then purges (by kind desc: sync, set_admin, remove_player, purge, backfill, add_player), oldest first within a kind. Returns false when none is pending. */
 export async function processNextJob(db: Database, henrik: HenrikClient, now: () => number = Date.now) {
   const pending = db.select({ id: syncJobs.id, kind: syncJobs.kind }).from(syncJobs)
-    .where(and(inArray(syncJobs.kind, ["sync", "backfill", "purge"]), eq(syncJobs.status, "pending"))).orderBy(desc(syncJobs.kind), asc(syncJobs.createdAt), asc(syncJobs.id)).get()
+    .where(and(inArray(syncJobs.kind, ["sync", "backfill", "purge", "add_player", "remove_player", "set_admin"]), eq(syncJobs.status, "pending"))).orderBy(desc(syncJobs.kind), asc(syncJobs.createdAt), asc(syncJobs.id)).get()
   if (!pending) return false
   db.update(syncJobs).set({ status: "running" }).where(eq(syncJobs.id, pending.id)).run()
   if (pending.kind === "purge") runPurgeJob(db, pending.id, now)
+  else if (pending.kind === "add_player" || pending.kind === "remove_player" || pending.kind === "set_admin") await runPlayerJob(db, henrik, pending.id, now)
   else await (pending.kind === "backfill" ? runBackfillJob : runSyncJob)(db, henrik, pending.id, now)
   return true
 }
