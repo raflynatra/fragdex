@@ -16,7 +16,7 @@ test.describe("UF-2 checking how tonight went", () => {
   test("Home card -> Profile -> Match -> Rounds ?round=N -> player profile", async ({ page }) => {
     await page.goto("/")
     await page.locator(`a[href^="${profilePath}"]`).first().click()
-    await expect(page).toHaveURL(/\/p\/Player0-1000\/overview/)
+    await expect(page).toHaveURL(/\/p\/Player0-1000\/overview/, { timeout: 45_000 }) // first test: cold dev compile of the profile routes, slow on a loaded machine
     await expect(page.getByRole("heading", { name: "Player0#1000" })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Recent matches" })).toBeVisible()
 
