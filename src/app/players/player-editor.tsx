@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { addPlayer, makeAdmin, removePlayer, undoRemovePlayer } from "@/app/actions/players"
 import { EmptyBox } from "@/components/layout/state-box"
-import { isTrackedRow, type PlayerRowData } from "@/lib/player-rows"
+import { isTrackedRow, newlyBackfilledRiotIds, type PlayerRowData } from "@/lib/player-rows"
 import { AddPlayerForm } from "./add-player-form"
 import { PlayerRow } from "./player-row"
 
@@ -23,6 +23,7 @@ export function PlayerEditor({ rows, rowAgents, nowMs, carriedQuery, defaultRegi
   const [busyId, setBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const focusUndoOf = useRef<string | null>(null)
+  const previousRows = useRef(rows)
 
   useEffect(() => {
     const clockTimer = setInterval(() => setClockMs(Date.now()), COUNTDOWN_TICK_MS)
@@ -36,6 +37,13 @@ export function PlayerEditor({ rows, rowAgents, nowMs, carriedQuery, defaultRegi
       focusUndoOf.current = null
       document.getElementById(`undo-${puuid}`)?.focus()
     }
+  }, [rows])
+
+  // announce a backfill finishing between refreshes (never on first load)
+  useEffect(() => {
+    const [finishedRiotId] = newlyBackfilledRiotIds(previousRows.current, rows)
+    previousRows.current = rows
+    if (finishedRiotId) setAnnouncement(`${finishedRiotId} backfill complete.`)
   }, [rows])
 
   const visibleRows = rows.filter((row) => !dismissedIds.includes(row.id))
