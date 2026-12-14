@@ -12,6 +12,22 @@ const isBaselinePoll = (response: import("@playwright/test").Response) => respon
 const profilePath = "/p/Player0-1000"
 const matchPath = "/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
 
+test.describe("narrow header", () => {
+  for (const width of [375, 390, 768]) {
+    test(`admin avatar stays reachable at ${width}px with no horizontal scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto("/")
+      const adminButton = page.getByRole("button", { name: "Admin menu" })
+      await expect(adminButton).toBeVisible()
+      const box = (await adminButton.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await adminButton.click()
+      await expect(page.getByRole("link", { name: "Manage players" })).toBeVisible()
+    })
+  }
+})
+
 test.describe("UF-2 checking how tonight went", () => {
   test("Home card -> Profile -> Match -> Rounds ?round=N -> player profile", async ({ page }) => {
     await page.goto("/")
