@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import os from "node:os"
@@ -39,6 +39,11 @@ export async function startFakeHenrik() {
     [RENAMED_ADMIN_RIOT_ID.toLowerCase(), accountFor("Renamed0", "1000", fixtureAccount.data.puuid)], // same PUUID, new name
     [FRIEND_RIOT_ID.toLowerCase(), accountFor("Player4", "1004", friendPuuid)],
   ])
+  /** From now on the account lookup for this Riot ID resolves (to the friend's PUUID), like an account created after the first miss. */
+  const makeResolvable = (riotId: string) => {
+    const [name, tag] = riotId.split("#")
+    accounts.set(riotId.toLowerCase(), accountFor(name, tag, friendPuuid))
+  }
   const requests: RecordedRequest[] = []
 
   const server: Server = createServer((request, response) => {
@@ -64,6 +69,7 @@ export async function startFakeHenrik() {
   return {
     baseUrl,
     friendPuuid,
+    makeResolvable,
     requests,
     /** Requests recorded since the last call to `clear`. */
     requestsMatching: (text: string) => requests.filter((recorded) => recorded.path.toLowerCase().includes(text.toLowerCase())),
@@ -74,7 +80,7 @@ export async function startFakeHenrik() {
 
 export type FakeHenrik = Awaited<ReturnType<typeof startFakeHenrik>>
 
-/** The real worker (tsx worker.ts) on data/e2e.db, a per-run config file in a temp dir and the Henrik URL pointed at the stub. */
+/** The real worker (tsx worker.ts) on data/e2e.db, a config path in a temp dir (never written: the seeded DB already has players, so the one-time import is skipped) and the Henrik URL pointed at the stub. */
 export function createWorkerHarness(henrikBaseUrl: string) {
   const configDirectory = mkdtempSync(path.join(os.tmpdir(), "fragdex-e2e-"))
   const configPath = path.join(configDirectory, "tracked-players.json")
@@ -83,8 +89,6 @@ export function createWorkerHarness(henrikBaseUrl: string) {
 
   return {
     configPath,
-    /** Writes the config (first Riot ID is the admin). The running worker sees the file change. */
-    writeConfig: (riotIds: string[]) => writeFileSync(configPath, JSON.stringify({ admin: riotIds[0], players: riotIds.map((riotId) => ({ riotId, region: "ap" })) })),
     start() {
       // The tsx CLI is run through node directly (no shell), so killing the child ends the whole worker.
       child = spawn(process.execPath, ["node_modules/tsx/dist/cli.mjs", "--tsconfig", "tsconfig.json", "worker.ts"], {
@@ -149,3 +153,9 @@ export function readDatabase<Result>(read: (db: ReturnType<typeof openDatabase>[
 export const findPlayer = (puuid: string) => readDatabase((db) => db.select().from(players).where(eq(players.puuid, puuid)).get())
 export const findJob = (kind: "backfill" | "purge", puuid: string, status: "done") =>
   readDatabase((db) => db.select().from(syncJobs).where(and(eq(syncJobs.kind, kind), eq(syncJobs.puuid, puuid), eq(syncJobs.status, status))).get())
+
+/** Queues a player job the way the web app does (ADR 005); the running worker claims it on its next poll. */
+const insertPlayerJob = (values: { kind: "add_player" | "remove_player" | "set_admin"; puuid?: string; payload?: { riotId: string; region: string } }) =>
+  readDatabase((db) => db.insert(syncJobs).values({ ...values, status: "pending", createdAt: Date.now() }).run())
+export const queueAddPlayer = (riotId: string) => insertPlayerJob({ kind: "add_player", payload: { riotId, region: "ap" } }) // also Undo: add_player for a removed Riot ID
+export const queueRemovePlayer = (puuid: string) => insertPlayerJob({ kind: "remove_player", puuid })
