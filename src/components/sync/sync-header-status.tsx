@@ -2,7 +2,7 @@ import { Suspense } from "react"
 import { connection } from "next/server"
 import { readConfigError, readConfigStatus } from "@/config/config-status"
 import { readSyncStatusSafely } from "@/db/sync-status"
-import { chipText, kindLabel } from "@/lib/sync-chip"
+import { bannerMessages, chipText } from "@/lib/sync-chip"
 import { SyncBanner } from "./sync-banner"
 import { SyncChip } from "./sync-chip"
 
@@ -26,10 +26,7 @@ async function SyncChipLoader() {
 
 async function SyncBannerLoader() {
   const { status } = await loadStatus()
-  const messages: string[] = []
-  if (status?.failedJob) messages.push(`${kindLabel(status.failedJob.kind)} failed: ${status.failedJob.error ?? "unknown error"}`)
-  const configError = readConfigError()
-  if (configError) messages.push(`Setup problem: ${configError}`)
+  const messages = bannerMessages(status?.failedJob ?? null, readConfigError())
   return messages.length ? <SyncBanner messages={messages} /> : null
 }
 

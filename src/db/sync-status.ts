@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, max, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, isNotNull, max, ne, sql } from "drizzle-orm"
 import { openDatabase } from "@/db/connection"
 import { syncJobs } from "@/db/schema"
 import type { Database } from "@/worker/normalize/raw-store"
@@ -11,7 +11,7 @@ export type SyncStatus = {
   activeJob: SyncJobRow | null
   /** Finish time of the newest successful sync. */
   lastSyncedAt: number | null
-  /** Set only when the newest finished job failed. */
+  /** Set only when the newest finished job failed. add_player jobs are ignored: the Players page shows their failure as its own error row. */
   failedJob: SyncJobRow | null
 }
 
@@ -26,7 +26,7 @@ export function getSyncStatus(db: Database): SyncStatus {
   const lastSync = db.select({ finishedAt: syncJobs.finishedAt }).from(syncJobs)
     .where(and(eq(syncJobs.kind, "sync"), eq(syncJobs.status, "done"), isNotNull(syncJobs.finishedAt)))
     .orderBy(desc(syncJobs.finishedAt)).get()
-  const newestFinished = db.select().from(syncJobs).where(inArray(syncJobs.status, ["done", "failed"])).orderBy(desc(syncJobs.finishedAt), desc(syncJobs.id)).get()
+  const newestFinished = db.select().from(syncJobs).where(and(inArray(syncJobs.status, ["done", "failed"]), ne(syncJobs.kind, "add_player"))).orderBy(desc(syncJobs.finishedAt), desc(syncJobs.id)).get()
   return {
     recentJobs,
     activeJob,

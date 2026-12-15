@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { describeProgress, kindLabel } from "./sync-chip"
+import { bannerMessages, describeProgress, kindLabel } from "./sync-chip"
 
 describe("kindLabel", () => {
   it("names every job kind, including the player jobs", () => {
@@ -8,5 +8,11 @@ describe("kindLabel", () => {
   })
   it("describes a running add_player job", () => {
     expect(describeProgress({ kind: "add_player", status: "pending", progress: null })).toBe("Add player queued")
+  })
+})
+
+describe("bannerMessages", () => {
+  it("lists a failed sync and a setup problem", () => {
+    expect(bannerMessages({ kind: "sync", error: "Henrik unreachable" }, "bad key")).toEqual(["Sync failed: Henrik unreachable", "Setup problem: bad key"])
   })
 })
