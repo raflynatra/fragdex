@@ -26,7 +26,7 @@ export function PlayerRow({ row, agent, nowMs, carriedQuery, otherTrackedCount, 
   const idContent = (
     <>
       {name}
-      {tag !== undefined && <span className="text-muted-foreground">#{tag}</span>}
+      {tag !== undefined && <span className="shrink-0 text-muted-foreground">#{tag}</span>}
     </>
   )
 
@@ -60,12 +60,14 @@ export function PlayerRow({ row, agent, nowMs, carriedQuery, otherTrackedCount, 
       ) : (
         <span className="min-w-0 flex-1 truncate font-display text-lg font-semibold">{idContent}</span>
       )}
-      {row.isAdmin && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">Admin</span>}
-      <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs uppercase text-muted-foreground">{row.region}</span>
-      <div className="w-full pl-[52px] sm:w-52 sm:pl-0"><PlayerStatus row={row} nowMs={nowMs} /></div>
-      {!isLookingUp && (
-        <div className="ml-auto flex gap-2">
-          {row.status === "removed" ? (
+      <div className="flex shrink-0 items-center gap-2 sm:w-28">
+        {row.isAdmin && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">Admin</span>}
+        <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs uppercase text-muted-foreground">{row.region}</span>
+      </div>
+      <div className="w-full pl-[52px] sm:w-60 sm:shrink-0 sm:pl-0"><PlayerStatus row={row} nowMs={nowMs} /></div>
+      {/* fixed-width slot on sm+ so the badge and status columns line up on rows with fewer or no actions */}
+      <div className={cn("ml-auto flex justify-end gap-2 sm:w-48", isLookingUp && "hidden sm:flex")}>
+          {!isLookingUp && (row.status === "removed" ? (
             <Button id={`undo-${row.puuid}`} variant="outline" disabled={isBusy} onClick={onUndo}>Undo<span className="sr-only"> {row.riotId}</span></Button>
           ) : (
             <>
@@ -76,9 +78,8 @@ export function PlayerRow({ row, agent, nowMs, carriedQuery, otherTrackedCount, 
               )}
               <RemovePlayerPopover riotId={row.riotId} isAdmin={row.isAdmin} otherTrackedCount={otherTrackedCount} isBusy={isBusy} onConfirm={onRemove} />
             </>
-          )}
-        </div>
-      )}
+          ))}
+      </div>
     </li>
   )
 }
