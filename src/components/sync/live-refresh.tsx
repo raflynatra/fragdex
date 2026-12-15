@@ -17,8 +17,9 @@ export function LiveRefresh() {
       if (document.hidden) return
       try {
         const marker = await readLatestJobMarker()
-        if (isStopped) return
-        if (lastMarker.current !== null && marker !== lastMarker.current) router.refresh()
+        // A poll from an unmounted effect (React StrictMode runs the effect twice in dev) still records the marker, so the
+        // baseline is the oldest answer, not whichever poll lands last; only a live effect refreshes.
+        if (!isStopped && lastMarker.current !== null && marker !== lastMarker.current) router.refresh()
         lastMarker.current = marker
       } catch {
         // transient network error: try again next tick

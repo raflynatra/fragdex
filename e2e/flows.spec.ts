@@ -5,6 +5,7 @@ import { syncJobs } from "@/db/schema"
 
 // LiveRefresh records its baseline job marker on its first poll (a server action, after hydration). A job inserted before
 // that poll is folded into the baseline and never triggers a refresh, so wait for it; dev compiles make hydration slow.
+// (StrictMode polls twice in dev; LiveRefresh keeps the first answer as the baseline, which is the one awaited here.)
 const isBaselinePoll = (response: import("@playwright/test").Response) => response.request().method() === "POST" && "next-action" in response.request().headers()
 
 // UF-1 and UF-4 need the worker plus the fake-Henrik harness: see worker-flows.spec.ts.
