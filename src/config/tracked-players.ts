@@ -24,7 +24,7 @@ export function configPath() {
 
 /** Reads and validates the config file; throws a readable error naming the file for a missing, malformed or invalid file. */
 export function loadTrackedPlayersConfig(filePath: string = configPath()): TrackedPlayersConfig {
-  const hint = "Copy tracked-players.example.json to tracked-players.json (or set FRAGDEX_CONFIG_PATH) and fill in your players."
+  const hint = "This file is only used for the one-time import on an empty database (path via FRAGDEX_CONFIG_PATH); manage players from Manage players in the admin menu."
   let rawConfig: unknown
   try {
     rawConfig = JSON.parse(readFileSync(filePath, "utf8"))

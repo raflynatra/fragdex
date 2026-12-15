@@ -1,15 +1,41 @@
+import { Suspense } from "react"
 import Link from "next/link"
+import { connection } from "next/server"
+import { and, eq } from "drizzle-orm"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { resolveAgentIcons } from "@/components/squad/holder-icon"
+import { getMainAgentIds } from "@/content/cache"
+import { openDatabase } from "@/db/connection"
+import { players } from "@/db/schema"
+import { AdminMenu } from "./admin-menu"
 import { LiveRefresh } from "@/components/sync/live-refresh"
 import { SyncHeaderBanner, SyncHeaderChip } from "@/components/sync/sync-header-status"
 import { ModeSelect } from "./mode-select"
 import { ActSelect } from "./act-select"
 import { HeaderNav } from "./header-nav"
 
+function AdminPlaceholder() {
+  return (
+    <Avatar role="img" aria-label="Admin">
+      <AvatarFallback>A</AvatarFallback>
+    </Avatar>
+  )
+}
+
+async function AdminSlot() {
+  await connection() // request-time read: no build-time DB dependence
+  const { sqlite, db } = openDatabase()
+  const admin = db.select().from(players).where(and(eq(players.status, "active"), eq(players.isAdmin, true))).get()
+  const mainAgentId = admin ? getMainAgentIds(db).get(admin.puuid) : undefined
+  const agent = mainAgentId ? resolveAgentIcons(db, [mainAgentId])[mainAgentId] ?? null : null
+  sqlite.close()
+  return <AdminMenu admin={admin ? { riotId: admin.riotId, agent } : null} />
+}
+
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-6">
+      <div className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-2">
         <Link href="/" className="flex items-baseline gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span className="font-display text-xl font-bold tracking-wider">FRAGDEX</span>
           <span className="hidden text-xs text-muted-foreground sm:inline">Valorant squad stats</span>
@@ -18,9 +44,9 @@ export function SiteHeader() {
         <ModeSelect />
         <ActSelect />
         <div className="ml-auto"><SyncHeaderChip /></div>
-        <Avatar role="img" aria-label="Admin">
-          <AvatarFallback>A</AvatarFallback>
-        </Avatar>
+        <Suspense fallback={<AdminPlaceholder />}>
+          <AdminSlot />
+        </Suspense>
       </div>
       <SyncHeaderBanner />
       <LiveRefresh />

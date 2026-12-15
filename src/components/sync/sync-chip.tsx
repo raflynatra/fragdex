@@ -53,7 +53,7 @@ export function SyncChip({ chipLabel, isActive, recentJobs, unresolvedRiotIds, n
         )}
         {unresolvedRiotIds.length > 0 && (
           <div role="group" aria-label="Unresolved Riot IDs" className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
-            <p>Could not find these Riot IDs. Check the spelling in tracked-players.json:</p>
+            <p>Could not find these Riot IDs. Check the spelling in Manage players (admin menu, top right):</p>
             <ul className="mt-1 font-mono">
               {unresolvedRiotIds.map((riotId) => <li key={riotId} className="break-all">{riotId}</li>)}
             </ul>

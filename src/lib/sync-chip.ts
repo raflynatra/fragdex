@@ -9,15 +9,17 @@ export function formatAgo(timestampMs: number, nowMs: number) {
 }
 
 export function kindLabel(kind: SyncJobRow["kind"]) {
-  return kind === "backfill" ? "Backfill" : kind === "purge" ? "Purge" : "Sync"
+  const labels: Record<SyncJobRow["kind"], string> = { sync: "Sync", backfill: "Backfill", purge: "Purge", add_player: "Add player", remove_player: "Remove player", set_admin: "Set admin" }
+  return labels[kind]
 }
 
-/** Progress text for a job, e.g. "Backfill · 340 saved". Total is unknown, so no "n/total". */
+/** Progress text for a job, e.g. "Backfilling · 340 saved". Total is unknown, so no "n/total". */
 export function describeProgress(job: Pick<SyncJobRow, "kind" | "status" | "progress">) {
   const label = kindLabel(job.kind)
   if (job.status === "pending") return `${label} queued`
   const saved = job.progress?.matchesSaved
-  return saved == null ? `${label} running` : `${label} · ${saved} saved`
+  const activeLabel = job.kind === "backfill" ? "Backfilling" : label
+  return saved == null ? `${label} running` : `${activeLabel} · ${saved} saved`
 }
 
 export function chipText(activeJob: SyncJobRow | null, lastSyncedAt: number | null, nowMs: number) {

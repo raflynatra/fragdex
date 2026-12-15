@@ -12,6 +12,22 @@ const isBaselinePoll = (response: import("@playwright/test").Response) => respon
 const profilePath = "/p/Player0-1000"
 const matchPath = "/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
 
+test.describe("narrow header", () => {
+  for (const width of [375, 390, 768]) {
+    test(`admin avatar stays reachable at ${width}px with no horizontal scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto("/")
+      const adminButton = page.getByRole("button", { name: "Admin menu" })
+      await expect(adminButton).toBeVisible()
+      const box = (await adminButton.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await adminButton.click()
+      await expect(page.getByRole("link", { name: "Manage players" })).toBeVisible()
+    })
+  }
+})
+
 test.describe("UF-2 checking how tonight went", () => {
   test("Home card -> Profile -> Match -> Rounds ?round=N -> player profile", async ({ page }) => {
     await page.goto("/")
@@ -97,6 +113,9 @@ test.describe("UF-5 fresh data while a page is open", () => {
     const { sqlite, db } = openDatabase("data/e2e.db")
     const baselineJobId = db.select({ id: syncJobs.id }).from(syncJobs).orderBy(syncJobs.id).all().at(-1)?.id ?? 0
     try {
+      // The e2e dev server runs webpack, which has no Tailwind pipeline, so avatars are unstyled: an agent icon that finishes
+      // loading after the refresh renders at its natural ~1000px and scroll anchoring moves scrollY. Keep external images out.
+      await page.route("https://media.valorant-api.com/**", (route) => route.abort())
       const baselinePoll = page.waitForResponse(isBaselinePoll)
       await page.goto(`${matchPath}?tab=rounds&round=3`)
       await baselinePoll

@@ -1,0 +1,12 @@
+import { describe, expect, it } from "vitest"
+import { describeProgress, kindLabel } from "./sync-chip"
+
+describe("kindLabel", () => {
+  it("names every job kind, including the player jobs", () => {
+    expect(["sync", "backfill", "purge", "add_player", "remove_player", "set_admin"].map((kind) => kindLabel(kind as Parameters<typeof kindLabel>[0])))
+      .toEqual(["Sync", "Backfill", "Purge", "Add player", "Remove player", "Set admin"])
+  })
+  it("describes a running add_player job", () => {
+    expect(describeProgress({ kind: "add_player", status: "pending", progress: null })).toBe("Add player queued")
+  })
+})
