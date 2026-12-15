@@ -113,6 +113,9 @@ test.describe("UF-5 fresh data while a page is open", () => {
     const { sqlite, db } = openDatabase("data/e2e.db")
     const baselineJobId = db.select({ id: syncJobs.id }).from(syncJobs).orderBy(syncJobs.id).all().at(-1)?.id ?? 0
     try {
+      // The e2e dev server runs webpack, which has no Tailwind pipeline, so avatars are unstyled: an agent icon that finishes
+      // loading after the refresh renders at its natural ~1000px and scroll anchoring moves scrollY. Keep external images out.
+      await page.route("https://media.valorant-api.com/**", (route) => route.abort())
       const baselinePoll = page.waitForResponse(isBaselinePoll)
       await page.goto(`${matchPath}?tab=rounds&round=3`)
       await baselinePoll

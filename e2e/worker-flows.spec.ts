@@ -223,6 +223,11 @@ test.describe("Tracked Player editor UI", () => {
     const avatar = page.getByRole("button", { name: "Admin menu" })
     await expect(avatar).toHaveText("A")
     await expect(avatar).not.toHaveAttribute("title", /.+/)
+    // A hover before React hydrates is lost (slow in dev, slower on cold CI); the trigger carries React props once it has.
+    await avatar.evaluate((button) => new Promise<void>((resolve) => {
+      const check = () => (Object.keys(button).some((key) => key.startsWith("__reactProps")) ? resolve() : requestAnimationFrame(check))
+      check()
+    }))
     await avatar.hover() // opens on hover too (click is covered by the other flows)
     await expect(page.getByText("No admin yet")).toBeVisible()
     await expect(page.getByRole("link", { name: "View profile" })).toHaveCount(0)
