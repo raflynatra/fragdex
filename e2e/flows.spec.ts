@@ -103,9 +103,10 @@ test.describe("Profile", () => {
     await expect(page.getByText("Player0#1000")).toBeVisible()
   })
 
-  test("unknown Riot ID is a 404", async ({ page }) => {
-    const response = await page.goto("/p/nobody-0000/overview")
-    expect(response?.status()).toBe(404)
+  test("unknown Riot ID shows the not-found page", async ({ page }) => {
+    // Not the HTTP status: with Partial Prerender the shell is flushed before the page runs notFound(), so production answers 200 (dev answered 404).
+    await page.goto("/p/nobody-0000/overview")
+    await expect(page.getByText("This page could not be found")).toBeVisible()
   })
 })
 
