@@ -27,10 +27,10 @@ export function chipText(activeJob: SyncJobRow | null, lastSyncedAt: number | nu
   return lastSyncedAt == null ? "not synced yet" : `synced ${formatAgo(lastSyncedAt, nowMs)}`
 }
 
-/** Header banner lines. A failed add_player is left out: the Players page already shows it as its own error row, so it would be announced twice. */
+/** Header banner lines. */
 export function bannerMessages(failedJob: Pick<SyncJobRow, "kind" | "error"> | null, configError: string | null) {
   const messages: string[] = []
-  if (failedJob && failedJob.kind !== "add_player") messages.push(`${kindLabel(failedJob.kind)} failed: ${failedJob.error ?? "unknown error"}`)
+  if (failedJob) messages.push(`${kindLabel(failedJob.kind)} failed: ${failedJob.error ?? "unknown error"}`)
   if (configError) messages.push(`Setup problem: ${configError}`)
   return messages
 }

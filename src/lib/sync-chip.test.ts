@@ -15,7 +15,4 @@ describe("bannerMessages", () => {
   it("lists a failed sync and a setup problem", () => {
     expect(bannerMessages({ kind: "sync", error: "Henrik unreachable" }, "bad key")).toEqual(["Sync failed: Henrik unreachable", "Setup problem: bad key"])
   })
-  it("leaves out a failed add_player, which the Players page shows as its own error row", () => {
-    expect(bannerMessages({ kind: "add_player", error: "not found" }, null)).toEqual([])
-  })
 })

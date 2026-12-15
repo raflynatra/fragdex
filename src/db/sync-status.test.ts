@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { eq } from "drizzle-orm"
 import { describe, expect, it, vi } from "vitest"
 import { readConfigError, readConfigStatus, writeConfigStatus } from "@/config/config-status"
 import { migrateDatabase, openDatabase } from "@/db/connection"
@@ -57,6 +58,17 @@ describe("failure banner ordering", () => {
     const db = setup()
     db.insert(syncJobs).values({ kind: "backfill", puuid: "p", status: "done", createdAt: 1, finishedAt: 500 }).run()
     db.insert(syncJobs).values({ kind: "sync", status: "failed", error: "boom", createdAt: 2, finishedAt: 100 }).run()
+    expect(getSyncStatus(db).failedJob).toBeNull()
+  })
+})
+
+describe("failed add_player", () => {
+  it("never hides or becomes the banner failure: an older failed sync still shows", () => {
+    const db = setup()
+    db.insert(syncJobs).values({ kind: "sync", status: "failed", error: "boom", createdAt: 1, finishedAt: 10 }).run()
+    db.insert(syncJobs).values({ kind: "add_player", puuid: "p", status: "failed", error: "not found", createdAt: 2, finishedAt: 20 }).run()
+    expect(getSyncStatus(db).failedJob?.kind).toBe("sync")
+    db.delete(syncJobs).where(eq(syncJobs.kind, "sync")).run()
     expect(getSyncStatus(db).failedJob).toBeNull()
   })
 })
