@@ -86,11 +86,13 @@ FRAGDEX_DB_PATH=data/fragdex.fixture.db
 
 ```bash
 npm test            # unit and integration tests (Vitest)
-npm run test:e2e    # end-to-end tests (Playwright; run `npx playwright install` once for the browsers)
+npm run test:e2e    # end-to-end tests (Playwright; run `npx playwright install` once for the browsers); dev server locally, production build in CI
 npm run test:perf   # performance tests
 npm run lint
 npm run typecheck
 ```
+
+To run the e2e suite like CI (production build, real Tailwind): `npm run build && E2E_PRODUCTION=1 npm run test:e2e`. It needs a real `node_modules`, not a worktree junction.
 
 Smoke test: [docs/smoke-test.md](docs/smoke-test.md) is a manual checklist for a run against the real HenrikDev API.
 
