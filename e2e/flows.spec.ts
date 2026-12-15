@@ -118,6 +118,8 @@ test.describe("UF-5 fresh data while a page is open", () => {
   test("a live refresh keeps the scroll position and the selected tab", async ({ page }) => {
     const { sqlite, db } = openDatabase("data/e2e.db")
     const baselineJobId = db.select({ id: syncJobs.id }).from(syncJobs).orderBy(syncJobs.id).all().at(-1)?.id ?? 0
+    // local webpack is unstyled (no Tailwind), so agent icons render huge and scroll anchoring moves scrollY; CI runs Turbopack with Tailwind
+    if (!process.env.CI) await page.route("https://media.valorant-api.com/**", (route) => route.abort())
     try {
       const baselinePoll = page.waitForResponse(isBaselinePoll)
       await page.goto(`${matchPath}?tab=rounds&round=3`)
