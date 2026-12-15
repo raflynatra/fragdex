@@ -4,7 +4,7 @@ export function AgentIcon({ iconUrl, name, size, className, showTitle = true }: 
   return (
     <Avatar title={showTitle ? name : undefined} size={size} className={className}>
       {iconUrl && <AvatarImage src={iconUrl} alt={name} />}
-      <AvatarFallback>{name.slice(0, 2)}</AvatarFallback>
+      <AvatarFallback delay={iconUrl ? 600 : undefined}>{name.slice(0, 2)}</AvatarFallback>
     </Avatar>
   )
 }

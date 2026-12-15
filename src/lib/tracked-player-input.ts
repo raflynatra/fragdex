@@ -19,7 +19,7 @@ export function validateRiotIdInput(rawRiotId: unknown): InputResult<string> {
   const riotId = typeof rawRiotId === "string" ? rawRiotId.trim() : ""
   if (!riotId) return { ok: false, error: "Enter a Riot ID, like Name#1234." }
   if (!RIOT_ID_PATTERN.test(riotId) || riotId.split("#").length !== 2) {
-    return { ok: false, error: "Use the format Name#Tag: a 3 to 16 character name, then #, then a 3 to 5 character tag." }
+    return { ok: false, error: "Use the format Name#Tag: 3 to 16 characters, #, then 3 to 5 characters." }
   }
   return { ok: true, value: riotId }
 }
