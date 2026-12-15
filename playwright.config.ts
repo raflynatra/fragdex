@@ -2,7 +2,11 @@ import { defineConfig } from "@playwright/test"
 
 const port = 3100
 
-// ponytail: dev server with webpack (Turbopack cannot resolve `next` through the worktree node_modules junction); switch to `next build && next start` if dev compile time hurts.
+// Tailwind is wired only through `turbopack.rules` (next.config.ts), so webpack pages are unstyled: CI (CI=1, set by GitHub Actions) uses Turbopack.
+// Locally we stay on webpack because Turbopack cannot resolve `next` through the worktree node_modules junction (CI has no junction).
+// ponytail: dev server; switch to `next build && next start` if dev compile time hurts.
+const devServerBundler = process.env.CI ? "--turbopack" : "--webpack"
+
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/global-setup.ts",
@@ -12,7 +16,7 @@ export default defineConfig({
   expect: { timeout: 15_000 }, // first hits compile on demand in dev
   use: { baseURL: `http://localhost:${port}`, browserName: "chromium" },
   webServer: {
-    command: `npx next dev --webpack -p ${port}`,
+    command: `npx next dev ${devServerBundler} -p ${port}`,
     // Probe a static route: "/" opens data/e2e.db, and on Windows the server's open handle makes globalSetup's rmSync fail with EPERM.
     url: `http://localhost:${port}/favicon.ico`,
     reuseExistingServer: false,

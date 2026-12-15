@@ -12,6 +12,12 @@ const isBaselinePoll = (response: import("@playwright/test").Response) => respon
 const profilePath = "/p/Player0-1000"
 const matchPath = "/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
 
+test("pages are styled by Tailwind", async ({ page }) => {
+  test.skip(!process.env.CI, "local e2e runs on webpack, which has no Tailwind pipeline")
+  await page.goto("/")
+  await expect(page.locator("header").first()).toHaveCSS("position", "sticky")
+})
+
 test.describe("narrow header", () => {
   for (const width of [375, 390, 768]) {
     test(`admin avatar stays reachable at ${width}px with no horizontal scroll`, async ({ page }) => {
@@ -112,10 +118,9 @@ test.describe("UF-5 fresh data while a page is open", () => {
   test("a live refresh keeps the scroll position and the selected tab", async ({ page }) => {
     const { sqlite, db } = openDatabase("data/e2e.db")
     const baselineJobId = db.select({ id: syncJobs.id }).from(syncJobs).orderBy(syncJobs.id).all().at(-1)?.id ?? 0
+    // local webpack is unstyled (no Tailwind), so agent icons render huge and scroll anchoring moves scrollY; CI runs Turbopack with Tailwind
+    if (!process.env.CI) await page.route("https://media.valorant-api.com/**", (route) => route.abort())
     try {
-      // The e2e dev server runs webpack, which has no Tailwind pipeline, so avatars are unstyled: an agent icon that finishes
-      // loading after the refresh renders at its natural ~1000px and scroll anchoring moves scrollY. Keep external images out.
-      await page.route("https://media.valorant-api.com/**", (route) => route.abort())
       const baselinePoll = page.waitForResponse(isBaselinePoll)
       await page.goto(`${matchPath}?tab=rounds&round=3`)
       await baselinePoll
