@@ -170,6 +170,58 @@ describe("payload validation and restart recovery", () => {
     expect(jobStatuses(context, "add_player")).toEqual(["done"])
   })
 
+  const startRecovery = (context: Context) => startWorkerLoop(context.db, context.henrik, { pollMs: 1_000_000, intervalMs: 1_000_000 })()
+
+  it("a remove_player left running after markRemoved ends done on re-run, data unchanged; an unknown puuid still fails", async () => {
+    const context = setup()
+    queueAdd(context, "ana#1")
+    queueAdd(context, "bob#1", 1)
+    await runAll(context)
+    context.db.update(players).set({ status: "removed", removedAt: 100 }).where(eq(players.puuid, "puuid-bob")).run()
+    insertJob(context, { kind: "remove_player", puuid: "puuid-bob", status: "running", createdAt: 2 })
+    insertJob(context, { kind: "remove_player", puuid: "puuid-nobody", status: "running", createdAt: 3 })
+    startRecovery(context)
+    expect(jobStatuses(context, "remove_player")).toEqual(["pending", "pending"])
+    await runAll(context, () => 500)
+    expect(jobStatuses(context, "remove_player")).toEqual(["done", "failed"])
+    expect(context.db.select().from(players).where(eq(players.puuid, "puuid-bob")).get()).toMatchObject({ status: "removed", removedAt: 100 })
+  })
+
+  it("a set_admin left running at restart is reset to pending and then completes", async () => {
+    const context = setup()
+    queueAdd(context, "ana#1")
+    queueAdd(context, "bob#1", 1)
+    await runAll(context)
+    insertJob(context, { kind: "set_admin", puuid: "puuid-bob", status: "running", createdAt: 2 })
+    startRecovery(context)
+    expect(jobStatuses(context, "set_admin")).toEqual(["pending"])
+    await runAll(context)
+    expect(jobStatuses(context, "set_admin")).toEqual(["done"])
+    expect(context.db.select().from(players).all().map((player) => [player.puuid, player.isAdmin])).toEqual([["puuid-ana", false], ["puuid-bob", true]])
+  })
+
+  it("the first player ends up admin when the add was interrupted between register and the admin assignment", async () => {
+    const context = setup()
+    queueAdd(context, "ana#1")
+    await runAll(context)
+    context.db.update(players).set({ isAdmin: false }).run() // crash state: registered, no admin yet
+    insertJob(context, { payload: { riotId: "ana#1", region: "ap" }, status: "running", createdAt: 1 })
+    startRecovery(context)
+    await runAll(context)
+    expect(context.db.select().from(players).all().map((player) => [player.puuid, player.isAdmin])).toEqual([["puuid-ana", true]])
+    expect(jobStatuses(context, "add_player")).toEqual(["done", "done"])
+  })
+
+  it("re-running an add never creates a second admin", async () => {
+    const context = setup()
+    queueAdd(context, "ana#1")
+    queueAdd(context, "bob#1", 1)
+    await runAll(context)
+    queueAdd(context, "bob#1", 2)
+    await runAll(context)
+    expect(context.db.select().from(players).all().map((player) => player.isAdmin)).toEqual([true, false])
+  })
+
   it("an unresolvable re-add of an expired removed player leaves its data intact", async () => {
     const context = setup()
     vi.spyOn(console, "warn").mockImplementation(() => {})
