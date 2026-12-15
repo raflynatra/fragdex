@@ -25,7 +25,7 @@ export function PlayerRow({ row, agent, nowMs, carriedQuery, otherTrackedCount, 
   const isLinked = row.status === "active" || row.status === "backfilling" || row.status === "queued"
   const idContent = (
     <>
-      {name}
+      <span className="truncate">{name}</span>
       {tag !== undefined && <span className="shrink-0 text-muted-foreground">#{tag}</span>}
     </>
   )
@@ -53,32 +53,32 @@ export function PlayerRow({ row, agent, nowMs, carriedQuery, otherTrackedCount, 
       {isLinked ? (
         <Link
           href={carryParams(profileHref(row.riotId), new URLSearchParams(carriedQuery))}
-          className="min-w-0 flex-1 truncate rounded-md font-display text-lg font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 flex-1 rounded-md font-display text-lg font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           {idContent}
         </Link>
       ) : (
-        <span className="min-w-0 flex-1 truncate font-display text-lg font-semibold">{idContent}</span>
+        <span className="flex min-w-0 flex-1 font-display text-lg font-semibold">{idContent}</span>
       )}
-      <div className="flex shrink-0 items-center gap-2 sm:w-28">
+      <div className="flex shrink-0 items-center gap-2 xl:w-24">
         {row.isAdmin && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">Admin</span>}
         <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs uppercase text-muted-foreground">{row.region}</span>
       </div>
-      <div className="w-full pl-[52px] sm:w-60 sm:shrink-0 sm:pl-0"><PlayerStatus row={row} nowMs={nowMs} /></div>
-      {/* fixed-width slot on sm+ so the badge and status columns line up on rows with fewer or no actions */}
-      <div className={cn("ml-auto flex justify-end gap-2 sm:w-48", isLookingUp && "hidden sm:flex")}>
-          {!isLookingUp && (row.status === "removed" ? (
-            <Button id={`undo-${row.puuid}`} variant="outline" disabled={isBusy} onClick={onUndo}>Undo<span className="sr-only"> {row.riotId}</span></Button>
-          ) : (
-            <>
-              {!row.isAdmin && (
-                <Button variant="outline" disabled={isBusy} onClick={onMakeAdmin}>
-                  Make admin<span className="sr-only"> for {row.riotId}</span>
-                </Button>
-              )}
-              <RemovePlayerPopover riotId={row.riotId} isAdmin={row.isAdmin} otherTrackedCount={otherTrackedCount} isBusy={isBusy} onConfirm={onRemove} />
-            </>
-          ))}
+      <div className="w-full pl-[52px] sm:order-last xl:order-none xl:w-56 xl:shrink-0 xl:pl-0"><PlayerStatus row={row} nowMs={nowMs} /></div>
+      {/* fixed-width slot on xl+ so the badge and status columns line up on rows with fewer or no actions */}
+      <div className={cn("ml-auto flex justify-end gap-2 xl:w-44", isLookingUp && "hidden xl:flex")}>
+        {!isLookingUp && (row.status === "removed" ? (
+          <Button id={`undo-${row.puuid}`} variant="outline" disabled={isBusy} onClick={onUndo}>Undo<span className="sr-only"> {row.riotId}</span></Button>
+        ) : (
+          <>
+            {!row.isAdmin && (
+              <Button variant="outline" disabled={isBusy} onClick={onMakeAdmin}>
+                Make admin<span className="sr-only"> for {row.riotId}</span>
+              </Button>
+            )}
+            <RemovePlayerPopover riotId={row.riotId} isAdmin={row.isAdmin} otherTrackedCount={otherTrackedCount} isBusy={isBusy} onConfirm={onRemove} />
+          </>
+        ))}
       </div>
     </li>
   )
