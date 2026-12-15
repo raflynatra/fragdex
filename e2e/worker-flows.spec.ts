@@ -1,5 +1,6 @@
 import { readFileSync, rmSync } from "node:fs"
-import { expect, test, type Page } from "@playwright/test"
+import { type Page } from "@playwright/test"
+import { expect, test } from "./fixtures"
 import { eq, inArray, count } from "drizzle-orm"
 import { matches, playerAliases, players, syncJobs } from "@/db/schema"
 import {
