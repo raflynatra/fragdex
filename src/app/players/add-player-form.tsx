@@ -16,13 +16,18 @@ export function AddPlayerForm({ onAdd, defaultRegion }: { onAdd: (riotId: string
   const [isPending, startTransition] = useTransition()
   const inputRef = useRef<HTMLInputElement>(null)
 
+  function failWith(message: string) {
+    setError(message)
+    inputRef.current?.focus()
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const validated = validateRiotIdInput(riotId)
-    if (!validated.ok) return setError(validated.error)
+    if (!validated.ok) return failWith(validated.error)
     startTransition(async () => {
       const addError = await onAdd(validated.value, region)
-      if (addError) return setError(addError)
+      if (addError) return failWith(addError)
       setRiotId("")
       inputRef.current?.focus()
     })
@@ -45,11 +50,14 @@ export function AddPlayerForm({ onAdd, defaultRegion }: { onAdd: (riotId: string
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "riotid-error" : "riotid-help"}
           />
+          {/* two lines reserved: an error never pushes Region and Add down */}
+          <div className="min-h-8">
           {error ? (
             <p id="riotid-error" role="alert" className="text-xs text-destructive">{error}</p>
           ) : (
             <p id="riotid-help" className="text-xs text-muted-foreground">Name#Tag, as shown in the Valorant client.</p>
           )}
+          </div>
         </div>
         <div className="space-y-1.5">
           <label htmlFor="region" className={labelClassName}>Region</label>

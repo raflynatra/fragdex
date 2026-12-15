@@ -244,6 +244,7 @@ test.describe("Tracked Player editor UI", () => {
 
     await page.getByRole("button", { name: "Add player" }).click()
     await expect(alerts(page)).toHaveText("Enter a Riot ID, like Name#1234.")
+    await expect(page.getByLabel("Riot ID")).toBeFocused() // focus returns to the input after a validation error
     await page.getByLabel("Riot ID").fill("nope")
     await expect(alerts(page)).toHaveCount(0) // cleared on the next keystroke
     await page.getByRole("button", { name: "Add player" }).click()
@@ -263,6 +264,7 @@ test.describe("Tracked Player editor UI", () => {
       await expect(alerts(page).filter({ hasText: new RegExp(`Could not find ${UI_UNKNOWN_RIOT_ID} in [A-Z]+\\. Nothing was changed\\.`) })).toBeVisible({ timeout: 1_000 })
     })
     await hydrated(page)
+    await expect(alerts(page)).toHaveCount(1) // the failed add is announced once: the error row, not also the header banner
     await page.getByRole("button", { name: `Dismiss ${UI_UNKNOWN_RIOT_ID}` }).click()
     await expect(page.getByRole("button", { name: `Dismiss ${UI_UNKNOWN_RIOT_ID}` })).toHaveCount(0)
   })
