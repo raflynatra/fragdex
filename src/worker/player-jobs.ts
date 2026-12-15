@@ -20,19 +20,24 @@ function setUnresolved(riotId: string, unresolved: boolean, now: () => number) {
   writeConfigStatus(configStatus)
 }
 
-async function addPlayer(db: Database, henrik: HenrikClient, riotId: string, region: string, now: () => number) {
-  const alreadyActive = activePlayers(db).some((player) => player.riotId.toLowerCase() === riotId.toLowerCase())
-  if (alreadyActive) return
-  const puuid = await registerPlayer(db, henrik, { riotId, region }, now)
-  setUnresolved(riotId, puuid === null, now)
-  if (puuid === null) throw new Error(`could not find ${riotId}`)
-  // Always exactly one admin: the first Tracked Player becomes it.
+// Always exactly one admin: the first Tracked Player becomes it. Also run on a re-add, so an interrupted first add heals.
+function ensureAdmin(db: Database, puuid: string) {
   if (!activePlayers(db).some((player) => player.isAdmin)) db.update(players).set({ isAdmin: true }).where(eq(players.puuid, puuid)).run()
 }
 
+async function addPlayer(db: Database, henrik: HenrikClient, riotId: string, region: string, now: () => number) {
+  const activePlayer = activePlayers(db).find((player) => player.riotId.toLowerCase() === riotId.toLowerCase())
+  if (activePlayer) return ensureAdmin(db, activePlayer.puuid)
+  const puuid = await registerPlayer(db, henrik, { riotId, region }, now)
+  setUnresolved(riotId, puuid === null, now)
+  if (puuid === null) throw new Error(`could not find ${riotId}`)
+  ensureAdmin(db, puuid)
+}
+
 function removePlayer(db: Database, puuid: string, now: () => number) {
-  const player = db.select().from(players).where(and(eq(players.puuid, puuid), eq(players.status, "active"))).get()
+  const player = db.select().from(players).where(eq(players.puuid, puuid)).get()
   if (!player) throw new Error("player is not an active Tracked Player")
+  if (player.status === "removed") return // an interrupted removal re-run: already done
   if (player.isAdmin && activePlayers(db).length > 1) throw new Error("the admin cannot be removed; make another player admin first")
   if (player.isAdmin) db.update(players).set({ isAdmin: false }).where(eq(players.puuid, puuid)).run() // the last player: no admin left
   markRemoved(db, [puuid], now)
