@@ -52,11 +52,11 @@ export function AddPlayerForm({ onAdd, defaultRegion }: { onAdd: (riotId: string
           />
           {/* two lines reserved: an error never pushes Region and Add down */}
           <div className="min-h-8">
-          {error ? (
-            <p id="riotid-error" role="alert" className="text-xs text-destructive">{error}</p>
-          ) : (
-            <p id="riotid-help" className="text-xs text-muted-foreground">Name#Tag, as shown in the Valorant client.</p>
-          )}
+            {error ? (
+              <p id="riotid-error" role="alert" className="text-xs text-destructive">{error}</p>
+            ) : (
+              <p id="riotid-help" className="text-xs text-muted-foreground">Name#Tag, as shown in the Valorant client.</p>
+            )}
           </div>
         </div>
         <div className="space-y-1.5">

@@ -252,6 +252,7 @@ test.describe("Tracked Player editor UI", () => {
     await page.getByLabel("Riot ID").fill(ADMIN_RIOT_ID.toLowerCase())
     await page.getByRole("button", { name: "Add player" }).click()
     await expect(alerts(page)).toHaveText(`${ADMIN_RIOT_ID} is already a Tracked Player.`)
+    await expect(page.getByLabel("Riot ID")).toBeFocused() // and after an error the server returned
     expect(readDatabase((db) => db.select().from(syncJobs).where(eq(syncJobs.kind, "add_player")).all())).toHaveLength(0)
 
     await addFriendFromForm(page)

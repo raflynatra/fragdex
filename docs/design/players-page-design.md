@@ -48,7 +48,7 @@ ADD A PLAYER            TRACKED PLAYERS                                  6
 - Footer note `text-xs text-muted-foreground`: "Adding starts a Backfill of this player's Matches. Progress also shows in the sync chip."
 - Validate on submit only, clear error on next keystroke. Trim, then `^.{3,16}#[A-Za-z0-9]{3,5}$`. Errors render as `<p id="riotid-error" role="alert" className="text-xs text-destructive">`:
   - empty: "Enter a Riot ID, like Name#1234."
-  - bad format: "Use the format Name#Tag: a 3 to 16 character name, then #, then a 3 to 5 character tag."
+  - bad format: "Use the format Name#Tag: 3 to 16 characters, #, then 3 to 5 characters."
   - duplicate active: "ana#4040 is already a Tracked Player."
   - duplicate removed (within 24 h): "ana#4040 was removed. Use Undo in the list to keep their Matches."
   - not found (async): "Could not find ana#4040 in EU. Nothing was changed."
