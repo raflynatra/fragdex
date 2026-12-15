@@ -100,14 +100,14 @@ test.describe("UF-1 admin adds a friend", () => {
     await expect(page.getByText("1 Tracked Player", { exact: false }).first()).toBeVisible()
 
     // UF-1: the sync popover warns about the unresolved Riot ID, and the warning clears once a later add of it succeeds
-    await page.getByRole("button", { name: /synced|not synced/ }).click()
+    await page.getByRole("button", { name: /synced|queued|running|saved/ }).click()
     const warning = page.getByRole("group", { name: "Unresolved Riot IDs" })
     await expect(warning).toContainText(UNKNOWN_RIOT_ID)
     henrik.makeResolvable(UNKNOWN_RIOT_ID)
     queueAddPlayer(UNKNOWN_RIOT_ID)
     await waitFor("unresolved Riot ID cleared", () => { try { return JSON.parse(readFileSync(CONFIG_STATUS_PATH, "utf8")).unresolvedRiotIds } catch { return null } }).toEqual([])
     await page.reload()
-    await page.getByRole("button", { name: /synced|not synced/ }).click()
+    await page.getByRole("button", { name: /synced|queued|running|saved/ }).click()
     await expect(page.getByText("Recent jobs")).toBeVisible()
     await expect(warning).toHaveCount(0)
   })
