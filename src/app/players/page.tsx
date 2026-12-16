@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import { connection } from "next/server"
+import { requireUser } from "@/lib/session"
 import { LoadingBox } from "@/components/layout/state-box"
 import { resolveAgentIcons } from "@/components/squad/holder-icon"
 import { getMainAgentIds } from "@/content/cache"
@@ -11,7 +11,7 @@ import { PlayerEditor } from "./player-editor"
 
 async function PlayerList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await connection() // request-time read: no build-time DB dependence
+  await requireUser() // signed-in check in the data layer (also the request-time read)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const rows = getPlayerEditorRows(db, nowMs)

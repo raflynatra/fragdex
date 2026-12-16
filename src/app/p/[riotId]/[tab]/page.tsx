@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation"
-import { connection } from "next/server"
+import { requireUser } from "@/lib/session"
 import { EmptyBox } from "@/components/layout/state-box"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
@@ -41,7 +41,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const { riotId: riotIdSegment, tab } = await props.params;
   const { act: rawAct, mode: rawMode, map: rawMap } = await props.searchParams;
   if (!isProfileTab(tab)) notFound()
-  await connection() // request-time read: no build-time DB dependence
+  await requireUser() // signed-in check in the data layer (also the request-time read)
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getActiveTrackedPuuids(db)
   const carriedParams = new URLSearchParams()

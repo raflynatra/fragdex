@@ -23,6 +23,8 @@ Create `.env.local` in the repo root:
 HENRIKDEV_API_KEY=your-key-here
 ```
 
+The web app also needs the sign-in variables from `.env.example` (session secret, public base URL, Discord and Google OAuth credentials, `OPERATOR_EMAIL`). It refuses to start, naming the missing variable, without them. Register `<PUBLIC_BASE_URL>/api/auth/callback/discord` and `<PUBLIC_BASE_URL>/api/auth/callback/google` as the OAuth redirect URIs.
+
 Optional environment variables (defaults shown):
 
 | Variable | Default | Purpose |

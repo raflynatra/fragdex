@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import { connection } from "next/server"
+import { getCurrentUser } from "@/lib/session"
 import { readConfigError, readConfigStatus } from "@/config/config-status"
 import { readSyncStatusSafely } from "@/db/sync-status"
 import { bannerMessages, chipText } from "@/lib/sync-chip"
@@ -7,12 +7,14 @@ import { SyncBanner } from "./sync-banner"
 import { SyncChip } from "./sync-chip"
 
 async function loadStatus() {
-  await connection() // request-time read: no build-time DB dependence
+  if (!(await getCurrentUser())) return null // signed out (the sign-in page shows this header): no sync data
   return { status: readSyncStatusSafely(), nowMs: Date.now() }
 }
 
 async function SyncChipLoader() {
-  const { status, nowMs } = await loadStatus()
+  const loaded = await loadStatus()
+  if (!loaded) return null
+  const { status, nowMs } = loaded
   return (
     <SyncChip
       chipLabel={chipText(status?.activeJob ?? null, status?.lastSyncedAt ?? null, nowMs)}
@@ -25,7 +27,9 @@ async function SyncChipLoader() {
 }
 
 async function SyncBannerLoader() {
-  const { status } = await loadStatus()
+  const loaded = await loadStatus()
+  if (!loaded) return null
+  const { status } = loaded
   const messages = bannerMessages(status?.failedJob ?? null, readConfigError())
   return messages.length ? <SyncBanner messages={messages} /> : null
 }

@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { connection } from "next/server"
+import { requireUser } from "@/lib/session"
 import { cn } from "cn"
 import { getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
@@ -31,7 +31,7 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
   const { tab, round } = await props.searchParams;
   const isEconomyTab = tab === "economy"
   const isRoundsTab = tab === "rounds" // anything else falls back to the Scoreboard
-  await connection() // request-time read: no build-time DB dependence
+  await requireUser() // signed-in check in the data layer (also the request-time read)
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getActiveTrackedPuuids(db)
   const match = getMatchDetail(db, trackedPuuids, decodeURIComponent(matchId))

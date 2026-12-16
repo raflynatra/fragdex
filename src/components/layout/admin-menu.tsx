@@ -2,29 +2,45 @@
 
 import Link from "next/link"
 import { Suspense, useState } from "react"
-import { useSearchParams } from "next/navigation"
-import { AgentIcon } from "@/components/atoms/agent-icon"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { useRouter, useSearchParams } from "next/navigation"
+import { createAuthClient } from "better-auth/react"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { carryParams, profileHref } from "@/lib/act-filter"
 
-export type AdminMenuData = { riotId: string; agent: { iconUrl: string | null; name: string } | null }
+export type AdminMenuData = { riotId: string }
+export type SignedInUser = { name: string; email: string; avatar: string | null }
 
-const itemClassName = "rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+const authClient = createAuthClient()
+
+const itemClassName = "flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
 const triggerClassName =
-  "cursor-pointer rounded-full outline-none ring-2 ring-transparent transition hover:scale-105 hover:ring-primary data-popup-open:ring-primary focus-visible:ring-ring"
+  "flex size-11 cursor-pointer items-center justify-center rounded-full outline-none ring-2 ring-transparent transition hover:scale-105 hover:ring-primary data-popup-open:ring-primary focus-visible:ring-ring sm:size-9"
 
-function AdminMenuPopover({ admin, carriedParams }: { admin: AdminMenuData | null; carriedParams?: URLSearchParams }) {
+function initialsOf(name: string) {
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join("")
+  return initials || "?"
+}
+
+function AccountMenuPopover({ admin, user, carriedParams }: { admin: AdminMenuData | null; user: SignedInUser; carriedParams?: URLSearchParams }) {
+  const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [name, tag] = admin ? admin.riotId.split("#") : ["", undefined]
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger aria-label="Admin menu" className={triggerClassName} openOnHover delay={100} closeDelay={200}>
-        {admin ? <AgentIcon iconUrl={admin.agent?.iconUrl ?? null} name={admin.agent?.name ?? name} showTitle={false} /> : <Avatar><AvatarFallback>A</AvatarFallback></Avatar>}
+      <PopoverTrigger aria-label="Account menu" className={triggerClassName} openOnHover delay={100} closeDelay={200}>
+        <Avatar>
+          {user.avatar && <AvatarImage src={user.avatar} alt="" referrerPolicy="no-referrer" />}
+          <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
+        </Avatar>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-60 gap-1">
+      <PopoverContent align="end" className="w-64 gap-1">
+        <div className="flex flex-col px-2 py-1.5">
+          <span className="truncate font-display font-semibold">{user.name}</span>
+          <span className="truncate text-xs text-muted-foreground" title={user.email}>{user.email}</span>
+        </div>
         {admin ? (
-          <div className="flex items-center gap-2 px-2 py-1.5">
+          <div className="flex items-center gap-2 border-t border-border px-2 py-1.5">
             <span className="min-w-0 flex-1 truncate font-display font-semibold">
               {name}
               {tag !== undefined && <span className="text-muted-foreground">#{tag}</span>}
@@ -32,7 +48,7 @@ function AdminMenuPopover({ admin, carriedParams }: { admin: AdminMenuData | nul
             <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">Admin</span>
           </div>
         ) : (
-          <p className="px-2 py-1.5 text-muted-foreground">No admin yet</p>
+          <p className="border-t border-border px-2 py-1.5 text-muted-foreground">No admin yet</p>
         )}
         <nav aria-label="Admin" className="flex flex-col border-t border-border pt-1">
           {admin && (
@@ -48,20 +64,33 @@ function AdminMenuPopover({ admin, carriedParams }: { admin: AdminMenuData | nul
             Manage players
           </Link>
         </nav>
+        <div className="flex flex-col border-t border-border pt-1">
+          <button
+            type="button"
+            className={`${itemClassName} cursor-pointer text-left`}
+            onClick={async () => {
+              await authClient.signOut()
+              router.replace("/sign-in")
+              router.refresh()
+            }}
+          >
+            Sign out
+          </button>
+        </div>
       </PopoverContent>
     </Popover>
   )
 }
 
-function AdminMenuWithParams({ admin }: { admin: AdminMenuData | null }) {
-  return <AdminMenuPopover admin={admin} carriedParams={useSearchParams()} />
+function AccountMenuWithParams({ admin, user }: { admin: AdminMenuData | null; user: SignedInUser }) {
+  return <AccountMenuPopover admin={admin} user={user} carriedParams={useSearchParams()} />
 }
 
-/** Header avatar menu for the admin Tracked Player; the profile link carries mode/act once the search params resolve. */
-export function AdminMenu({ admin }: { admin: AdminMenuData | null }) {
+/** Header avatar menu for the signed-in User; the admin profile link carries mode/act once the search params resolve. */
+export function AdminMenu({ admin, user }: { admin: AdminMenuData | null; user: SignedInUser }) {
   return (
-    <Suspense fallback={<AdminMenuPopover admin={admin} />}>
-      <AdminMenuWithParams admin={admin} />
+    <Suspense fallback={<AccountMenuPopover admin={admin} user={user} />}>
+      <AccountMenuWithParams admin={admin} user={user} />
     </Suspense>
   )
 }

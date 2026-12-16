@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test"
+import { E2E_AUTH_ENV } from "./e2e/auth-env"
 
 const port = 3100
 
@@ -16,7 +17,7 @@ export default defineConfig({
   workers: 1,
   timeout: 60_000,
   expect: { timeout: 15_000 }, // first hits compile on demand in dev
-  use: { baseURL: `http://localhost:${port}`, browserName: "chromium" },
+  use: { baseURL: E2E_AUTH_ENV.PUBLIC_BASE_URL, browserName: "chromium" },
   webServer: {
     command: isProduction ? `npx next start -p ${port}` : `npx next dev --webpack -p ${port}`,
     // Probe a static route: "/" opens data/e2e.db, and on Windows the server's open handle makes globalSetup's rmSync fail with EPERM.
@@ -24,7 +25,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 120_000,
     // The worker started by e2e/harness.ts writes this same status file; the sync popover reads it.
-    env: { FRAGDEX_DB_PATH: "data/e2e.db", FRAGDEX_CONFIG_STATUS_PATH: "data/e2e-config-status.json" },
+    env: { FRAGDEX_DB_PATH: "data/e2e.db", FRAGDEX_CONFIG_STATUS_PATH: "data/e2e-config-status.json", ...E2E_AUTH_ENV },
   },
 })
 
