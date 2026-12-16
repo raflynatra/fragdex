@@ -1,12 +1,15 @@
 import { and, eq, inArray, isNotNull, lte, ne, or, gt } from "drizzle-orm"
 import { matchPlayers, matches, mmrHistory, playerAliases, players, rawMatches, syncJobs } from "@/db/schema"
 import type { Database } from "./normalize/raw-store"
+import { mirrorPlayerIntoLegacySquad } from "./squad-migration"
 
 export const REMOVAL_GRACE_MS = 24 * 60 * 60_000 // FR-3
 
 /** Marks active players as removed (hidden, not synced). Their data stays until a purge after the grace period. */
 export function markRemoved(db: Database, puuids: string[], now: () => number = Date.now) {
-  if (puuids.length) db.update(players).set({ status: "removed", removedAt: now() }).where(inArray(players.puuid, puuids)).run()
+  if (!puuids.length) return
+  db.update(players).set({ status: "removed", removedAt: now() }).where(inArray(players.puuid, puuids)).run()
+  mirrorPlayerIntoLegacySquad(db, puuids, "removed", now)
 }
 
 /**

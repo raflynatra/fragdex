@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { requireUser } from "@/lib/session"
+import { requireSquadAccess } from "@/lib/squad-access"
 import { cn } from "cn"
 import { getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getActiveTrackedPuuids } from "@/db/tracked-players"
+import { getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
 import { getMatchDetail } from "@/db/match-detail"
 import { getMatchEconomy } from "@/db/match-economy"
 import { getMatchRounds, parseRoundParam } from "@/db/match-rounds"
@@ -31,9 +31,9 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
   const { tab, round } = await props.searchParams;
   const isEconomyTab = tab === "economy"
   const isRoundsTab = tab === "rounds" // anything else falls back to the Scoreboard
-  await requireUser() // signed-in check in the data layer (also the request-time read)
+  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
   const { sqlite, db } = openDatabase()
-  const trackedPuuids = getActiveTrackedPuuids(db)
+  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const match = getMatchDetail(db, trackedPuuids, decodeURIComponent(matchId))
   const mapRow = match?.mapId ? getContent(db, "map", match.mapId) : null
   const tiers = new Map<number, RankInfo>()

@@ -1,9 +1,9 @@
 import { Suspense } from "react"
-import { requireUser } from "@/lib/session"
+import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
 import { getActLabel, getContent } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getActiveTrackedPuuids } from "@/db/tracked-players"
+import { getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
 import { getRecords, type SquadRecord } from "@/db/records"
 import { getAwards } from "@/db/awards"
 import { getActSeasonIds } from "@/db/match-filter"
@@ -19,9 +19,9 @@ const SINCE_TRACKING = "since tracking began"
 
 async function Records({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await requireUser() // signed-in check in the data layer (also the request-time read)
+  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
   const { sqlite, db } = openDatabase()
-  const trackedPuuids = getActiveTrackedPuuids(db)
+  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const records = getRecords(db, trackedPuuids)
   const maps = new Map<string, { name: string | null; imageUrl: string | null }>()
   for (const record of Object.values(records)) {
@@ -73,10 +73,10 @@ async function Records({ searchParams }: { searchParams: Promise<Record<string, 
 
 async function AwardsSection({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await requireUser()
+  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
-  const trackedPuuids = getActiveTrackedPuuids(db)
+  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const playedModes = getPlayedModes(db)
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
   const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
@@ -115,10 +115,10 @@ export default function SquadPage({ searchParams }: PageProps<"/squad">) {
 
 async function MvpSection({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await requireUser()
+  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
-  const trackedPuuids = getActiveTrackedPuuids(db)
+  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
   const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
   const awards = getAwards(db, trackedPuuids, nowMs, queueId, seasonId)

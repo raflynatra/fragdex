@@ -43,6 +43,13 @@
       "when": 1797433769426,
       "tag": "0005_auth_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797436705741,
+      "tag": "0006_squads",
+      "breakpoints": true
     }
   ]
 }

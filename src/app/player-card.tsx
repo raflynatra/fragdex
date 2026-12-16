@@ -10,6 +10,8 @@ import { formatAgo } from "@/lib/sync-chip"
 
 export interface PlayerCardProps {
   entry: DirectoryEntry
+  /** The viewer's Linked Player: shown as the wide "You" card. */
+  isLinkedPlayer: boolean
   href: string
   nowMs: number
   isAllTime: boolean
@@ -36,10 +38,10 @@ function ActivityLine({ entry, nowMs }: { entry: DirectoryEntry; nowMs: number }
   )
 }
 
-export function PlayerCard({ entry, href, nowMs, isAllTime, mainAgent, rank, rankLabelPrefix }: PlayerCardProps) {
+export function PlayerCard({ entry, isLinkedPlayer, href, nowMs, isAllTime, mainAgent, rank, rankLabelPrefix }: PlayerCardProps) {
   const isUnderThreshold = isUnderRankThreshold(entry.matchCount)
   return (
-    <li className={cn("relative overflow-hidden rounded-lg border border-border bg-card p-4", entry.isAdmin && "sm:col-span-2")}>
+    <li className={cn("relative overflow-hidden rounded-lg border border-border bg-card p-4", isLinkedPlayer && "sm:col-span-2")}>
       {mainAgent?.portraitUrl && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -54,7 +56,7 @@ export function PlayerCard({ entry, href, nowMs, isAllTime, mainAgent, rank, ran
             <Link href={href} className="rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
               {entry.riotId}
             </Link>
-            {entry.isAdmin && <span className="ml-2 text-sm text-primary">You</span>}
+            {isLinkedPlayer && <span className="ml-2 text-sm text-primary">You</span>}
           </p>
           <p className="text-xs text-muted-foreground">
             {mainAgent && `${mainAgent.name} · `}
@@ -85,7 +87,7 @@ export function PlayerCard({ entry, href, nowMs, isAllTime, mainAgent, rank, ran
         )}
       </div>
       </div>
-      {entry.isAdmin && (
+      {isLinkedPlayer && (
         <dl className="relative mt-3 grid grid-cols-3 gap-2 text-sm">
           <div><dt className="text-muted-foreground">ACS</dt><dd className="font-mono">{formatAcs(entry.acs)}</dd></div>
           <div><dt className="text-muted-foreground">K/D</dt><dd className="font-mono">{formatKd(entry.kd)}</dd></div>

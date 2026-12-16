@@ -1,10 +1,11 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { getCurrentUser } from "@/lib/session"
-import { and, eq } from "drizzle-orm"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { openDatabase } from "@/db/connection"
+import { eq } from "drizzle-orm"
 import { players } from "@/db/schema"
+import { getLinkedPlayer, getSquadAccess, LEGACY_SQUAD_SLUG } from "@/db/squads"
 import { AdminMenu } from "./admin-menu"
 import { LiveRefresh } from "@/components/sync/live-refresh"
 import { SyncHeaderBanner, SyncHeaderChip } from "@/components/sync/sync-header-status"
@@ -25,7 +26,10 @@ async function AccountSlot() {
   const user = await getCurrentUser() // request-time read; also the signed-in check
   if (!user) return null
   const { sqlite, db } = openDatabase()
-  const admin = db.select().from(players).where(and(eq(players.status, "active"), eq(players.isAdmin, true))).get()
+  // interim: the migrated Squad until the header moves under /s/[squadSlug]
+  const access = getSquadAccess(db, user.id, LEGACY_SQUAD_SLUG)
+  const linkedPuuid = access ? getLinkedPlayer(db, access.squadId, user.id) : null
+  const admin = linkedPuuid ? db.select().from(players).where(eq(players.puuid, linkedPuuid)).get() : null
   sqlite.close()
   return <AdminMenu admin={admin ? { riotId: admin.riotId } : null} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} />
 }
@@ -50,7 +54,7 @@ export function SiteHeader() {
       </div>
       <HeaderChrome>
         <SyncHeaderBanner />
-        <LiveRefresh />
+        <LiveRefresh squadSlug={LEGACY_SQUAD_SLUG} />
       </HeaderChrome>
     </header>
   )

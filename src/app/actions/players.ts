@@ -1,12 +1,13 @@
 "use server"
 
 import { openDatabase } from "@/db/connection"
-import { requireUserForAction } from "@/lib/session"
+import { LEGACY_SQUAD_SLUG } from "@/db/squads"
+import { requireSquadAccessForAction } from "@/lib/squad-access"
 import { queueAddPlayer, queueRemovePlayer, queueSetAdmin, queueUndoRemove, type PlayerChangeResult } from "@/db/player-editor"
 
-// Every action re-checks the session (ADR-006), whatever the proxy did. The app never writes `players`; these only queue jobs for the worker (ADR 005).
+// Interim until #165 moves the editor into Squad Settings: only the Owner of the migrated Squad may edit. Every action re-checks (ADR-006), whatever the proxy did. The app never writes `players`; these only queue jobs for the worker (ADR 005).
 async function queueJob(queue: (db: ReturnType<typeof openDatabase>["db"], nowMs: number) => PlayerChangeResult): Promise<PlayerChangeResult> {
-  await requireUserForAction()
+  await requireSquadAccessForAction(LEGACY_SQUAD_SLUG, { role: "owner" })
   try {
     const { sqlite, db } = openDatabase()
     try {

@@ -1,10 +1,10 @@
 import Link from "next/link"
-import { requireUser } from "@/lib/session"
+import { requireSquadAccess } from "@/lib/squad-access"
 import { cn } from "cn"
 import { AgentIcon } from "@/components/atoms/agent-icon"
 import { getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getActiveTrackedPuuids } from "@/db/tracked-players"
+import { getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { getRecentMatches } from "@/db/recent-matches"
@@ -21,10 +21,10 @@ const resultStyle = {
 /** Home "Recent Matches": the Squad's newest counted Matches in the selected Mode and Act. */
 export async function RecentMatches({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await requireUser() // signed-in check in the data layer (also the request-time read)
+  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
-  const trackedPuuids = getActiveTrackedPuuids(db)
+  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const playedModes = getPlayedModes(db)
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
   const actSeasonIds = getActSeasonIds(db, queueId)

@@ -8,16 +8,16 @@ import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigg
 import type { SyncJobRow } from "@/db/sync-status"
 import { formatAgo, kindLabel } from "@/lib/sync-chip"
 
-type Props = { chipLabel: string; isActive: boolean; recentJobs: SyncJobRow[]; unresolvedRiotIds: string[]; nowMs: number }
+type Props = { chipLabel: string; isActive: boolean; recentJobs: SyncJobRow[]; unresolvedRiotIds: string[]; nowMs: number; squadSlug: string }
 
-export function SyncChip({ chipLabel, isActive, recentJobs, unresolvedRiotIds, nowMs }: Props) {
+export function SyncChip({ chipLabel, isActive, recentJobs, unresolvedRiotIds, nowMs, squadSlug }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [resultMessage, setResultMessage] = useState("")
 
   function handleSyncNow() {
     startTransition(async () => {
-      const { queued } = await requestSync()
+      const { queued } = await requestSync(squadSlug)
       setResultMessage(queued ? "Sync queued" : "A sync is already queued or running")
       router.refresh()
     })

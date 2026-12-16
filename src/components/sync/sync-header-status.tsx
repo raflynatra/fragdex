@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 import { getCurrentUser } from "@/lib/session"
 import { readConfigError, readConfigStatus } from "@/config/config-status"
+import { LEGACY_SQUAD_SLUG } from "@/db/squads"
 import { readSyncStatusSafely } from "@/db/sync-status"
 import { bannerMessages, chipText } from "@/lib/sync-chip"
 import { SyncBanner } from "./sync-banner"
@@ -22,6 +23,7 @@ async function SyncChipLoader() {
       recentJobs={status?.recentJobs ?? []}
       unresolvedRiotIds={readConfigStatus().unresolvedRiotIds}
       nowMs={nowMs}
+      squadSlug={LEGACY_SQUAD_SLUG} // interim: the header moves under /s/[squadSlug]
     />
   )
 }

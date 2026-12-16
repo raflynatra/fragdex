@@ -2,7 +2,7 @@ import { readFileSync, rmSync } from "node:fs"
 import { type Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { eq, inArray, count } from "drizzle-orm"
-import { matches, playerAliases, players, syncJobs } from "@/db/schema"
+import { matches, playerAliases, players, squadMembers, syncJobs } from "@/db/schema"
 import {
   ADMIN_RIOT_ID, CONFIG_STATUS_PATH, createWorkerHarness, FRIEND_RIOT_ID, findJob, findPlayer, queueAddPlayer, queueRemovePlayer, readDatabase,
   RENAMED_ADMIN_RIOT_ID, resetPlayersToSeed, startFakeHenrik, UNKNOWN_RIOT_ID, type FakeHenrik,
@@ -220,7 +220,7 @@ test.describe("Tracked Player editor UI", () => {
   }
 
   test("no admin yet: the avatar shows the User initials and its menu still offers Manage players", async ({ page }) => {
-    readDatabase((db) => db.update(players).set({ isAdmin: false }).run())
+    readDatabase((db) => db.update(squadMembers).set({ linkedPuuid: null }).run())
     await page.goto("/")
     const avatar = page.getByRole("button", { name: "Account menu" })
     await expect(avatar).toHaveText("EP")
@@ -271,7 +271,7 @@ test.describe("Tracked Player editor UI", () => {
     await expect(page.getByRole("button", { name: `Dismiss ${UI_UNKNOWN_RIOT_ID}` })).toHaveCount(0)
   })
 
-  test("UF-4: admin guard, make admin moves the header avatar, remove, then Undo with no API call", async ({ page }) => {
+  test("UF-4: admin guard, make admin, remove, then Undo with no API call", async ({ page }) => {
     startWorker()
     await waitFor("first sync done", () => jobsAreIdle() && readDatabase((db) => db.select().from(syncJobs).all().length > 0)).toBe(true)
     await openPlayersFromAdminMenu(page)
@@ -288,10 +288,7 @@ test.describe("Tracked Player editor UI", () => {
     await reloadUntil(page, async () => {
       await expect(friendRow(page)).toContainText("Admin", { timeout: 1_000 })
     })
-    await hydrated(page)
-    await page.getByRole("button", { name: "Account menu" }).click()
-    await expect(page.getByRole("dialog")).toContainText("Player4")
-    await page.keyboard.press("Escape")
+    await hydrated(page) // the header avatar follows the Linked Player now, not the Admin flag (#164)
 
     // hand the admin flag back, then remove the friend and undo it
     await adminRow(page).getByRole("button", { name: /^Make admin/ }).click()

@@ -1,12 +1,13 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm"
 import type { TrackedPlayersConfig } from "@/config/tracked-players"
-import { mmrHistory, playerAliases, players, rawMatches, syncJobs } from "@/db/schema"
+import { mmrHistory, playerAliases, players, rawMatches, squadPlayers, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { enqueuePurgesDue, markRemoved, purgePlayer, REMOVAL_GRACE_MS, runPurgeJob } from "./purge"
 import { HenrikMissingApiKeyError } from "@/lib/henrikdev/errors"
 import { normalizeMatch, refreshRemakeFlag } from "./normalize/normalize"
 import { runPlayerJob } from "./player-jobs"
 import { storeRawMatch, type Database } from "./normalize/raw-store"
+import { mirrorPlayerIntoLegacySquad } from "./squad-migration"
 
 const PAGE_SIZE = 10
 // Kept at 3: Backfill owns deep history.
@@ -28,6 +29,7 @@ export async function registerPlayer(db: Database, henrik: HenrikClient, { riotI
     const removedPlayer = db.select().from(players).where(eq(players.puuid, removedAlias.puuid)).get()!
     if (removedPlayer.removedAt != null && now() - removedPlayer.removedAt < REMOVAL_GRACE_MS) {
       db.update(players).set({ riotId, region, ...(isAdmin === undefined ? {} : { isAdmin }), status: "active", removedAt: null }).where(eq(players.puuid, removedAlias.puuid)).run()
+      mirrorPlayerIntoLegacySquad(db, [removedAlias.puuid], "active", now)
       enqueueBackfillIfNeeded(db, removedAlias.puuid, now)
       return removedAlias.puuid
     }
@@ -55,6 +57,7 @@ export async function registerPlayer(db: Database, henrik: HenrikClient, { riotI
     .values({ riotId: riotId.toLowerCase(), puuid, lastSeenAt: now() })
     .onConflictDoUpdate({ target: playerAliases.riotId, set: { puuid, lastSeenAt: now() } })
     .run()
+  mirrorPlayerIntoLegacySquad(db, [puuid], "active", now)
   enqueueBackfillIfNeeded(db, puuid, now)
   return puuid
 }
@@ -95,14 +98,14 @@ export function enqueueBackfillIfNeeded(db: Database, puuid: string, now: () => 
   return true
 }
 
-/** Inserts a pending sync row unless a pending/running one exists. Returns whether it queued. */
-export function enqueueSyncIfIdle(db: Database, now: () => number = Date.now) {
+/** Inserts a pending sync row unless a pending/running one exists for the same scope (one Squad, or null = every player). Returns whether it queued. */
+export function enqueueSyncIfIdle(db: Database, now: () => number = Date.now, squadId: number | null = null) {
   // IMMEDIATE takes the write lock before the SELECT, so the Next.js process and the worker cannot both insert.
   return db.transaction((transaction) => {
     const open = transaction.select({ id: syncJobs.id }).from(syncJobs)
-      .where(and(eq(syncJobs.kind, "sync"), inArray(syncJobs.status, ["pending", "running"]))).get()
+      .where(and(eq(syncJobs.kind, "sync"), inArray(syncJobs.status, ["pending", "running"]), squadId === null ? isNull(syncJobs.squadId) : eq(syncJobs.squadId, squadId))).get()
     if (open) return false
-    transaction.insert(syncJobs).values({ kind: "sync", status: "pending", createdAt: now() }).run()
+    transaction.insert(syncJobs).values({ kind: "sync", squadId, status: "pending", createdAt: now() }).run()
     return true
   }, { behavior: "immediate" })
 }
@@ -165,8 +168,12 @@ export async function runSyncJob(db: Database, henrik: HenrikClient, jobId: numb
   const job = db.select().from(syncJobs).where(eq(syncJobs.id, jobId)).get()!
   const progress = { page: 0, matchesSaved: 0 }
   try {
+    // A Squad's Sync covers its active players that are still active globally (per-Squad Removal is #165).
+    const activeInSquad = job.squadId == null ? null : db.select({ puuid: squadPlayers.puuid }).from(squadPlayers)
+      .where(and(eq(squadPlayers.squadId, job.squadId), eq(squadPlayers.status, "active"))).all().map((row) => row.puuid)
     const targets = db.select().from(players)
       .where(job.puuid ? and(eq(players.puuid, job.puuid), eq(players.status, "active")) : eq(players.status, "active")).all()
+      .filter((player) => !activeInSquad || activeInSquad.includes(player.puuid))
     for (const player of targets) await syncPlayer(db, henrik, player, jobId, now, progress)
     db.update(syncJobs).set({ status: "done", progress, finishedAt: now() }).where(eq(syncJobs.id, jobId)).run()
   } catch (error) {

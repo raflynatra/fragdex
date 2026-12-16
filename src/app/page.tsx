@@ -1,27 +1,27 @@
 import { Suspense } from "react"
-import { requireUser } from "@/lib/session"
+import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
 import { PlayerCard } from "./player-card"
 import { Highlights } from "./highlights"
 import { RecentMatches } from "./recent-matches"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getActiveTrackedPuuids } from "@/db/tracked-players"
+import { getLinkedPlayer, getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { getDirectory } from "@/db/directory"
 import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs, homeEmptyKind } from "@/lib/directory"
 
-/** Admin card: full portrait (content `imageUrl`); other cards: bust portrait (`extra.bustPortrait`), else the small icon. */
-function agentPortraitUrl(db: ReturnType<typeof openDatabase>["db"], agentId: string, isAdmin: boolean): string | null {
+/** Linked Player card: full portrait (content `imageUrl`); other cards: bust portrait (`extra.bustPortrait`), else the small icon. */
+function agentPortraitUrl(db: ReturnType<typeof openDatabase>["db"], agentId: string, isFeatured: boolean): string | null {
   const agentRow = getContent(db, "agent", agentId)
   if (!agentRow) return null
   const bustPortrait = (agentRow.extra as { bustPortrait?: string | null } | null)?.bustPortrait
-  return (isAdmin ? agentRow.imageUrl : bustPortrait) ?? agentRow.iconUrl ?? null
+  return (isFeatured ? agentRow.imageUrl : bustPortrait) ?? agentRow.iconUrl ?? null
 }
 
-/** Loading state shaped like the card grid: a wide Admin card, then 4-up cards. */
+/** Loading state shaped like the card grid: a wide featured card, then 4-up cards. */
 function PlayerCardsSkeleton() {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -36,16 +36,17 @@ function PlayerCardsSkeleton() {
 
 async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await requireUser() // signed-in check in the data layer (also the request-time read)
+  const { squadId, user } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
-  const trackedPuuids = getActiveTrackedPuuids(db)
+  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
+  const linkedPuuid = getLinkedPlayer(db, squadId, user.id) // the viewer's Linked Player gets the wide card
   const playedModes = getPlayedModes(db)
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
   const modeLabel = playedModes.find((mode) => mode.value === queueId)?.label ?? queueId
   const actSeasonIds = getActSeasonIds(db, queueId)
   const seasonId = resolveAct(rawAct, actSeasonIds)
-  const entries = getDirectory(db, trackedPuuids, nowMs, queueId, seasonId, actSeasonIds[0] ?? null)
+  const entries = getDirectory(db, trackedPuuids, nowMs, queueId, seasonId, actSeasonIds[0] ?? null).sort((entryA, entryB) => Number(entryB.puuid === linkedPuuid) - Number(entryA.puuid === linkedPuuid))
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
@@ -57,7 +58,7 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
       const tierId = entry.rank ? String(entry.rank.tierId) : null
       const tierRow = tierId ? getContent(db, "tier", tierId) : null
       return [entry.puuid, {
-        mainAgent: agentId ? { portraitUrl: agentPortraitUrl(db, agentId, entry.isAdmin), name: getContentName(db, "agent", agentId) ?? "?" } : null,
+        mainAgent: agentId ? { portraitUrl: agentPortraitUrl(db, agentId, entry.puuid === linkedPuuid), name: getContentName(db, "agent", agentId) ?? "?" } : null,
         rank: tierId ? { name: getContentName(db, "tier", tierId) ?? "Ranked", iconUrl: tierRow?.imageUrl ?? null, colour: (tierRow?.extra as { color?: string | null } | null)?.color ?? null } : null,
       }]
     }),
@@ -83,6 +84,7 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
           <PlayerCard
             key={entry.puuid}
             entry={entry}
+            isLinkedPlayer={entry.puuid === linkedPuuid}
             href={carryParams(profileHref(entry.riotId), carriedParams)}
             nowMs={nowMs}
             isAllTime={seasonId === "all"}

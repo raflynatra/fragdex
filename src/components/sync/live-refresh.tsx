@@ -7,7 +7,7 @@ import { readLatestJobMarker } from "@/app/actions/sync"
 const POLL_INTERVAL_MS = 10_000
 
 /** Polls the latest job marker and calls router.refresh() only when it changes (scroll and URL tab survive). Renders nothing. */
-export function LiveRefresh() {
+export function LiveRefresh({ squadSlug }: { squadSlug: string }) {
   const router = useRouter()
   const lastMarker = useRef<string | null>(null)
 
@@ -16,7 +16,7 @@ export function LiveRefresh() {
     async function poll() {
       if (document.hidden) return
       try {
-        const marker = await readLatestJobMarker()
+        const marker = await readLatestJobMarker(squadSlug)
         // A poll from an unmounted effect (React StrictMode runs the effect twice in dev) still records the marker, so the
         // baseline is the oldest answer, not whichever poll lands last; only a live effect refreshes.
         if (!isStopped && lastMarker.current !== null && marker !== lastMarker.current) router.refresh()
@@ -31,7 +31,7 @@ export function LiveRefresh() {
       isStopped = true
       clearInterval(intervalId)
     }
-  }, [router])
+  }, [router, squadSlug])
 
   return null
 }

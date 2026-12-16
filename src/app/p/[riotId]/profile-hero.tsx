@@ -10,7 +10,7 @@ import { isUnderRankThreshold, RANK_PLACEMENT_MATCHES } from "@/lib/directory"
 
 export interface ProfileHeroProps {
   riotId: string
-  isAdmin: boolean
+  isLinkedPlayer: boolean
   matchCount: number
   isAllTime: boolean
   mapSplashUrl: string | null
@@ -29,7 +29,7 @@ export interface ProfileHeroProps {
   tabs?: ReactNode
 }
 
-export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashUrl, agent, rank, rankLabelPrefix, peakRankName, lastTen, compareHref, progressChart, tabs }: ProfileHeroProps) {
+export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, mapSplashUrl, agent, rank, rankLabelPrefix, peakRankName, lastTen, compareHref, progressChart, tabs }: ProfileHeroProps) {
   const isUnderThreshold = isUnderRankThreshold(matchCount)
   return (
     <header
@@ -52,7 +52,7 @@ export function ProfileHero({ riotId, isAdmin, matchCount, isAllTime, mapSplashU
           {agent && <AgentIcon iconUrl={agent.iconUrl} name={agent.name} className="size-16 ring-2 ring-primary ring-offset-2 ring-offset-card" />}
           <div>
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-              {isAdmin ? "Your profile" : "Tracked Player"} · {matchCount} Matches {isAllTime ? "all-time" : "this Act"}
+              {isLinkedPlayer ? "Your profile" : "Tracked Player"} · {matchCount} Matches {isAllTime ? "all-time" : "this Act"}
             </p>
             <h1 className="font-display text-3xl font-bold">{riotId}</h1>
           </div>

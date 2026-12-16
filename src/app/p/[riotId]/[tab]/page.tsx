@@ -1,9 +1,9 @@
 import { notFound, redirect } from "next/navigation"
-import { requireUser } from "@/lib/session"
+import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox } from "@/components/layout/state-box"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getActiveTrackedPuuids } from "@/db/tracked-players"
+import { getLinkedPlayer, getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
 import { getDirectory } from "@/db/directory"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getProfileHeroData, lookupProfile } from "@/db/profile"
@@ -41,9 +41,10 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const { riotId: riotIdSegment, tab } = await props.params;
   const { act: rawAct, mode: rawMode, map: rawMap } = await props.searchParams;
   if (!isProfileTab(tab)) notFound()
-  await requireUser() // signed-in check in the data layer (also the request-time read)
+  const { squadId, user } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
   const { sqlite, db } = openDatabase()
-  const trackedPuuids = getActiveTrackedPuuids(db)
+  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
+  const linkedPuuid = getLinkedPlayer(db, squadId, user.id)
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
@@ -125,7 +126,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
     <div className="space-y-4 p-6">
       <ProfileHero
         riotId={lookup.riotId}
-        isAdmin={entry.isAdmin}
+        isLinkedPlayer={lookup.puuid === linkedPuuid}
         matchCount={entry.matchCount}
         isAllTime={seasonId === "all"}
         mapSplashUrl={mapRow?.imageUrl ?? null}

@@ -1,8 +1,8 @@
 import Link from "next/link"
-import { requireUser } from "@/lib/session"
+import { requireSquadAccess } from "@/lib/squad-access"
 import { AWARD_ROWS } from "@/components/squad/award-rows"
 import { openDatabase } from "@/db/connection"
-import { getActiveTrackedPuuids } from "@/db/tracked-players"
+import { getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
 import { getAwards, type AwardKey } from "@/db/awards"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
@@ -14,10 +14,10 @@ const HIGHLIGHT_KEYS: AwardKey[] = ["topFragger", "climber", "winner"]
 /** Home "Highlights": Top Fragger, Climber and Winner (A-5); each links to /squad. Renders nothing until Awards exist. */
 export async function Highlights({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await requireUser() // signed-in check in the data layer (also the request-time read)
+  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
-  const trackedPuuids = getActiveTrackedPuuids(db)
+  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
   const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
   const { awards } = getAwards(db, trackedPuuids, nowMs, queueId, seasonId)

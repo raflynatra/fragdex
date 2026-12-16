@@ -1,8 +1,8 @@
-import { requireUser } from "@/lib/session"
+import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox } from "@/components/layout/state-box"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getActiveTrackedPuuids } from "@/db/tracked-players"
+import { getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
 import { getPairStats } from "@/db/compare-pairs"
 import { getCompareAgentsMaps } from "@/db/compare-agents-maps"
 import { getFirstDeaths } from "@/db/compare-stats"
@@ -24,9 +24,9 @@ export const instant = false;
 
 export default async function ComparePage(props: PageProps<"/compare">) {
   const { act: rawAct, mode: rawMode, players: rawPlayers } = await props.searchParams;
-  await requireUser() // signed-in check in the data layer (also the request-time read)
+  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
   const { sqlite, db } = openDatabase()
-  const trackedPuuids = getActiveTrackedPuuids(db)
+  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
