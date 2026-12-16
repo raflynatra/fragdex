@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { rounds } from "@/db/schema"
@@ -54,7 +55,7 @@ describe("getMatchRounds", () => {
   it("takes assistants from kills data, drops padded Rounds and classifies a timer Round", () => {
     const db = setup()
     db.update(rounds).set({ result: "" }).where(eqRound(2)).run()
-    const match = getMatchDetail(db, "m1")!
+    const match = getMatchDetail(db, getActiveTrackedPuuids(db), "m1")!
     const { strip, selected } = getMatchRounds(db, match, 1)
     expect(strip.map((stripRound) => stripRound.endType)).toEqual(["Detonate", "Timer"])
     expect(selected!.kills[0].assistants).toEqual(["N2#T", "N4#T"])

@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { eq } from "drizzle-orm"
@@ -24,7 +25,8 @@ function trackPlayers(db: ReturnType<typeof setup>, indexes: number[]) {
 
 describe("getMatchDetail", () => {
   it("is null for an unknown Match", () => {
-    expect(getMatchDetail(setup(), "nope")).toBeNull()
+    const db = setup()
+    expect(getMatchDetail(db, getActiveTrackedPuuids(db), "nope")).toBeNull()
   })
 
   it("is null for a non-2-Team Match (raw only)", () => {
@@ -33,7 +35,7 @@ describe("getMatchDetail", () => {
     rawMatch.teams.push(...rawMatch.teams.map((team) => ({ ...team, team_id: `${team.team_id}2` })))
     storeRawMatch(db, "m1", rawMatch)
     normalizeMatch(db, "m1")
-    expect(getMatchDetail(db, "m1")).toBeNull()
+    expect(getMatchDetail(db, getActiveTrackedPuuids(db), "m1")).toBeNull()
   })
 
   it("marks Match MVP and Team MVP from the API, with 5 players per Team", () => {
@@ -45,7 +47,7 @@ describe("getMatchDetail", () => {
     storeRawMatch(db, "m1", rawMatch)
     normalizeMatch(db, "m1")
 
-    const detail = getMatchDetail(db, "m1")!
+    const detail = getMatchDetail(db, getActiveTrackedPuuids(db), "m1")!
     const allPlayers = detail.teams.flatMap((team) => team.players)
     expect(detail.teams.map((team) => team.players.length)).toEqual([5, 5])
     expect(allPlayers.filter((player) => player.isMatchMvp).map((player) => player.puuid)).toEqual(["p0"])
@@ -57,7 +59,7 @@ describe("getMatchDetail", () => {
     storeRawMatch(db, "m1", buildMatch("m1"))
     normalizeMatch(db, "m1")
     trackPlayers(db, [1, 3]) // both Blue
-    const detail = getMatchDetail(db, "m1")!
+    const detail = getMatchDetail(db, getActiveTrackedPuuids(db), "m1")!
     expect(detail.teams[0].teamId).toBe("Blue")
     const blueByPuuid = new Map(detail.teams[0].players.map((player) => [player.puuid, player]))
     expect(blueByPuuid.get("p1")).toMatchObject({ firstBloods: 2, firstDeaths: 1, multiKills: 0, killRounds: 0 })
@@ -75,7 +77,7 @@ describe("getMatchDetail", () => {
     storeRawMatch(db, "m1", rawMatch)
     normalizeMatch(db, "m1")
 
-    const playerByPuuid = new Map(getMatchDetail(db, "m1")!.teams.flatMap((team) => team.players).map((player) => [player.puuid, player]))
+    const playerByPuuid = new Map(getMatchDetail(db, getActiveTrackedPuuids(db), "m1")!.teams.flatMap((team) => team.players).map((player) => [player.puuid, player]))
     expect(playerByPuuid.get("p0")).toMatchObject({ killRounds: 2, multiKills: 1 })
     expect(playerByPuuid.get("p2")).toMatchObject({ killRounds: 1, multiKills: 0 })
     expect(playerByPuuid.get("p1")).toMatchObject({ killRounds: 0 })
@@ -89,7 +91,7 @@ describe("getMatchDetail", () => {
     db.insert(players).values({ puuid: "p4", riotId: "N4#T", region: "eu", status: "removed" }).run()
     db.insert(mmrHistory).values({ puuid: "p0", matchId: "m1", rrChange: 21, date: 1 }).run()
 
-    const detail = getMatchDetail(db, "m1")!
+    const detail = getMatchDetail(db, getActiveTrackedPuuids(db), "m1")!
     expect(detail.squad.map((player) => player.puuid).sort()).toEqual(["p0", "p2"])
     expect(Object.fromEntries(detail.squad.map((player) => [player.puuid, player.rrChange]))).toEqual({ p0: 21, p2: null })
 
@@ -104,9 +106,9 @@ describe("getMatchDetail", () => {
     const db = setup()
     storeRawMatch(db, "m1", buildMatch("m1", { realRounds: 7, paddedRounds: 7 }))
     normalizeMatch(db, "m1")
-    expect(getMatchDetail(db, "m1")).toMatchObject({ roundsPlayed: 7, isExcluded: false })
+    expect(getMatchDetail(db, getActiveTrackedPuuids(db), "m1")).toMatchObject({ roundsPlayed: 7, isExcluded: false })
 
     db.update(matches).set({ isCustom: true }).where(eq(matches.matchId, "m1")).run()
-    expect(getMatchDetail(db, "m1")?.isExcluded).toBe(true)
+    expect(getMatchDetail(db, getActiveTrackedPuuids(db), "m1")?.isExcluded).toBe(true)
   })
 })

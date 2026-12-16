@@ -3,6 +3,7 @@ import { connection } from "next/server"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
 import { getActLabel, getContent } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
+import { getActiveTrackedPuuids } from "@/db/tracked-players"
 import { getRecords, type SquadRecord } from "@/db/records"
 import { getAwards } from "@/db/awards"
 import { getActSeasonIds } from "@/db/match-filter"
@@ -20,7 +21,8 @@ async function Records({ searchParams }: { searchParams: Promise<Record<string, 
   const { act: rawAct, mode: rawMode } = await searchParams
   await connection() // request-time read: no build-time DB dependence
   const { sqlite, db } = openDatabase()
-  const records = getRecords(db)
+  const trackedPuuids = getActiveTrackedPuuids(db)
+  const records = getRecords(db, trackedPuuids)
   const maps = new Map<string, { name: string | null; imageUrl: string | null }>()
   for (const record of Object.values(records)) {
     if (!record?.mapId) continue
@@ -74,10 +76,11 @@ async function AwardsSection({ searchParams }: { searchParams: Promise<Record<st
   await connection()
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
+  const trackedPuuids = getActiveTrackedPuuids(db)
   const playedModes = getPlayedModes(db)
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
   const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
-  const awards = getAwards(db, nowMs, queueId, seasonId)
+  const awards = getAwards(db, trackedPuuids, nowMs, queueId, seasonId)
   const agentIcons = resolveAgentIcons(db, awards.awards.flatMap((award) => [...award.holders, ...award.chasing]).map((player) => player.agentId))
   sqlite.close()
   const carriedParams = new URLSearchParams()
@@ -115,9 +118,10 @@ async function MvpSection({ searchParams }: { searchParams: Promise<Record<strin
   await connection()
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
+  const trackedPuuids = getActiveTrackedPuuids(db)
   const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
   const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
-  const awards = getAwards(db, nowMs, queueId, seasonId)
+  const awards = getAwards(db, trackedPuuids, nowMs, queueId, seasonId)
   const actLabel = seasonId !== "all" && seasonId !== null ? (getActLabel(db, seasonId) ?? "this Act") : "All-time"
   const agentIcons = resolveAgentIcons(db, awards.awards.flatMap((award) => [...award.holders, ...award.chasing, ...award.third]).map((player) => player.agentId))
   sqlite.close()

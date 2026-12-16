@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "@/db/tracked-players"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -72,7 +73,7 @@ describe("Removal", () => {
   it("a player missing from the config is marked removed, hidden from Home and left out of Sync and Backfill", async () => {
     const { db, henrik, getMatches } = await pairWithBobRemoved(1000)
     expect(db.select().from(players).where(eq(players.puuid, "puuid-bob")).get()).toMatchObject({ status: "removed", removedAt: 1000 })
-    expect(getTrackedPlayerCards(db).map((card) => card.puuid)).toEqual(["puuid-ana"])
+    expect(getTrackedPlayerCards(db, getActiveTrackedPuuids(db)).map((card) => card.puuid)).toEqual(["puuid-ana"])
     // A Backfill queued before removal ends without an API call; Sync only visits active players.
     db.insert(syncJobs).values({ kind: "backfill", puuid: "puuid-bob", status: "pending", createdAt: 1 }).run()
     db.insert(syncJobs).values({ kind: "sync", status: "pending", createdAt: 2 }).run()
@@ -95,7 +96,7 @@ describe("Removal", () => {
     expect(getMatches).not.toHaveBeenCalled()
     expect(getMmrHistory).not.toHaveBeenCalled()
     expect(db.select().from(matchPlayers).where(eq(matchPlayers.puuid, "puuid-bob")).all()).toHaveLength(2)
-    expect(getTrackedPlayerCards(db).map((card) => card.puuid).sort()).toEqual(["puuid-ana", "puuid-bob"])
+    expect(getTrackedPlayerCards(db, getActiveTrackedPuuids(db)).map((card) => card.puuid).sort()).toEqual(["puuid-ana", "puuid-bob"])
   })
 
   it("re-adding after 24 h purges the stale data first and registers the player as new", async () => {
@@ -146,7 +147,7 @@ describe("Purge", () => {
     expect(db.select().from(rawMatches).all().map((rawMatch) => rawMatch.matchId).sort()).toEqual(["ana-only", "shared"])
     expect(db.select().from(matchPlayers).where(eq(matchPlayers.matchId, "bob-only")).all()).toHaveLength(0)
     // The shared Match still renders for the remaining friend.
-    expect(getTrackedPlayerCards(db)).toMatchObject([{ puuid: "puuid-ana", matchCount: 2 }])
+    expect(getTrackedPlayerCards(db, getActiveTrackedPuuids(db))).toMatchObject([{ puuid: "puuid-ana", matchCount: 2 }])
   })
 
   it("does nothing within 24 h, for an active player or for an unknown one", async () => {

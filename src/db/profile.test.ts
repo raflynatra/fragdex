@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
 import { getProfileHeroData, lookupProfile } from "./profile"
@@ -21,20 +22,23 @@ function createDatabase() {
 
 describe("lookupProfile", () => {
   it("finds the current Riot ID case-insensitively", () => {
-    expect(lookupProfile(createDatabase(), "new-euw")).toEqual({ kind: "found", puuid: "p1", riotId: "New#EUW" })
+    const db = createDatabase()
+    expect(lookupProfile(db, getActiveTrackedPuuids(db), "new-euw")).toEqual({ kind: "found", puuid: "p1", riotId: "New#EUW" })
   })
   it("redirects an old Riot ID to the current one", () => {
-    expect(lookupProfile(createDatabase(), "Old-EUW")).toEqual({ kind: "redirect", riotId: "New#EUW" })
+    const db = createDatabase()
+    expect(lookupProfile(db, getActiveTrackedPuuids(db), "Old-EUW")).toEqual({ kind: "redirect", riotId: "New#EUW" })
   })
   it("is not found for unknown, removed or malformed", () => {
     const db = createDatabase()
-    for (const segment of ["nobody-euw", "gone-euw", "garbage"]) expect(lookupProfile(db, segment)).toEqual({ kind: "not-found" })
+    for (const segment of ["nobody-euw", "gone-euw", "garbage"]) expect(lookupProfile(db, getActiveTrackedPuuids(db), segment)).toEqual({ kind: "not-found" })
   })
 })
 
 describe("getProfileHeroData", () => {
   it("is empty without Matches", () => {
-    expect(getProfileHeroData(createDatabase(), "p1", "competitive", "all")).toEqual({
+    const db = createDatabase()
+    expect(getProfileHeroData(db, getActiveTrackedPuuids(db), "p1", "competitive", "all")).toEqual({
       peakTierId: null, lastMatch: null, tabCounts: { matches: 0, agents: 0, maps: 0, weapons: 0, teammates: 0 },
     })
   })
@@ -58,7 +62,7 @@ describe("getProfileHeroData", () => {
       { matchId: "m1", roundNo: 2, timeMs: 1, killerPuuid: "p1", weaponId: "w1", weaponType: "Weapon" },
       { matchId: "m1", roundNo: 3, timeMs: 1, killerPuuid: "p1", weaponId: "ability", weaponType: "Ability" },
     ]).run()
-    expect(getProfileHeroData(db, "p1", "competitive", "act-a")).toEqual({
+    expect(getProfileHeroData(db, getActiveTrackedPuuids(db), "p1", "competitive", "act-a")).toEqual({
       peakTierId: 15,
       lastMatch: { mapId: "map2", agentId: "ag2" },
       tabCounts: { matches: 2, agents: 2, maps: 2, weapons: 1, teammates: 1 },

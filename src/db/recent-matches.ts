@@ -21,6 +21,7 @@ export const RECENT_MATCHES_LIMIT = 8
 /** Newest counted Matches in the Mode and Act with at least one active Tracked Player; Excluded Matches are left out. */
 export function getRecentMatches(
   db: ReturnType<typeof openDatabase>["db"],
+  trackedPuuids: string[],
   queueId: string = "competitive",
   seasonId: string | "all" | null = "all",
   limit: number = RECENT_MATCHES_LIMIT,
@@ -30,7 +31,7 @@ export function getRecentMatches(
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(players, eq(players.puuid, matchPlayers.puuid))
-    .where(and(eq(players.status, "active"), matchFilter(queueId, seasonId)))
+    .where(and(inArray(players.puuid, trackedPuuids), matchFilter(queueId, seasonId)))
     .orderBy(desc(matches.startedAt), desc(matches.matchId))
     .limit(limit)
     .all()
@@ -41,7 +42,7 @@ export function getRecentMatches(
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(players, eq(players.puuid, matchPlayers.puuid))
-    .where(and(eq(players.status, "active"), inArray(matches.matchId, newestMatchIds)))
+    .where(and(inArray(players.puuid, trackedPuuids), inArray(matches.matchId, newestMatchIds)))
     .orderBy(desc(players.isAdmin), players.riotId)
     .all()
   const rowsByMatch = Map.groupBy(squadRows, (row) => row.matchId)

@@ -2,6 +2,7 @@ import { connection } from "next/server"
 import { EmptyBox } from "@/components/layout/state-box"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
+import { getActiveTrackedPuuids } from "@/db/tracked-players"
 import { getPairStats } from "@/db/compare-pairs"
 import { getCompareAgentsMaps } from "@/db/compare-agents-maps"
 import { getFirstDeaths } from "@/db/compare-stats"
@@ -25,6 +26,7 @@ export default async function ComparePage(props: PageProps<"/compare">) {
   const { act: rawAct, mode: rawMode, players: rawPlayers } = await props.searchParams;
   await connection() // request-time read: no build-time DB dependence
   const { sqlite, db } = openDatabase()
+  const trackedPuuids = getActiveTrackedPuuids(db)
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
@@ -33,8 +35,8 @@ export default async function ComparePage(props: PageProps<"/compare">) {
   const selectedPuuids: string[] = []
   const selectedRiotIds = new Map<string, string>()
   for (const segment of parsePlayersParam(rawPlayers)) {
-    let lookup = lookupProfile(db, segment)
-    if (lookup.kind === "redirect") lookup = lookupProfile(db, lookup.riotId.replace("#", "-"))
+    let lookup = lookupProfile(db, trackedPuuids, segment)
+    if (lookup.kind === "redirect") lookup = lookupProfile(db, trackedPuuids, lookup.riotId.replace("#", "-"))
     if (lookup.kind !== "found") continue
     selectedPuuids.push(lookup.puuid)
     selectedRiotIds.set(lookup.puuid, lookup.riotId)
@@ -44,7 +46,7 @@ export default async function ComparePage(props: PageProps<"/compare">) {
   const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
   const actSeasonIds = getActSeasonIds(db, queueId)
   const seasonId = resolveAct(rawAct, actSeasonIds)
-  const directory = getDirectory(db, currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null)
+  const directory = getDirectory(db, trackedPuuids, currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null)
   const mainAgentIds = getMainAgentIds(db, seasonId, queueId)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 

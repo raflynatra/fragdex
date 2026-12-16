@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { getAwards, rankAward, type Award } from "./awards"
@@ -60,13 +61,14 @@ describe("getAwards", () => {
   it("returns each holder's main agent, null when none recorded", () => {
     const db = seed()
     db.update(matchPlayers).set({ agentId: "agent-x" }).where(eq(matchPlayers.puuid, "a")).run()
-    const byKey = Object.fromEntries(getAwards(db, NOW, "competitive", "act").awards.map((award) => [award.key, award]))
+    const byKey = Object.fromEntries(getAwards(db, getActiveTrackedPuuids(db), NOW, "competitive", "act").awards.map((award) => [award.key, award]))
     expect(byKey.topFragger.holders).toEqual([{ puuid: "a", riotId: "a#EUW", agentId: "agent-x" }])
     expect(byKey.topFragger.chasing.map((player) => player.agentId)).toEqual([null, null])
   })
 
   it("ranks by stat with ties sharing, ignoring players under 10 Matches and Excluded Matches", () => {
-    const { awards, rankedCount, unranked } = getAwards(seed(), NOW, "competitive", "act")
+    const db = seed()
+    const { awards, rankedCount, unranked } = getAwards(db, getActiveTrackedPuuids(db), NOW, "competitive", "act")
     const byKey = Object.fromEntries(awards.map((award) => [award.key, award]))
     expect(rankedCount).toBe(3)
     expect(unranked).toEqual([{ puuid: "d", riotId: "d#EUW", matchCount: 9 }])
@@ -92,7 +94,8 @@ describe("getAwards", () => {
   })
 
   it("Climber sums tracked RR only: C has none and does not compete; Excluded RR is ignored", () => {
-    const climber = getAwards(seed(), NOW, "competitive", "act").awards.find((award) => award.key === "climber")!
+    const db = seed()
+    const climber = getAwards(db, getActiveTrackedPuuids(db), NOW, "competitive", "act").awards.find((award) => award.key === "climber")!
     expect(holderNames(climber)).toEqual(["a#EUW"])
     expect(climber).toMatchObject({ value: 20, chasingValue: 5 }) // A: 10 + 10; B: 5
     expect(chasingNames(climber)).toEqual(["b#EUW"])
@@ -101,13 +104,13 @@ describe("getAwards", () => {
   it("Climber has no holder without any RR data", () => {
     const { db, addMatch } = createDatabase(stats)
     for (let count = 0; count < 10; count++) addMatch(["a", "b", "c"])
-    expect(getAwards(db, NOW, "competitive", "act").awards.find((award) => award.key === "climber")!.holders).toEqual([])
+    expect(getAwards(db, getActiveTrackedPuuids(db), NOW, "competitive", "act").awards.find((award) => award.key === "climber")!.holders).toEqual([])
   })
 
   it("is empty with fewer than 3 ranked players", () => {
     const { db, addMatch } = createDatabase(stats)
     for (let count = 0; count < 10; count++) addMatch(["a", "b"])
     for (let count = 0; count < 3; count++) addMatch(["c"])
-    expect(getAwards(db, NOW, "competitive", "act")).toMatchObject({ awards: [], rankedCount: 2, unranked: [{ puuid: "c", matchCount: 3 }, { puuid: "d", matchCount: 0 }] })
+    expect(getAwards(db, getActiveTrackedPuuids(db), NOW, "competitive", "act")).toMatchObject({ awards: [], rankedCount: 2, unranked: [{ puuid: "c", matchCount: 3 }, { puuid: "d", matchCount: 0 }] })
   })
 })

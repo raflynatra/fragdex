@@ -4,6 +4,7 @@ import { cn } from "cn"
 import { AgentIcon } from "@/components/atoms/agent-icon"
 import { getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
+import { getActiveTrackedPuuids } from "@/db/tracked-players"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { getRecentMatches } from "@/db/recent-matches"
@@ -23,11 +24,12 @@ export async function RecentMatches({ searchParams }: { searchParams: Promise<Re
   await connection() // request-time read: no build-time DB dependence
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
+  const trackedPuuids = getActiveTrackedPuuids(db)
   const playedModes = getPlayedModes(db)
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
   const actSeasonIds = getActSeasonIds(db, queueId)
   const seasonId = resolveAct(rawAct, actSeasonIds)
-  const recentMatches = getRecentMatches(db, queueId, seasonId)
+  const recentMatches = getRecentMatches(db, trackedPuuids, queueId, seasonId)
   const rows = recentMatches.map((match) => ({
     match,
     map: match.mapId ? { name: getContentName(db, "map", match.mapId) ?? match.mapId, imageUrl: getContent(db, "map", match.mapId)?.imageUrl ?? null } : null,

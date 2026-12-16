@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { afterEach, describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
 import { getDirectory } from "./directory"
@@ -33,7 +34,7 @@ function addMatch(db: ReturnType<typeof createDatabase>, matchId: string, starte
 describe("getDirectory", () => {
   it("is empty with no players' Matches, Admin first", () => {
     const db = createDatabase()
-    const entries = getDirectory(db, NOW, "competitive", "all")
+    const entries = getDirectory(db, getActiveTrackedPuuids(db), NOW, "competitive", "all")
     expect(entries.map((entry) => entry.riotId)).toEqual(["One#EUW", "Two#EUW"])
     expect(entries[0]).toMatchObject({ matchCount: 0, winPercent: null, lastTen: [], today: null, lastPlayedAt: null, rank: null })
   })
@@ -44,7 +45,7 @@ describe("getDirectory", () => {
     addMatch(db, "draw", NOW - 30 * HOUR, 12, 12)
     addMatch(db, "today-win", NOW - 3 * HOUR, 13, 8, 20)
     addMatch(db, "today-loss", NOW - 1 * HOUR, 5, 13, -15)
-    const admin = getDirectory(db, NOW, "competitive", "all")[0]
+    const admin = getDirectory(db, getActiveTrackedPuuids(db), NOW, "competitive", "all")[0]
     expect(admin).toMatchObject({ wins: 2, losses: 1, draws: 1, matchCount: 4, today: { wins: 1, losses: 1, rrChange: 5 } })
     expect(admin.winPercent).toBeCloseTo(66.67, 1)
     expect(admin.lastTen).toEqual(["L", "W", "D", "W"])
@@ -54,7 +55,7 @@ describe("getDirectory", () => {
   it("has no today badge when the last Match was yesterday", () => {
     const db = createDatabase()
     addMatch(db, "yesterday", Date.parse("2026-11-30T23:00:00Z"), 13, 5)
-    const admin = getDirectory(db, NOW, "competitive", "all")[0]
+    const admin = getDirectory(db, getActiveTrackedPuuids(db), NOW, "competitive", "all")[0]
     expect(admin.today).toBeNull()
     expect(admin.lastPlayedAt).toBe(Date.parse("2026-11-30T23:00:00Z"))
   })
@@ -62,6 +63,6 @@ describe("getDirectory", () => {
   it("shows the peak tier for a past Act", () => {
     const db = createDatabase()
     addMatch(db, "m", NOW - HOUR, 13, 5, 10)
-    expect(getDirectory(db, NOW, "competitive", "act", "newer-act")[0].rank).toEqual({ tierId: 12, rr: null, isPeak: true })
+    expect(getDirectory(db, getActiveTrackedPuuids(db), NOW, "competitive", "act", "newer-act")[0].rank).toEqual({ tierId: 12, rr: null, isPeak: true })
   })
 })

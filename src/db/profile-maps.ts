@@ -129,7 +129,7 @@ function addResult(record: WinRecord, won: boolean, roundsWon: number, roundsLos
 }
 
 /** Sums over the counted Matches of `puuid` on `mapId` (same filters as the Maps tiles), so values agree with the Agents tab. */
-export function getProfileMapDetail(db: Db, puuid: string, queueId: string, seasonId: string | "all" | null, mapId: string): MapDetail {
+export function getProfileMapDetail(db: Db, trackedPuuids: string[], puuid: string, queueId: string, seasonId: string | "all" | null, mapId: string): MapDetail {
   const rows = db.select({
     matchId: matches.matchId, agentId: matchPlayers.agentId, partyId: matchPlayers.partyId, roundsPlayed: matches.roundsPlayed,
     kills: matchPlayers.kills, deaths: matchPlayers.deaths, damageDealt: matchPlayers.damageDealt,
@@ -142,7 +142,7 @@ export function getProfileMapDetail(db: Db, puuid: string, queueId: string, seas
     .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId), eq(matches.mapId, mapId))).all()
   const partyRows = rows.length
     ? db.select({ matchId: matchPlayers.matchId, partyId: matchPlayers.partyId }).from(matchPlayers)
-        .innerJoin(players, and(eq(players.puuid, matchPlayers.puuid), eq(players.status, "active")))
+        .innerJoin(players, and(eq(players.puuid, matchPlayers.puuid), inArray(players.puuid, trackedPuuids)))
         .where(and(inArray(matchPlayers.matchId, rows.map((row) => row.matchId)), ne(matchPlayers.puuid, puuid), isNotNull(matchPlayers.partyId))).all()
     : []
   const squadParties = new Set(partyRows.map((partyRow) => `${partyRow.matchId}|${partyRow.partyId}`))

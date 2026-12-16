@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
@@ -22,11 +23,11 @@ describe("getProfileMatches", () => {
     db.update(matches).set({ mvpPuuid: "p1" }).where(eq(matches.matchId, "new")).run()
     db.insert(mmrHistory).values({ puuid: "p1", matchId: "new", rrChange: -12, date: 200 }).run()
 
-    const rows = getProfileMatches(db, "p1", "competitive", "all")
+    const rows = getProfileMatches(db, getActiveTrackedPuuids(db), "p1", "competitive", "all")
     expect(rows.map((row) => row.matchId)).toEqual(["new", "old"])
     expect(rows[0]).toMatchObject({ result: "L", acs: 200, rrChange: -12, agentId: "jett", kills: 10, deaths: 5, assists: 3, adr: 150, hsPercent: 25, isMvp: true, partyTeammates: [{ puuid: "p2", agentId: "sova" }] })
     expect(rows[1]).toMatchObject({ isMvp: false, partyTeammates: [] })
     expect(rows[1].rrChange).toBeNull()
-    expect(getProfileMatches(db, "p1", "competitive", "all", 1)).toHaveLength(1)
+    expect(getProfileMatches(db, getActiveTrackedPuuids(db), "p1", "competitive", "all", 1)).toHaveLength(1)
   })
 })

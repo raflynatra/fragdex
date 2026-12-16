@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { kills, matchPlayers, matches, matchTeams, mmrHistory, players, rounds } from "./schema"
+import { kills, matchPlayers, matches, matchTeams, mmrHistory, rounds } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
 
@@ -63,17 +63,14 @@ export interface MatchDetail {
 const ratio = (numerator: number, denominator: number) => (denominator > 0 ? numerator / denominator : null)
 
 /** One Match for `/m/[matchId]`; null when unknown or not derived (non-2-Team Matches stay raw only). */
-export function getMatchDetail(db: Db, matchId: string): MatchDetail | null {
+export function getMatchDetail(db: Db, trackedPuuids: string[], matchId: string): MatchDetail | null {
   const match = db.select().from(matches).where(eq(matches.matchId, matchId)).get()
   if (!match) return null
   const teamRows = db.select().from(matchTeams).where(eq(matchTeams.matchId, matchId)).orderBy(asc(matchTeams.teamId)).all()
   if (teamRows.length !== 2) return null
 
   const playerRows = db.select().from(matchPlayers).where(eq(matchPlayers.matchId, matchId)).all()
-  const activeTrackedPuuids = new Set(
-    db.select({ puuid: players.puuid }).from(players).where(eq(players.status, "active")).all()
-      .map((trackedRow) => trackedRow.puuid),
-  )
+  const trackedPuuidSet = new Set(trackedPuuids)
   const rrByPuuid = new Map(
     db.select({ puuid: mmrHistory.puuid, rrChange: mmrHistory.rrChange }).from(mmrHistory)
       .where(eq(mmrHistory.matchId, matchId)).all().map((mmrRow) => [mmrRow.puuid, mmrRow.rrChange]),
@@ -110,7 +107,7 @@ export function getMatchDetail(db: Db, matchId: string): MatchDetail | null {
   const teamMvpByTeam = new Map(teamRows.map((teamRow) => [teamRow.teamId, teamRow.mvpPuuid]))
   const toDetailPlayer = (playerRow: (typeof playerRows)[number]): MatchDetailPlayer => {
     const shots = playerRow.headshots + playerRow.bodyshots + playerRow.legshots
-    const isTracked = activeTrackedPuuids.has(playerRow.puuid)
+    const isTracked = trackedPuuidSet.has(playerRow.puuid)
     return {
       puuid: playerRow.puuid,
       riotId: playerRow.riotId,

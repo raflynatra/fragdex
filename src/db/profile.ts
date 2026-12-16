@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from "drizzle-orm"
+import { and, eq, inArray, ne, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 import type { openDatabase } from "./connection"
 import { matchFilter } from "./match-filter"
@@ -13,12 +13,12 @@ export type ProfileLookup =
   | { kind: "not-found" }
 
 /** Resolve a `name-tag` segment: current Riot ID is found, an old one (alias) redirects to the current, anything else (or a removed player) is not found. */
-export function lookupProfile(db: Db, segment: string): ProfileLookup {
+export function lookupProfile(db: Db, trackedPuuids: string[], segment: string): ProfileLookup {
   const requestedRiotId = parseRiotIdSegment(segment)
   if (!requestedRiotId) return { kind: "not-found" }
   const player = db.select({ puuid: players.puuid, riotId: players.riotId }).from(playerAliases)
     .innerJoin(players, eq(players.puuid, playerAliases.puuid))
-    .where(and(eq(playerAliases.riotId, requestedRiotId.toLowerCase()), eq(players.status, "active"))).get()
+    .where(and(eq(playerAliases.riotId, requestedRiotId.toLowerCase()), inArray(players.puuid, trackedPuuids))).get()
   if (!player) return { kind: "not-found" }
   return player.riotId.toLowerCase() === requestedRiotId.toLowerCase()
     ? { kind: "found", puuid: player.puuid, riotId: player.riotId }
@@ -34,7 +34,7 @@ export interface ProfileHeroData {
 }
 
 /** Hero extras and tab counts for one player in `seasonId` (or "all"), counted Competitive-style Matches only. */
-export function getProfileHeroData(db: Db, puuid: string, queueId: string, seasonId: string | "all" | null): ProfileHeroData {
+export function getProfileHeroData(db: Db, trackedPuuids: string[], puuid: string, queueId: string, seasonId: string | "all" | null): ProfileHeroData {
   const filter = matchFilter(queueId, seasonId)
   const own = and(eq(matchPlayers.puuid, puuid), filter)
   const summary = db.select({
@@ -55,7 +55,7 @@ export function getProfileHeroData(db: Db, puuid: string, queueId: string, seaso
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(mate, and(eq(mate.matchId, matchPlayers.matchId), eq(mate.teamId, matchPlayers.teamId), ne(mate.puuid, puuid)))
-    .innerJoin(players, and(eq(players.puuid, mate.puuid), eq(players.status, "active")))
+    .innerJoin(players, and(eq(players.puuid, mate.puuid), inArray(players.puuid, trackedPuuids)))
     .where(own).get()!
   return {
     peakTierId: summary.peak || null,

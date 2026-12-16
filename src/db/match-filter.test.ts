@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
 import { getActSeasonIds } from "./match-filter"
@@ -28,7 +29,7 @@ function addMatch(db: ReturnType<typeof createDatabase>, matchId: string, overri
 }
 
 function cardFor(db: ReturnType<typeof createDatabase>, seasonId: string | "all" | null) {
-  return getTrackedPlayerCards(db, "competitive", seasonId).find((card) => card.puuid === "p1")!
+  return getTrackedPlayerCards(db, getActiveTrackedPuuids(db), "competitive", seasonId).find((card) => card.puuid === "p1")!
 }
 
 describe("Act filter", () => {
@@ -55,7 +56,7 @@ describe("Act filter", () => {
   it("gives empty stats for a player with no Matches in the Act", () => {
     const db = createDatabase()
     addMatch(db, "counted")
-    const secondPlayerCard = getTrackedPlayerCards(db, "competitive", "act-new").find((card) => card.puuid === "p2")!
+    const secondPlayerCard = getTrackedPlayerCards(db, getActiveTrackedPuuids(db), "competitive", "act-new").find((card) => card.puuid === "p2")!
     expect(secondPlayerCard).toMatchObject({ acs: null, kd: null, matchCount: 0 })
     expect(cardFor(db, "act-missing")).toMatchObject({ acs: null, kd: null, matchCount: 0 })
   })
