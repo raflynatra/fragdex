@@ -1,11 +1,11 @@
 # Fragdex — Valorant squad stats
 
-A private stats tracker for a fixed group of friends: it collects their Valorant matches over time and shows per-player stats, rank history, and how they do together.
+A hosted stats tracker for groups of friends: each Squad collects its players' Valorant matches over time and shows per-player stats, rank history, and how they do together. Squads are private to their Members.
 
 ## Players
 
 **Tracked Player**:
-A friend on the admin-curated list whose matches the tracker collects and keeps. Only Tracked Players have saved history.
+A player on at least one Squad's list, whose matches the tracker collects and keeps. Player and Match data is stored once for the whole instance; a Squad only sees its own Tracked Players. Only Tracked Players have saved history.
 _Avoid_: User, account, member
 
 **Riot ID**:
@@ -17,12 +17,42 @@ Riot's permanent identifier for a player; the identity of a Tracked Player.
 _Avoid_: Player ID, account ID
 
 **Removal**:
-Taking a player off the Tracked Player list. They are hidden and stop syncing at once; their data is purged after a 24-hour grace period, and re-adding them within it restores everything. Matches other Tracked Players were in are kept.
+Taking a player off a Squad's list. They are hidden from that Squad at once. If no other Squad tracks them they stop syncing and their data is purged after a 24-hour grace period; re-adding them within it restores everything. Matches other Tracked Players were in are kept.
 _Avoid_: Untrack, delete
 
-**Admin**:
-The single person who adds or removes Tracked Players. The Admin is also a Tracked Player, and the home page features the Admin's own numbers first.
-_Avoid_: Owner, moderator
+## Accounts
+
+**User**:
+A person signed in with Discord or Google. Not a Tracked Player, though a User may link to one (see Linked Player).
+_Avoid_: Account (in prose), player, member (a Member is a User within one Squad)
+
+**Owner**:
+The User who manages one Squad: its Tracked Players, API Key, Invite Link and Members. One per Squad; ownership can be transferred.
+_Avoid_: Admin (old single-squad term), moderator
+
+**Member**:
+A User who belongs to a Squad and can view its pages and press "Sync now". The Owner is also a Member.
+_Avoid_: Viewer, follower
+
+**Operator**:
+The person running the instance. While sign-up is invite-only, decides on the admin page which Users are Creators.
+_Avoid_: Admin, superuser
+
+**Creator**:
+A User the Operator has allowed to create Squads. Everyone else can only join by Invite Link.
+_Avoid_: Approved user, premium
+
+**Invite Link**:
+A Squad's revocable link; a signed-in User who opens it becomes a Member.
+_Avoid_: Invite code, join link
+
+**API Key**:
+A Squad's own HenrikDev key, saved by the Owner, stored encrypted and never shown again. Pays for Syncs of that Squad's Tracked Players; a player tracked by several Squads is synced once with any of their valid keys.
+_Avoid_: Token, secret (in prose)
+
+**Linked Player**:
+The Tracked Player a User has marked as themselves in a Squad (unverified). Home features the viewer's Linked Player first.
+_Avoid_: Main account, claimed player
 
 ## Matches
 
@@ -89,8 +119,8 @@ _Avoid_: Import, initial sync
 ## Together
 
 **Squad**:
-All active Tracked Players taken as one group; what the Home directory and the Squad page show.
-_Avoid_: Team (a Team is one side within a Match), group, friends list
+A named group with its own Tracked Players, Members, Owner and API Key; all its pages live under `/s/[squadSlug]`. A User can be in several Squads.
+_Avoid_: Team (a Team is one side within a Match), group, friends list, workspace
 
 **Team**:
 One of the two sides in a Match.
