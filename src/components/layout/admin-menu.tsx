@@ -2,19 +2,24 @@
 
 import Link from "next/link"
 import { Suspense, useState } from "react"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
+import { createAuthClient } from "better-auth/react"
 import { AgentIcon } from "@/components/atoms/agent-icon"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { carryParams, profileHref } from "@/lib/act-filter"
 
 export type AdminMenuData = { riotId: string; agent: { iconUrl: string | null; name: string } | null }
+export type SignedInUser = { name: string; email: string; avatar: string | null }
+
+const authClient = createAuthClient()
 
 const itemClassName = "rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
 const triggerClassName =
   "cursor-pointer rounded-full outline-none ring-2 ring-transparent transition hover:scale-105 hover:ring-primary data-popup-open:ring-primary focus-visible:ring-ring"
 
-function AdminMenuPopover({ admin, carriedParams }: { admin: AdminMenuData | null; carriedParams?: URLSearchParams }) {
+function AdminMenuPopover({ admin, user, carriedParams }: { admin: AdminMenuData | null; user: SignedInUser; carriedParams?: URLSearchParams }) {
+  const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [name, tag] = admin ? admin.riotId.split("#") : ["", undefined]
   return (
@@ -48,20 +53,34 @@ function AdminMenuPopover({ admin, carriedParams }: { admin: AdminMenuData | nul
             Manage players
           </Link>
         </nav>
+        <div className="flex flex-col border-t border-border pt-1">
+          <p className="truncate px-2 py-1 text-xs text-muted-foreground" title={user.email}>Signed in as {user.name}</p>
+          <button
+            type="button"
+            className={`${itemClassName} cursor-pointer text-left`}
+            onClick={async () => {
+              await authClient.signOut()
+              router.replace("/sign-in")
+              router.refresh()
+            }}
+          >
+            Sign out
+          </button>
+        </div>
       </PopoverContent>
     </Popover>
   )
 }
 
-function AdminMenuWithParams({ admin }: { admin: AdminMenuData | null }) {
-  return <AdminMenuPopover admin={admin} carriedParams={useSearchParams()} />
+function AdminMenuWithParams({ admin, user }: { admin: AdminMenuData | null; user: SignedInUser }) {
+  return <AdminMenuPopover admin={admin} user={user} carriedParams={useSearchParams()} />
 }
 
 /** Header avatar menu for the admin Tracked Player; the profile link carries mode/act once the search params resolve. */
-export function AdminMenu({ admin }: { admin: AdminMenuData | null }) {
+export function AdminMenu({ admin, user }: { admin: AdminMenuData | null; user: SignedInUser }) {
   return (
-    <Suspense fallback={<AdminMenuPopover admin={admin} />}>
-      <AdminMenuWithParams admin={admin} />
+    <Suspense fallback={<AdminMenuPopover admin={admin} user={user} />}>
+      <AdminMenuWithParams admin={admin} user={user} />
     </Suspense>
   )
 }

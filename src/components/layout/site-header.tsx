@@ -1,6 +1,6 @@
 import { Suspense } from "react"
 import Link from "next/link"
-import { connection } from "next/server"
+import { getCurrentUser } from "@/lib/session"
 import { and, eq } from "drizzle-orm"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { resolveAgentIcons } from "@/components/squad/holder-icon"
@@ -23,13 +23,14 @@ function AdminPlaceholder() {
 }
 
 async function AdminSlot() {
-  await connection() // request-time read: no build-time DB dependence
+  const user = await getCurrentUser() // request-time read; also the signed-in check
+  if (!user) return null
   const { sqlite, db } = openDatabase()
   const admin = db.select().from(players).where(and(eq(players.status, "active"), eq(players.isAdmin, true))).get()
   const mainAgentId = admin ? getMainAgentIds(db).get(admin.puuid) : undefined
   const agent = mainAgentId ? resolveAgentIcons(db, [mainAgentId])[mainAgentId] ?? null : null
   sqlite.close()
-  return <AdminMenu admin={admin ? { riotId: admin.riotId, agent } : null} />
+  return <AdminMenu admin={admin ? { riotId: admin.riotId, agent } : null} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} />
 }
 
 export function SiteHeader() {

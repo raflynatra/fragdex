@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import { connection } from "next/server"
+import { requireUser } from "@/lib/session"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
 import { PlayerCard } from "./player-card"
 import { Highlights } from "./highlights"
@@ -35,7 +35,7 @@ function PlayerCardsSkeleton() {
 
 async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await connection() // request-time read: no build-time DB dependence
+  await requireUser() // signed-in check in the data layer (also the request-time read)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const playedModes = getPlayedModes(db)

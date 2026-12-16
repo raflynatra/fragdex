@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { connection } from "next/server"
+import { requireUser } from "@/lib/session"
 import { cn } from "cn"
 import { AgentIcon } from "@/components/atoms/agent-icon"
 import { getContent, getContentName } from "@/content/cache"
@@ -20,7 +20,7 @@ const resultStyle = {
 /** Home "Recent Matches": the Squad's newest counted Matches in the selected Mode and Act. */
 export async function RecentMatches({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await connection() // request-time read: no build-time DB dependence
+  await requireUser() // signed-in check in the data layer (also the request-time read)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const playedModes = getPlayedModes(db)

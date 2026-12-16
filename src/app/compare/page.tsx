@@ -1,4 +1,4 @@
-import { connection } from "next/server"
+import { requireUser } from "@/lib/session"
 import { EmptyBox } from "@/components/layout/state-box"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
@@ -23,7 +23,7 @@ export const instant = false;
 
 export default async function ComparePage(props: PageProps<"/compare">) {
   const { act: rawAct, mode: rawMode, players: rawPlayers } = await props.searchParams;
-  await connection() // request-time read: no build-time DB dependence
+  await requireUser() // signed-in check in the data layer (also the request-time read)
   const { sqlite, db } = openDatabase()
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)

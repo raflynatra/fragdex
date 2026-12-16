@@ -60,3 +60,33 @@ describe("no HenrikDev import outside the worker", () => {
     expect(offenders).toEqual([])
   })
 })
+
+// ADR-006: the session secret and the OAuth client secrets are server-only.
+const AUTH_SECRET_ENV_VARS = ["SESSION_SECRET", "DISCORD_CLIENT_SECRET", "GOOGLE_CLIENT_SECRET"]
+
+describe("no session or OAuth secret in the client bundle", () => {
+  const isClientModule = (filePath: string) => /^\s*["']use client["']/.test(readFileSync(filePath, "utf8"))
+
+  it("is never referenced from a use-client module", () => {
+    const offenders = sourcePaths
+      .filter(isClientModule)
+      .filter((filePath) => AUTH_SECRET_ENV_VARS.some((name) => readFileSync(filePath, "utf8").includes(name)))
+      .map(toSrcRelativePath)
+    expect(offenders).toEqual([])
+  })
+
+  it("is never exposed through a NEXT_PUBLIC_ variable", () => {
+    const offenders = sourcePaths
+      .filter((filePath) => /NEXT_PUBLIC_\w*(SECRET|SESSION|CLIENT)/i.test(readFileSync(filePath, "utf8")))
+      .map(toSrcRelativePath)
+    expect(offenders).toEqual([])
+  })
+
+  it("is read only by the auth env and Better Auth config modules", () => {
+    const readers = sourcePaths
+      .filter((filePath) => !isTestFile(filePath))
+      .filter((filePath) => AUTH_SECRET_ENV_VARS.some((name) => readFileSync(filePath, "utf8").includes(name)))
+      .map(toSrcRelativePath)
+    expect(readers).toEqual(["lib/auth-env.ts", "lib/auth.ts"])
+  })
+})

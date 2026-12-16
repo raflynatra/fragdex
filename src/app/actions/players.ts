@@ -1,10 +1,12 @@
 "use server"
 
 import { openDatabase } from "@/db/connection"
+import { requireUserForAction } from "@/lib/session"
 import { queueAddPlayer, queueRemovePlayer, queueSetAdmin, queueUndoRemove, type PlayerChangeResult } from "@/db/player-editor"
 
-// No auth: LAN-only (ADR-2). The app never writes `players`; these only queue jobs for the worker (ADR 005).
-function queueJob(queue: (db: ReturnType<typeof openDatabase>["db"], nowMs: number) => PlayerChangeResult): PlayerChangeResult {
+// Every action re-checks the session (ADR-006), whatever the proxy did. The app never writes `players`; these only queue jobs for the worker (ADR 005).
+async function queueJob(queue: (db: ReturnType<typeof openDatabase>["db"], nowMs: number) => PlayerChangeResult): Promise<PlayerChangeResult> {
+  await requireUserForAction()
   try {
     const { sqlite, db } = openDatabase()
     try {

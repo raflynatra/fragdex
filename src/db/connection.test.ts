@@ -6,8 +6,8 @@ import { migrateDatabase, openDatabase } from "./connection"
 import { matches, mmrHistory, players } from "./schema"
 
 const expectedTables = [
-  "content", "kills", "match_players", "match_teams", "matches", "mmr_history",
-  "player_aliases", "players", "raw_matches", "round_economy", "rounds", "sync_jobs",
+  "accounts", "content", "kills", "match_players", "match_teams", "matches", "mmr_history",
+  "player_aliases", "players", "raw_matches", "round_economy", "rounds", "sessions", "sync_jobs", "users", "verifications",
 ]
 const expectedIndexes = [
   "kills_match_round_time_idx", "match_players_match_party_idx", "match_players_puuid_match_idx",

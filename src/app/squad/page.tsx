@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import { connection } from "next/server"
+import { requireUser } from "@/lib/session"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
 import { getActLabel, getContent } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
@@ -18,7 +18,7 @@ const SINCE_TRACKING = "since tracking began"
 
 async function Records({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await connection() // request-time read: no build-time DB dependence
+  await requireUser() // signed-in check in the data layer (also the request-time read)
   const { sqlite, db } = openDatabase()
   const records = getRecords(db)
   const maps = new Map<string, { name: string | null; imageUrl: string | null }>()
@@ -71,7 +71,7 @@ async function Records({ searchParams }: { searchParams: Promise<Record<string, 
 
 async function AwardsSection({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await connection()
+  await requireUser()
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const playedModes = getPlayedModes(db)
@@ -112,7 +112,7 @@ export default function SquadPage({ searchParams }: PageProps<"/squad">) {
 
 async function MvpSection({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await connection()
+  await requireUser()
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))

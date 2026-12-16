@@ -36,6 +36,13 @@
       "when": 1797222507207,
       "tag": "0004_player_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797433769426,
+      "tag": "0005_auth_tables",
+      "breakpoints": true
     }
   ]
 }

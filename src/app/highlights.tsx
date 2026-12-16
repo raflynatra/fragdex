@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { connection } from "next/server"
+import { requireUser } from "@/lib/session"
 import { AWARD_ROWS } from "@/components/squad/award-rows"
 import { openDatabase } from "@/db/connection"
 import { getAwards, type AwardKey } from "@/db/awards"
@@ -13,7 +13,7 @@ const HIGHLIGHT_KEYS: AwardKey[] = ["topFragger", "climber", "winner"]
 /** Home "Highlights": Top Fragger, Climber and Winner (A-5); each links to /squad. Renders nothing until Awards exist. */
 export async function Highlights({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await connection() // request-time read: no build-time DB dependence
+  await requireUser() // signed-in check in the data layer (also the request-time read)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
