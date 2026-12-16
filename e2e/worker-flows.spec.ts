@@ -201,7 +201,7 @@ test.describe("Tracked Player editor UI", () => {
 
   async function openPlayersFromAdminMenu(page: Page) {
     await page.goto("/")
-    await page.getByRole("button", { name: "Admin menu" }).click()
+    await page.getByRole("button", { name: "Account menu" }).click()
     await page.getByRole("link", { name: "Manage players" }).click()
     await expect(page).toHaveURL(/\/players/)
     await expect(page.getByRole("heading", { name: "Players", exact: true })).toBeVisible()
@@ -219,11 +219,11 @@ test.describe("Tracked Player editor UI", () => {
     await hydrated(page)
   }
 
-  test("no admin yet: the avatar shows A and its menu still offers Manage players", async ({ page }) => {
+  test("no admin yet: the avatar shows the User initials and its menu still offers Manage players", async ({ page }) => {
     readDatabase((db) => db.update(players).set({ isAdmin: false }).run())
     await page.goto("/")
-    const avatar = page.getByRole("button", { name: "Admin menu" })
-    await expect(avatar).toHaveText("A")
+    const avatar = page.getByRole("button", { name: "Account menu" })
+    await expect(avatar).toHaveText("EP")
     await expect(avatar).not.toHaveAttribute("title", /.+/)
     // A hover before React hydrates is lost (slow in dev, slower on cold CI); the trigger carries React props once it has.
     await avatar.evaluate((button) => new Promise<void>((resolve) => {
@@ -289,7 +289,7 @@ test.describe("Tracked Player editor UI", () => {
       await expect(friendRow(page)).toContainText("Admin", { timeout: 1_000 })
     })
     await hydrated(page)
-    await page.getByRole("button", { name: "Admin menu" }).click()
+    await page.getByRole("button", { name: "Account menu" }).click()
     await expect(page.getByRole("dialog")).toContainText("Player4")
     await page.keyboard.press("Escape")
 

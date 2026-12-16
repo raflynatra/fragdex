@@ -17,7 +17,7 @@ test.describe("signed out", () => {
     await context.addCookies([signedInCookie(SIGNED_IN_TOKEN)])
     await page.goto(new URL(page.url()).searchParams.get("next")!)
     await expect(page).toHaveURL(/\/squad\?mode=competitive$/)
-    await expect(page.getByRole("button", { name: "Admin menu" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible()
   })
 
   test("a stale session cookie is sent to sign-in too (the proxy only checks the cookie exists)", async ({ page, context }) => {
@@ -33,8 +33,8 @@ test("sign out deletes the session and locks the pages again", async ({ page, co
   await context.clearCookies()
   await context.addCookies([signedInCookie(token)])
   await page.goto("/")
-  await page.getByRole("button", { name: "Admin menu" }).click()
-  await expect(page.getByText("Signed in as Leaver")).toBeVisible()
+  await page.getByRole("button", { name: "Account menu" }).click()
+  await expect(page.getByText("leaver@example.test")).toBeVisible()
   await page.getByRole("button", { name: "Sign out" }).click()
   await expect(page).toHaveURL(/\/sign-in/)
   expect(readDatabase((db) => db.select().from(sessions).where(eq(sessions.token, token)).all())).toEqual([])

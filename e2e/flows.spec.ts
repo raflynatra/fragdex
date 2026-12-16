@@ -24,7 +24,7 @@ test.describe("narrow header", () => {
     test(`admin avatar stays reachable at ${width}px with no horizontal scroll`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await page.goto("/")
-      const adminButton = page.getByRole("button", { name: "Admin menu" })
+      const adminButton = page.getByRole("button", { name: "Account menu" })
       await expect(adminButton).toBeVisible()
       const box = (await adminButton.boundingBox())!
       expect(box.x + box.width).toBeLessThanOrEqual(width)
