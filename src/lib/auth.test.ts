@@ -93,7 +93,7 @@ describe("auth env", () => {
 describe("next path", () => {
   it("keeps same-site paths and falls back to / for anything else", () => {
     expect(safeNextPath("/squad?mode=ranked")).toBe("/squad?mode=ranked")
-    for (const unsafe of ["https://evil.example", "//evil.example", "/\\evil.example", "squad", "", null, undefined]) expect(safeNextPath(unsafe)).toBe("/")
+    for (const unsafe of ["https://evil.example", "//evil.example", "/\\evil.example", "/\t/evil.example", "/\r/evil.example", "/\n/evil.example", "/a\x7fb", "squad", "", null, undefined]) expect(safeNextPath(unsafe)).toBe("/")
   })
   it("builds the sign-in link", () => {
     expect(signInHref("/m/1?tab=rounds")).toBe("/sign-in?next=%2Fm%2F1%3Ftab%3Drounds")

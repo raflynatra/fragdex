@@ -13,4 +13,4 @@ export function proxy(request: NextRequest) {
 }
 
 // Public: the sign-in page, the auth API (OAuth callbacks), and static assets.
-export const config = { matcher: ["/((?!sign-in|api/auth|_next/static|_next/image|favicon.ico).*)"] }
+export const config = { matcher: ["/((?!sign-in/|sign-in$|api/auth/|api/auth$|_next/static|_next/image|favicon.ico).*)"] }
