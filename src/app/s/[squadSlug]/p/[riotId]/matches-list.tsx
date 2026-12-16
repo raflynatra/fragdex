@@ -3,7 +3,7 @@ import { Crown } from "lucide-react"
 import { cn } from "cn"
 import { AgentIcon } from "@/components/atoms/agent-icon"
 import type { ProfileMatch } from "@/db/profile-matches"
-import { carryParams } from "@/lib/act-filter"
+import { carryParams, matchHref } from "@/lib/act-filter"
 import { currentTimeMs, startOfLocalDay } from "@/lib/directory"
 import { groupMatchesByDay } from "@/lib/profile-matches"
 
@@ -44,7 +44,7 @@ function StatColumn({ value, label }: { value: string; label: string }) {
   )
 }
 
-export function MatchRow({ match, query, hideMap = false }: { match: MatchRowView; query: string; hideMap?: boolean }) {
+export function MatchRow({ squadSlug, match, query, hideMap = false }: { squadSlug: string; match: MatchRowView; query: string; hideMap?: boolean }) {
   const style = resultStyle[match.result]
   const params = new URLSearchParams(query.replace(/^\?/, ""))
   return (
@@ -57,7 +57,7 @@ export function MatchRow({ match, query, hideMap = false }: { match: MatchRowVie
       </div>}
       <AgentIcon iconUrl={match.agentIconUrl} name={match.agentName} />
       <div className="min-w-0 flex-1 font-display font-semibold">
-        <Link href={carryParams(`/m/${encodeURIComponent(match.matchId)}`, params)} className="rounded-md uppercase outline-none before:absolute before:inset-0 hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+        <Link href={carryParams(matchHref(squadSlug, match.matchId), params)} className="rounded-md uppercase outline-none before:absolute before:inset-0 hover:underline focus-visible:ring-2 focus-visible:ring-ring">
           <span className={style.text}>{style.label}</span>
         </Link>
         <p className="whitespace-nowrap font-mono text-xs font-normal text-muted-foreground">{match.roundsWon} : {match.roundsLost}</p>
@@ -89,7 +89,7 @@ export function MatchRow({ match, query, hideMap = false }: { match: MatchRowVie
 }
 
 /** Matches tab: Matches grouped by local day (Admin PC time zone) with W-L, avg ACS and net RR. */
-export function MatchesList({ matches, query }: { matches: MatchRowView[]; query: string }) {
+export function MatchesList({ squadSlug, matches, query }: { squadSlug: string; matches: MatchRowView[]; query: string }) {
   const nowMs = currentTimeMs()
   return (
     <div className="space-y-6">
@@ -101,7 +101,7 @@ export function MatchesList({ matches, query }: { matches: MatchRowView[]; query
             {day.avgAcs !== null && <span className="font-mono text-muted-foreground">{Math.round(day.avgAcs)} avg ACS</span>}
             <span className={cn("ml-auto font-mono", day.netRr !== null && signedColour(day.netRr))} title={day.netRr === null ? "RR not tracked before tracking began" : undefined}>{day.netRr === null ? "—" : formatRr(day.netRr)}</span>
           </h2>
-          <ul className="space-y-2">{day.matches.map((match) => <MatchRow key={match.matchId} match={match} query={query} />)}</ul>
+          <ul className="space-y-2">{day.matches.map((match) => <MatchRow key={match.matchId} squadSlug={squadSlug} match={match} query={query} />)}</ul>
         </section>
       ))}
     </div>
@@ -109,14 +109,14 @@ export function MatchesList({ matches, query }: { matches: MatchRowView[]; query
 }
 
 /** Overview: the 5 latest Matches with an "All matches" link to the Matches tab. */
-export function LatestMatches({ matches, query, matchesHref }: { matches: MatchRowView[]; query: string; matchesHref: string }) {
+export function LatestMatches({ squadSlug, matches, query, matchesHref }: { squadSlug: string; matches: MatchRowView[]; query: string; matchesHref: string }) {
   return (
     <section aria-labelledby="latest-matches-heading" className="space-y-2">
       <div className="flex items-baseline justify-between">
         <h2 id="latest-matches-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Recent matches</h2>
         <Link href={matchesHref} className="text-sm text-muted-foreground hover:underline">All matches →</Link>
       </div>
-      <ul className="space-y-2">{matches.map((match) => <MatchRow key={match.matchId} match={match} query={query} />)}</ul>
+      <ul className="space-y-2">{matches.map((match) => <MatchRow key={match.matchId} squadSlug={squadSlug} match={match} query={query} />)}</ul>
     </section>
   )
 }

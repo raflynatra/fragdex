@@ -3,12 +3,12 @@ import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
 import { getActLabel, getContent } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
+import { getSquadTrackedPuuids } from "@/db/squads"
 import { getRecords, type SquadRecord } from "@/db/records"
 import { getAwards } from "@/db/awards"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
-import { resolveAct, resolveMode } from "@/lib/act-filter"
+import { matchHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
 import { resolveAgentIcons } from "@/components/squad/holder-icon"
 import { AwardsTable } from "./awards-table"
@@ -17,9 +17,10 @@ import { RecordCard } from "./record-card"
 
 const SINCE_TRACKING = "since tracking began"
 
-async function Records({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function Records({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
+  const { squadSlug } = await params
+  const { squadId } = await requireSquadAccess(squadSlug)
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const records = getRecords(db, trackedPuuids)
@@ -36,7 +37,7 @@ async function Records({ searchParams }: { searchParams: Promise<Record<string, 
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
   const query = carriedParams.toString()
-  const hrefOf = (record: SquadRecord) => `/m/${encodeURIComponent(record.matchId)}${query ? `?${query}` : ""}`
+  const hrefOf = (record: SquadRecord) => `${matchHref(squadSlug, record.matchId)}${query ? `?${query}` : ""}`
 
   const cards = [
     { key: "mostKills", title: "Most kills in a Match", format: (value: number) => String(value) },
@@ -71,9 +72,10 @@ async function Records({ searchParams }: { searchParams: Promise<Record<string, 
   )
 }
 
-async function AwardsSection({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function AwardsSection({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
+  const { squadSlug } = await params
+  const { squadId } = await requireSquadAccess(squadSlug)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
@@ -86,36 +88,37 @@ async function AwardsSection({ searchParams }: { searchParams: Promise<Record<st
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
-  return <AwardsTable awards={awards} query={carriedParams.toString()} agentIcons={agentIcons} />
+  return <AwardsTable squadSlug={squadSlug} awards={awards} query={carriedParams.toString()} agentIcons={agentIcons} />
 }
 
-export default function SquadPage({ searchParams }: PageProps<"/squad">) {
+export default function SquadPage({ params, searchParams }: PageProps<"/s/[squadSlug]/squad">) {
   return (
     <div className="space-y-4 p-6">
       <h1 className="font-display text-2xl font-semibold uppercase tracking-wider">Squad</h1>
       <Suspense fallback={<LoadingBox className="h-40" />}>
-        <MvpSection searchParams={searchParams} />
+        <MvpSection params={params} searchParams={searchParams} />
       </Suspense>
       <section aria-labelledby="records-heading" className="space-y-3">
         <h2 id="records-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Records</h2>
         <p className="text-sm text-muted-foreground">All-time, Competitive.</p>
         <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
-          <Records searchParams={searchParams} />
+          <Records params={params} searchParams={searchParams} />
         </Suspense>
       </section>
       <section aria-labelledby="awards-heading" className="space-y-3">
         <h2 id="awards-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Awards</h2>
         <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
-          <AwardsSection searchParams={searchParams} />
+          <AwardsSection params={params} searchParams={searchParams} />
         </Suspense>
       </section>
     </div>
   )
 }
 
-async function MvpSection({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function MvpSection({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
+  const { squadSlug } = await params
+  const { squadId } = await requireSquadAccess(squadSlug)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
@@ -128,5 +131,5 @@ async function MvpSection({ searchParams }: { searchParams: Promise<Record<strin
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
-  return <MvpHero awards={awards} actLabel={actLabel} query={carriedParams.toString()} agentIcons={agentIcons} />
+  return <MvpHero squadSlug={squadSlug} awards={awards} actLabel={actLabel} query={carriedParams.toString()} agentIcons={agentIcons} />
 }

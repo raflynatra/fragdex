@@ -31,7 +31,7 @@ describe("carryParams", () => {
 })
 
 it("profileHref maps name#tag to name-tag", () => {
-  expect(profileHref("Some Name#EUW")).toBe("/p/Some%20Name-EUW")
+  expect(profileHref("squad", "Some Name#EUW")).toBe("/s/squad/p/Some%20Name-EUW")
 })
 
 describe("resolveAct per Mode", () => {

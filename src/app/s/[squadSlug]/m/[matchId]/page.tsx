@@ -1,10 +1,11 @@
 import Link from "next/link"
+import { squadHref } from "@/lib/act-filter"
 import { notFound } from "next/navigation"
 import { requireSquadAccess } from "@/lib/squad-access"
 import { cn } from "cn"
 import { getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
+import { getSquadTrackedPuuids } from "@/db/squads"
 import { getMatchDetail } from "@/db/match-detail"
 import { getMatchEconomy } from "@/db/match-economy"
 import { getMatchRounds, parseRoundParam } from "@/db/match-rounds"
@@ -26,12 +27,12 @@ const formatMinutes = (lengthMs: number | null) => (lengthMs === null ? "—" : 
 const relativeDay = (startedAt: number, nowMs: number) =>
   isToday(startedAt, nowMs) ? "Today" : isToday(startedAt + 86_400_000, nowMs) ? "Yesterday" : new Date(startedAt).toLocaleDateString("en-GB")
 
-export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
-  const { matchId } = await props.params;
+export default async function MatchPage(props: PageProps<"/s/[squadSlug]/m/[matchId]">) {
+  const { squadSlug, matchId } = await props.params;
   const { tab, round } = await props.searchParams;
   const isEconomyTab = tab === "economy"
   const isRoundsTab = tab === "rounds" // anything else falls back to the Scoreboard
-  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
+  const { squadId } = await requireSquadAccess(squadSlug)
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const match = getMatchDetail(db, trackedPuuids, decodeURIComponent(matchId))
@@ -61,6 +62,7 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
   const result = isDraw ? "DRAW" : squadTeam.won ? "VICTORY" : "DEFEAT"
   const resultColour = isDraw ? "text-draw" : squadTeam.won ? "text-win" : "text-loss"
   const nowMs = currentTimeMs()
+  const matchBase = `${squadHref(squadSlug)}/m/${matchId}`
 
   return (
     <div className="space-y-4 p-6">
@@ -99,7 +101,7 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
         </div>
       </header>
       <nav aria-label="Match sections" className="flex gap-6 border-b border-border">
-        {[{ label: "Scoreboard", href: `/m/${matchId}`, isActive: !isEconomyTab && !isRoundsTab }, { label: "Rounds", href: `/m/${matchId}?tab=rounds`, isActive: isRoundsTab }, { label: "Economy", href: `/m/${matchId}?tab=economy`, isActive: isEconomyTab }].map((tabLink) => (
+        {[{ label: "Scoreboard", href: `${matchBase}`, isActive: !isEconomyTab && !isRoundsTab }, { label: "Rounds", href: `${matchBase}?tab=rounds`, isActive: isRoundsTab }, { label: "Economy", href: `${matchBase}?tab=economy`, isActive: isEconomyTab }].map((tabLink) => (
           <Link
             key={tabLink.label}
             href={tabLink.href}
@@ -110,7 +112,7 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
           </Link>
         ))}
       </nav>
-      {rounds ? <MatchRoundsTab matchId={matchId} rounds={rounds} agents={agents} /> : economy ? <MatchEconomyTab economy={economy} /> : <MatchScoreboard match={match} tiers={tiers} agents={agents} />}
+      {rounds ? <MatchRoundsTab matchBase={matchBase} rounds={rounds} agents={agents} /> : economy ? <MatchEconomyTab economy={economy} /> : <MatchScoreboard squadSlug={squadSlug} match={match} tiers={tiers} agents={agents} />}
     </div>
   )
 }

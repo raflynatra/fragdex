@@ -22,7 +22,7 @@ function initialsOf(name: string) {
   return initials || "?"
 }
 
-function AccountMenuPopover({ admin, user, carriedParams }: { admin: AdminMenuData | null; user: SignedInUser; carriedParams?: URLSearchParams }) {
+function AccountMenuPopover({ admin, squadSlug, user, carriedParams }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; carriedParams?: URLSearchParams }) {
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [name, tag] = admin ? admin.riotId.split("#") : ["", undefined]
@@ -39,7 +39,7 @@ function AccountMenuPopover({ admin, user, carriedParams }: { admin: AdminMenuDa
           <span className="truncate font-display font-semibold">{user.name}</span>
           <span className="truncate text-xs text-muted-foreground" title={user.email}>{user.email}</span>
         </div>
-        {admin ? (
+        {squadSlug === null ? null : admin ? (
           <div className="flex items-center gap-2 border-t border-border px-2 py-1.5">
             <span className="min-w-0 flex-1 truncate font-display font-semibold">
               {name}
@@ -50,10 +50,10 @@ function AccountMenuPopover({ admin, user, carriedParams }: { admin: AdminMenuDa
         ) : (
           <p className="border-t border-border px-2 py-1.5 text-muted-foreground">No admin yet</p>
         )}
-        <nav aria-label="Admin" className="flex flex-col border-t border-border pt-1">
+        {squadSlug !== null && <nav aria-label="Admin" className="flex flex-col border-t border-border pt-1">
           {admin && (
             <Link
-              href={carriedParams ? carryParams(profileHref(admin.riotId), carriedParams) : profileHref(admin.riotId)}
+              href={carriedParams ? carryParams(profileHref(squadSlug, admin.riotId), carriedParams) : profileHref(squadSlug, admin.riotId)}
               className={itemClassName}
               onClick={() => setIsOpen(false)}
             >
@@ -63,7 +63,7 @@ function AccountMenuPopover({ admin, user, carriedParams }: { admin: AdminMenuDa
           <Link href="/players" className={itemClassName} onClick={() => setIsOpen(false)}>
             Manage players
           </Link>
-        </nav>
+        </nav>}
         <div className="flex flex-col border-t border-border pt-1">
           <button
             type="button"
@@ -82,15 +82,15 @@ function AccountMenuPopover({ admin, user, carriedParams }: { admin: AdminMenuDa
   )
 }
 
-function AccountMenuWithParams({ admin, user }: { admin: AdminMenuData | null; user: SignedInUser }) {
-  return <AccountMenuPopover admin={admin} user={user} carriedParams={useSearchParams()} />
+function AccountMenuWithParams({ admin, squadSlug, user }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser }) {
+  return <AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} carriedParams={useSearchParams()} />
 }
 
-/** Header avatar menu for the signed-in User; the admin profile link carries mode/act once the search params resolve. */
-export function AdminMenu({ admin, user }: { admin: AdminMenuData | null; user: SignedInUser }) {
+/** Header avatar menu for the signed-in User; outside a Squad (`squadSlug` null) it shows the account and Sign out only. The profile link carries mode/act once the search params resolve. */
+export function AdminMenu({ admin, squadSlug, user }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser }) {
   return (
-    <Suspense fallback={<AccountMenuPopover admin={admin} user={user} />}>
-      <AccountMenuWithParams admin={admin} user={user} />
+    <Suspense fallback={<AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} />}>
+      <AccountMenuWithParams admin={admin} squadSlug={squadSlug} user={user} />
     </Suspense>
   )
 }

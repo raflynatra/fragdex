@@ -1,3 +1,4 @@
+import { squadHref } from "./act-filter"
 import { formatPercent, formatStat } from "./format-stat"
 
 export const MAX_COMPARE_PLAYERS = 5
@@ -14,11 +15,11 @@ export function limitPlayers<T>(items: T[]): T[] {
   return [...new Set(items)].slice(0, MAX_COMPARE_PLAYERS)
 }
 
-/** `/compare` URL for `riotIds` (`name#tag`), carrying the `mode`/`act` params. */
-export function compareHref(riotIds: string[], carriedParams: URLSearchParams): string {
+/** The Squad's compare URL for `riotIds` (`name#tag`), carrying the `mode`/`act` params. */
+export function compareHref(squadSlug: string, riotIds: string[], carriedParams: URLSearchParams): string {
   const segments = riotIds.map((riotId) => encodeURIComponent(riotId.replace("#", "-"))).join(",")
   const query = [segments && `players=${segments}`, ...["mode", "act"].flatMap((name) => carriedParams.has(name) ? [`${name}=${encodeURIComponent(carriedParams.get(name)!)}`] : [])].filter(Boolean).join("&")
-  return `/compare${query ? `?${query}` : ""}`
+  return `${squadHref(squadSlug)}/compare${query ? `?${query}` : ""}`
 }
 
 /** One player's stat duel values; all null when the player has no Match in the filter. */

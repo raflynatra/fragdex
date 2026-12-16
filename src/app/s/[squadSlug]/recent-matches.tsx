@@ -4,11 +4,11 @@ import { cn } from "cn"
 import { AgentIcon } from "@/components/atoms/agent-icon"
 import { getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
+import { getSquadTrackedPuuids } from "@/db/squads"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { getRecentMatches } from "@/db/recent-matches"
-import { carryParams, resolveAct, resolveMode } from "@/lib/act-filter"
+import { carryParams, matchHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
 import { formatAgo } from "@/lib/sync-chip"
 
@@ -19,9 +19,10 @@ const resultStyle = {
 } as const
 
 /** Home "Recent Matches": the Squad's newest counted Matches in the selected Mode and Act. */
-export async function RecentMatches({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export async function RecentMatches({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
+  const { squadSlug } = await params
+  const { squadId } = await requireSquadAccess(squadSlug)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
@@ -61,7 +62,7 @@ export async function RecentMatches({ searchParams }: { searchParams: Promise<Re
                 <div className="min-w-0 flex-1">
                   <p className="font-display font-semibold">
                     <Link
-                      href={carryParams(`/m/${encodeURIComponent(match.matchId)}`, carriedParams)}
+                      href={carryParams(matchHref(squadSlug, match.matchId), carriedParams)}
                       className="rounded-md outline-none before:absolute before:inset-0 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span className={style.text}>{style.label}</span>{" "}

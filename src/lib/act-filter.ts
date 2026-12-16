@@ -25,9 +25,19 @@ export function carryParams(href: string, searchParams: URLSearchParams): string
   return query ? `${href}${href.includes("?") ? "&" : "?"}${query}` : href
 }
 
-/** `name#tag` to the `/p/[riotId]` segment `name-tag`. */
-export function profileHref(riotId: string): string {
-  return `/p/${encodeURIComponent(riotId.replace("#", "-"))}`
+/** A Squad's base path, `/s/[squadSlug]`; Squad page links append their own path to it. */
+export function squadHref(squadSlug: string): string {
+  return `/s/${encodeURIComponent(squadSlug)}`
+}
+
+/** `name#tag` to the Squad's `/s/[squadSlug]/p/[riotId]` segment `name-tag`. */
+export function profileHref(squadSlug: string, riotId: string): string {
+  return `${squadHref(squadSlug)}/p/${encodeURIComponent(riotId.replace("#", "-"))}`
+}
+
+/** The Squad's page for one Match (`matchId` raw, it is encoded here). */
+export function matchHref(squadSlug: string, matchId: string): string {
+  return `${squadHref(squadSlug)}/m/${encodeURIComponent(matchId)}`
 }
 
 /** Resolve the `mode` search param against the played Modes; unknown or missing falls back to Competitive. */

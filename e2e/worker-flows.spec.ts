@@ -12,8 +12,8 @@ import {
 // URL pointed at a local stub that replays the recorded fixtures. The stub is shared; every test gets its own worker.
 test.describe.configure({ mode: "serial" })
 
-const matchPath = "/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
-const friendCardLink = 'a[href^="/p/Player4-1004"]'
+const matchPath = "/s/squad/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
+const friendCardLink = 'a[href^="/s/squad/p/Player4-1004"]'
 const ONE_HOUR_MS = 60 * 60_000
 
 let henrik: FakeHenrik
@@ -66,7 +66,7 @@ test.describe("UF-1 admin adds a friend", () => {
     startWorker()
     await waitFor("first sync done", () => jobsAreIdle() && readDatabase((db) => db.select().from(syncJobs).all().length > 0)).toBe(true)
 
-    await page.goto("/")
+    await page.goto("/s/squad")
     await expect(page.getByText("1 Tracked Player", { exact: false }).first()).toBeVisible()
     await expect(page.locator(friendCardLink)).toHaveCount(0)
 
@@ -97,7 +97,7 @@ test.describe("UF-1 admin adds a friend", () => {
     }))
     expect({ playerCount, aliasCount }).toEqual({ playerCount: 1, aliasCount: 0 })
     expect(readDatabase((db) => db.select().from(players).get()?.status)).toBe("active") // an unresolved entry never removes anyone
-    await page.goto("/")
+    await page.goto("/s/squad")
     await expect(page.getByText("1 Tracked Player", { exact: false }).first()).toBeVisible()
 
     // UF-1: the sync popover warns about the unresolved Riot ID, and the warning clears once a later add of it succeeds
@@ -123,7 +123,7 @@ test.describe("UF-1 admin adds a friend", () => {
     expect(readDatabase((db) => db.select({ total: count() }).from(players).get()!.total)).toBe(1) // no second player, no Backfill queued
     expect(readDatabase((db) => db.select().from(syncJobs).where(eq(syncJobs.kind, "backfill")).all())).toHaveLength(0)
 
-    await page.goto("/p/Player0-1000/overview") // the old Riot ID redirects, history intact
+    await page.goto("/s/squad/p/Player0-1000/overview") // the old Riot ID redirects, history intact
     await expect(page).toHaveURL(/\/p\/Renamed0-1000\/overview/)
     await expect(page.getByRole("heading", { name: RENAMED_ADMIN_RIOT_ID })).toBeVisible()
     await expect(page.getByText("7 Matches").first()).toBeVisible()
@@ -141,7 +141,7 @@ test.describe("UF-4 player removal and undo", () => {
 
   test("remove -> hidden at once; re-add within 24 h -> active again with no API call", async ({ page }) => {
     await startWithFriendBackfilled()
-    await page.goto("/")
+    await page.goto("/s/squad")
     await expect(page.locator(friendCardLink).first()).toBeVisible()
 
     queueRemovePlayer(henrik.friendPuuid)
@@ -151,7 +151,7 @@ test.describe("UF-4 player removal and undo", () => {
       await expect(page.getByText("1 Tracked Player", { exact: false }).first()).toBeVisible({ timeout: 1_000 })
     })
     await expect(page.locator(friendCardLink)).toHaveCount(0)
-    await page.goto("/p/player4-1004/overview") // gone from the pages, not only Home (not-found page: production streams a 200, see flows.spec.ts)
+    await page.goto("/s/squad/p/player4-1004/overview") // gone from the pages, not only Home (not-found page: production streams a 200, see flows.spec.ts)
     await expect(page.getByText("This page could not be found")).toBeVisible()
 
     henrik.clear()
@@ -161,7 +161,7 @@ test.describe("UF-4 player removal and undo", () => {
     await waitFor("jobs idle", jobsAreIdle).toBe(true)
     expect(henrik.requestsMatching("player4")).toHaveLength(0) // restored from the DB, no account lookup
     expect(henrik.requestsMatching(henrik.friendPuuid)).toHaveLength(0) // and no Backfill/Sync refetch
-    await page.goto("/")
+    await page.goto("/s/squad")
     await expect(page.locator(friendCardLink).first()).toBeVisible()
   })
 
@@ -183,7 +183,7 @@ test.describe("UF-4 player removal and undo", () => {
     expect(readDatabase((db) => db.select({ total: count() }).from(matches).get()!.total)).toBe(matchCountBefore)
     await page.goto(matchPath)
     await expect(page.getByText("Your squad in this match")).toBeVisible()
-    await page.goto("/")
+    await page.goto("/s/squad")
     await expect(page.getByText("1 Tracked Player", { exact: false }).first()).toBeVisible()
   })
 })
@@ -200,7 +200,7 @@ test.describe("Tracked Player editor UI", () => {
   const hydrated = (page: Page) => page.waitForFunction(() => Object.keys(document.querySelector("#riotid") ?? {}).some((key) => key.startsWith("__reactProps")))
 
   async function openPlayersFromAdminMenu(page: Page) {
-    await page.goto("/")
+    await page.goto("/s/squad")
     await page.getByRole("button", { name: "Account menu" }).click()
     await page.getByRole("link", { name: "Manage players" }).click()
     await expect(page).toHaveURL(/\/players/)
@@ -221,7 +221,7 @@ test.describe("Tracked Player editor UI", () => {
 
   test("no admin yet: the avatar shows the User initials and its menu still offers Manage players", async ({ page }) => {
     readDatabase((db) => db.update(squadMembers).set({ linkedPuuid: null }).run())
-    await page.goto("/")
+    await page.goto("/s/squad")
     const avatar = page.getByRole("button", { name: "Account menu" })
     await expect(avatar).toHaveText("EP")
     await expect(avatar).not.toHaveAttribute("title", /.+/)

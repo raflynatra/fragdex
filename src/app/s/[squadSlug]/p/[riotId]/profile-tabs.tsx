@@ -6,7 +6,7 @@ const TAB_LABELS: Record<ProfileTab, string> = {
   overview: "Overview", matches: "Matches", agents: "Agents", maps: "Maps", weapons: "Weapons", teammates: "Teammates",
 }
 
-/** Tabs are URL segments; Overview has no count. `baseHref` is `/p/name-tag`, `query` the carried Mode/Act suffix ("" or "?act=..."). */
+/** Tabs are URL segments; Overview has no count. `baseHref` is `/s/squad/p/name-tag`, `query` the carried Mode/Act suffix ("" or "?act=..."). */
 export function ProfileTabs({ baseHref, query, activeTab, counts }: {
   baseHref: string
   query: string

@@ -3,7 +3,7 @@ import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox } from "@/components/layout/state-box"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getLinkedPlayer, getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
+import { getLinkedPlayer, getSquadTrackedPuuids } from "@/db/squads"
 import { getDirectory } from "@/db/directory"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getProfileHeroData, lookupProfile } from "@/db/profile"
@@ -17,7 +17,7 @@ import { getProfileTeammates } from "@/db/profile-teammates"
 import { getProfileWeapons } from "@/db/profile-weapons"
 import { getProfileStandings } from "@/db/squad-standing"
 import { getProfileOverviewStats, getRoundImpactStats } from "@/db/profile-stats"
-import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
+import { carryParams, profileHref, resolveAct, resolveMode, squadHref } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
 import { isProfileTab } from "@/lib/profile"
 import { LatestMatches, MatchesList, type MatchRowView } from "../matches-list"
@@ -37,11 +37,11 @@ import { TopAgents } from "../top-agents"
 // Reads params per request; nothing to prerender.
 export const instant = false;
 
-export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]">) {
-  const { riotId: riotIdSegment, tab } = await props.params;
+export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/[riotId]/[tab]">) {
+  const { squadSlug, riotId: riotIdSegment, tab } = await props.params;
   const { act: rawAct, mode: rawMode, map: rawMap } = await props.searchParams;
   if (!isProfileTab(tab)) notFound()
-  const { squadId, user } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
+  const { squadId, user } = await requireSquadAccess(squadSlug)
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const linkedPuuid = getLinkedPlayer(db, squadId, user.id)
@@ -53,7 +53,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const lookup = lookupProfile(db, trackedPuuids, riotIdSegment)
   if (lookup.kind !== "found") {
     sqlite.close()
-    if (lookup.kind === "redirect") redirect(`${profileHref(lookup.riotId)}/${tab}${query}`)
+    if (lookup.kind === "redirect") redirect(`${profileHref(squadSlug, lookup.riotId)}/${tab}${query}`)
     notFound()
   }
 
@@ -141,9 +141,9 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
         rankLabelPrefix={entry.rank?.isPeak ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null}
         peakRankName={peakRankName}
         lastTen={entry.lastTen}
-        compareHref={carryParams(`/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
+        compareHref={carryParams(`${squadHref(squadSlug)}/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
         progressChart={actProgress.length > 1 ? <ActProgressChart points={actProgress} tierNames={tierNames} /> : undefined}
-        tabs={<ProfileTabs baseHref={profileHref(lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />}
+        tabs={<ProfileTabs baseHref={profileHref(squadSlug, lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />}
       />
       {/* ponytail: other tab contents arrive with S21-S28. */}
       {tab === "overview" && entry.matchCount > 0 && (
@@ -155,19 +155,19 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
           <div className="min-w-0 space-y-6">
             {overviewStats && <OverviewStatCards stats={overviewStats} standings={standings} matchCount={entry.matchCount} />}
             {roundImpact && <RoundImpactStrip stats={roundImpact} />}
-            {agents.length > 0 && <TopAgents agents={agents} agentsHref={`${profileHref(lookup.riotId)}/agents${query}`} />}
-            {matchRows.length > 0 && <LatestMatches matches={matchRows} query={query} matchesHref={`${profileHref(lookup.riotId)}/matches${query}`} />}
+            {agents.length > 0 && <TopAgents agents={agents} agentsHref={`${profileHref(squadSlug, lookup.riotId)}/agents${query}`} />}
+            {matchRows.length > 0 && <LatestMatches squadSlug={squadSlug} matches={matchRows} query={query} matchesHref={`${profileHref(squadSlug, lookup.riotId)}/matches${query}`} />}
           </div>
         </div>
       )}
-      {tab === "matches" && matchRows.length > 0 && <MatchesList matches={matchRows} query={query} />}
+      {tab === "matches" && matchRows.length > 0 && <MatchesList squadSlug={squadSlug} matches={matchRows} query={query} />}
       {tab === "maps" && selectedMap && mapDetailView && (
         <div className="flex flex-col gap-4">
-          <MapsGrid maps={maps} selectedMapId={selectedMap.mapId} query={query} riotHref={`${profileHref(lookup.riotId)}/maps`} />
-          <MapDetail map={selectedMap} detail={mapDetailView} matches={matchRows} query={query} matchesHref={`${profileHref(lookup.riotId)}/matches${query}`} />
+          <MapsGrid maps={maps} selectedMapId={selectedMap.mapId} query={query} riotHref={`${profileHref(squadSlug, lookup.riotId)}/maps`} />
+          <MapDetail squadSlug={squadSlug} map={selectedMap} detail={mapDetailView} matches={matchRows} query={query} matchesHref={`${profileHref(squadSlug, lookup.riotId)}/matches${query}`} />
         </div>
       )}
-      {tab === "teammates" && teammates.length > 0 && <TeammatesTable teammates={teammates} stacks={stacks} query={query} iconUrls={teammateIconUrls} ranks={teammateRanks} />}
+      {tab === "teammates" && teammates.length > 0 && <TeammatesTable squadSlug={squadSlug} teammates={teammates} stacks={stacks} query={query} iconUrls={teammateIconUrls} ranks={teammateRanks} />}
       {tab === "agents" && agents.length > 0 && <AgentsTable agents={agents} />}
       {tab === "weapons" && weapons.length > 0 && <WeaponsTable weapons={weapons} />}
       {tabCount === 0 || (tab === "overview" && entry.matchCount === 0) ? (

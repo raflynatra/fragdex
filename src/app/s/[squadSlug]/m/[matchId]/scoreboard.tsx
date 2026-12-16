@@ -14,12 +14,12 @@ interface Lookups { tiers: Map<number, RankInfo>; agents: Map<string, AgentInfo>
 const formatOptional = (value: number | null) => (value === null ? "—" : value.toFixed(0))
 const formatHs = (hsPercent: number | null) => (hsPercent === null ? "—" : `${Math.round(hsPercent)}%`)
 
-function PlayerName({ player, agentName }: { player: MatchDetailPlayer; agentName: string | null }) {
+function PlayerName({ squadSlug, player, agentName }: { squadSlug: string; player: MatchDetailPlayer; agentName: string | null }) {
   return (
     <span className="flex flex-col">
       <span className="inline-flex items-center gap-2">
         {player.isTracked ? (
-          <Link href={profileHref(player.riotId)} className="font-medium text-primary hover:underline">{player.riotId}</Link>
+          <Link href={profileHref(squadSlug, player.riotId)} className="font-medium text-primary hover:underline">{player.riotId}</Link>
         ) : (
           <span>{player.riotId}</span>
         )}
@@ -37,7 +37,7 @@ function PlayerName({ player, agentName }: { player: MatchDetailPlayer; agentNam
 
 const columns = ["ACS", "PS", "K", "D", "A", "+/-", "K/D", "ADR", "HS%", "FB", "FD", "MK"]
 
-function TeamTable({ team, label, labelColour, tiers, agents }: { team: MatchDetailTeam; label: string; labelColour: string } & Lookups) {
+function TeamTable({ squadSlug, team, label, labelColour, tiers, agents }: { squadSlug: string; team: MatchDetailTeam; label: string; labelColour: string } & Lookups) {
   return (
     <section className="overflow-x-auto rounded-lg border border-border bg-card">
       <table className="w-full text-sm">
@@ -58,7 +58,7 @@ function TeamTable({ team, label, labelColour, tiers, agents }: { team: MatchDet
                 <td className="px-3 py-1.5">
                   <span className="flex items-center gap-3">
                     <AgentIcon iconUrl={agent?.iconUrl ?? null} name={agent?.name ?? "Unknown agent"} />
-                    <PlayerName player={player} agentName={agent?.name ?? null} />
+                    <PlayerName squadSlug={squadSlug} player={player} agentName={agent?.name ?? null} />
                     {tier && <RankEmblem iconUrl={tier.iconUrl} name={tier.name ?? "Rank"} size={24} />}
                   </span>
                 </td>
@@ -86,7 +86,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 }
 
 /** Squad cards plus both Team tables. */
-export function MatchScoreboard({ match, tiers, agents }: { match: MatchDetail } & Lookups) {
+export function MatchScoreboard({ squadSlug, match, tiers, agents }: { squadSlug: string; match: MatchDetail } & Lookups) {
   const [squadTeam, enemyTeam] = match.teams
   const lobby = [...squadTeam.players, ...enemyTeam.players].sort((firstPlayer, secondPlayer) => (secondPlayer.acs ?? -1) - (firstPlayer.acs ?? -1))
   const knownRrChanges = match.squad.map((player) => player.rrChange).filter((rrChange): rrChange is number => rrChange !== null)
@@ -115,7 +115,7 @@ export function MatchScoreboard({ match, tiers, agents }: { match: MatchDetail }
                   )}
                   <div className="relative">
                     <p className="flex items-center gap-2 font-display text-xl font-semibold">
-                      <Link href={profileHref(player.riotId)} className="hover:underline">{player.riotId.split("#")[0]}</Link>
+                      <Link href={profileHref(squadSlug, player.riotId)} className="hover:underline">{player.riotId.split("#")[0]}</Link>
                       {lobbyPosition === 1 && <Crown aria-label="Best in the lobby" className="size-4 text-amber-400" />}
                     </p>
                     <p className="text-sm text-muted-foreground">
@@ -136,8 +136,8 @@ export function MatchScoreboard({ match, tiers, agents }: { match: MatchDetail }
           </ul>
         </section>
       )}
-      <TeamTable team={squadTeam} label="Your team" labelColour="text-win" tiers={tiers} agents={agents} />
-      <TeamTable team={enemyTeam} label="Enemy team" labelColour="text-loss" tiers={tiers} agents={agents} />
+      <TeamTable squadSlug={squadSlug} team={squadTeam} label="Your team" labelColour="text-win" tiers={tiers} agents={agents} />
+      <TeamTable squadSlug={squadSlug} team={enemyTeam} label="Enemy team" labelColour="text-loss" tiers={tiers} agents={agents} />
     </>
   )
 }

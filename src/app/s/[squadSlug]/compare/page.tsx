@@ -2,7 +2,7 @@ import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox } from "@/components/layout/state-box"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
+import { getSquadTrackedPuuids } from "@/db/squads"
 import { getPairStats } from "@/db/compare-pairs"
 import { getCompareAgentsMaps } from "@/db/compare-agents-maps"
 import { getFirstDeaths } from "@/db/compare-stats"
@@ -11,7 +11,7 @@ import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { lookupProfile } from "@/db/profile"
 import { getProfileOverviewStats, getRoundImpactStats } from "@/db/profile-stats"
-import { profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
+import { matchHref, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { compareHref, limitPlayers, MIN_COMPARE_PLAYERS, parsePlayersParam, type DuelValues } from "@/lib/compare"
 import { currentTimeMs } from "@/lib/directory"
 import { AgentsMaps } from "./agents-maps"
@@ -22,9 +22,10 @@ import { StatDuel, type DuelPlayer } from "./stat-duel"
 // Reads search params per request; nothing to prerender.
 export const instant = false;
 
-export default async function ComparePage(props: PageProps<"/compare">) {
+export default async function ComparePage(props: PageProps<"/s/[squadSlug]/compare">) {
+  const { squadSlug } = await props.params;
   const { act: rawAct, mode: rawMode, players: rawPlayers } = await props.searchParams;
-  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
+  const { squadId } = await requireSquadAccess(squadSlug)
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const carriedParams = new URLSearchParams()
@@ -73,7 +74,7 @@ export default async function ComparePage(props: PageProps<"/compare">) {
     const tierRow = entry.rank ? getContent(db, "tier", String(entry.rank.tierId)) : null
     return {
       riotId: entry.riotId,
-      profileHref: `${profileHref(entry.riotId)}${carriedParams.size ? `?${carriedParams}` : ""}`,
+      profileHref: `${profileHref(squadSlug, entry.riotId)}${carriedParams.size ? `?${carriedParams}` : ""}`,
       agent: agentRow ? { name: agentRow.name ?? "?", iconUrl: agentRow.iconUrl } : null,
       rank: entry.rank ? { name: getContentName(db, "tier", String(entry.rank.tierId)) ?? "Ranked", iconUrl: tierRow?.imageUrl ?? null } : null,
       values,
@@ -84,7 +85,7 @@ export default async function ComparePage(props: PageProps<"/compare">) {
   const pairRows: PairRow[] = puuids.length < MIN_COMPARE_PLAYERS ? [] : getPairStats(db, puuids, queueId, seasonId).map((pair) => {
     const toViews = (latest: typeof pair.together.latest) => latest.map((match) => ({
       matchId: match.matchId,
-      href: `/m/${encodeURIComponent(match.matchId)}${matchQuery}`,
+      href: `${matchHref(squadSlug, match.matchId)}${matchQuery}`,
       mapName: (match.mapId && getContentName(db, "map", match.mapId)) || match.mapId || "Unknown map",
       dateLabel: new Date(match.startedAt).toLocaleDateString("en-GB"),
       result: match.result,
@@ -104,10 +105,10 @@ export default async function ComparePage(props: PageProps<"/compare">) {
   const selectedRiotIdList = puuids.map((puuid) => selectedRiotIds.get(puuid)!)
   const chips = selectedRiotIdList.map((riotId) => ({
     riotId,
-    removeHref: compareHref(selectedRiotIdList.filter((other) => other !== riotId), carriedParams),
+    removeHref: compareHref(squadSlug, selectedRiotIdList.filter((other) => other !== riotId), carriedParams),
   }))
   const addOptions = directory.filter((entry) => !puuids.includes(entry.puuid))
-    .map((entry) => ({ riotId: entry.riotId, href: compareHref([...selectedRiotIdList, entry.riotId], carriedParams) }))
+    .map((entry) => ({ riotId: entry.riotId, href: compareHref(squadSlug, [...selectedRiotIdList, entry.riotId], carriedParams) }))
 
   return (
     <div className="space-y-4 p-6">

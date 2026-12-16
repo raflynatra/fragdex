@@ -39,7 +39,7 @@ function KillName({ name, isTracked }: { name: string | null; isTracked: boolean
   return <span className={cn("truncate font-medium", isTracked && "text-primary")}>{name ?? "Unknown"}</span>
 }
 
-export function MatchRoundsTab({ matchId, rounds, agents }: { matchId: string; rounds: MatchRounds; agents: Map<string, AgentInfo> }) {
+export function MatchRoundsTab({ matchBase, rounds, agents }: { matchBase: string; rounds: MatchRounds; agents: Map<string, AgentInfo> }) {
   const { strip, selected } = rounds
   if (!selected) return <p className="rounded-lg border border-border p-6 text-muted-foreground">No Round data for this Match.</p>
   const SelectedEndIcon = END_ICON[selected.endType].Icon
@@ -60,7 +60,7 @@ export function MatchRoundsTab({ matchId, rounds, agents }: { matchId: string; r
                   <span className="flex h-9 rotate-180 items-center border-r border-border pr-2 text-[10px] uppercase tracking-widest text-muted-foreground [writing-mode:vertical-rl]">Swap</span>
                 )}
                 <Link
-                  href={`/m/${matchId}?tab=rounds&round=${stripRound.roundNo}`}
+                  href={`${matchBase}?tab=rounds&round=${stripRound.roundNo}`}
                   aria-current={isSelected ? "true" : undefined}
                   aria-label={`Round ${stripRound.roundNo}: ${label}, ${stripRound.squadWon ? "won" : "lost"}`}
                   title={`Round ${stripRound.roundNo}: ${label}`}

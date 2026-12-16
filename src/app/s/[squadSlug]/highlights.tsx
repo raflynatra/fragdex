@@ -2,19 +2,20 @@ import Link from "next/link"
 import { requireSquadAccess } from "@/lib/squad-access"
 import { AWARD_ROWS } from "@/components/squad/award-rows"
 import { openDatabase } from "@/db/connection"
-import { getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
+import { getSquadTrackedPuuids } from "@/db/squads"
 import { getAwards, type AwardKey } from "@/db/awards"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
-import { carryParams, resolveAct, resolveMode } from "@/lib/act-filter"
+import { carryParams, resolveAct, squadHref, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
 
 const HIGHLIGHT_KEYS: AwardKey[] = ["topFragger", "climber", "winner"]
 
-/** Home "Highlights": Top Fragger, Climber and Winner (A-5); each links to /squad. Renders nothing until Awards exist. */
-export async function Highlights({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+/** Home "Highlights": Top Fragger, Climber and Winner (A-5); each links to the Squad page. Renders nothing until Awards exist. */
+export async function Highlights({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  const { squadId } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
+  const { squadSlug } = await params
+  const { squadId } = await requireSquadAccess(squadSlug)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
@@ -36,7 +37,7 @@ export async function Highlights({ searchParams }: { searchParams: Promise<Recor
           const row = AWARD_ROWS[award.key]
           return (
             <li key={award.key}>
-              <Link href={carryParams("/squad", carriedParams)} className="block rounded-lg border border-border bg-muted/30 p-4 hover:bg-muted/50">
+              <Link href={carryParams(`${squadHref(squadSlug)}/squad`, carriedParams)} className="block rounded-lg border border-border bg-muted/30 p-4 hover:bg-muted/50">
                 <span className="flex items-center gap-1.5 text-sm font-semibold text-amber-400"><row.icon aria-hidden className="size-4" />{row.name}</span>
                 <span className="mt-1 block font-semibold">{award.holders.map((holder) => holder.riotId).join(", ")}</span>
                 <span className="block text-sm text-muted-foreground">{award.value === null ? "" : row.format(award.value)} · {row.stat}</span>

@@ -12,7 +12,7 @@ import { PlayerEditor } from "./player-editor"
 
 async function PlayerList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  await requireSquadAccess(LEGACY_SQUAD_SLUG, { role: "owner" }) // interim until #165: Owner only, not-found for everyone else (also the request-time read)
+  const { slug } = await requireSquadAccess(LEGACY_SQUAD_SLUG, { role: "owner" }) // interim until #165: Owner only, not-found for everyone else (also the request-time read)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const rows = getPlayerEditorRows(db, nowMs)
@@ -28,7 +28,7 @@ async function PlayerList({ searchParams }: { searchParams: Promise<Record<strin
     return agentIcon ? [[row.id, agentIcon]] : []
   }))
   const adminRegion = validateRegionInput(rows.find((row) => row.isAdmin)?.region)
-  return <PlayerEditor rows={rows} rowAgents={rowAgents} nowMs={nowMs} carriedQuery={carriedParams.toString()} defaultRegion={adminRegion.ok ? adminRegion.value : "eu"} />
+  return <PlayerEditor rows={rows} rowAgents={rowAgents} nowMs={nowMs} squadSlug={slug} carriedQuery={carriedParams.toString()} defaultRegion={adminRegion.ok ? adminRegion.value : "eu"} />
 }
 
 export default function PlayersPage({ searchParams }: PageProps<"/players">) {

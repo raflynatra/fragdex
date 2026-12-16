@@ -11,6 +11,7 @@ type Props = {
   row: PlayerRowData
   agent: { iconUrl: string | null; name: string } | null
   nowMs: number
+  squadSlug: string
   carriedQuery: string
   otherTrackedCount: number
   isBusy: boolean
@@ -20,7 +21,7 @@ type Props = {
   onDismiss: () => void
 }
 
-export function PlayerRow({ row, agent, nowMs, carriedQuery, otherTrackedCount, isBusy, onMakeAdmin, onRemove, onUndo, onDismiss }: Props) {
+export function PlayerRow({ row, agent, nowMs, squadSlug, carriedQuery, otherTrackedCount, isBusy, onMakeAdmin, onRemove, onUndo, onDismiss }: Props) {
   const [name, tag] = row.riotId.split("#")
   const isLinked = row.status === "active" || row.status === "backfilling" || row.status === "queued"
   const idContent = (
@@ -52,7 +53,7 @@ export function PlayerRow({ row, agent, nowMs, carriedQuery, otherTrackedCount, 
       />
       {isLinked ? (
         <Link
-          href={carryParams(profileHref(row.riotId), new URLSearchParams(carriedQuery))}
+          href={carryParams(profileHref(squadSlug, row.riotId), new URLSearchParams(carriedQuery))}
           className="flex min-w-0 flex-1 rounded-md font-display text-lg font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           {idContent}

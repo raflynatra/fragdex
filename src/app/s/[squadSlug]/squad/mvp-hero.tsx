@@ -9,18 +9,18 @@ import { computeSquadMvp, squadMvpPlaces, type MvpStanding } from "@/lib/squad-m
 
 const chipClassName = "rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-0.5 text-xs text-amber-300"
 
-function Names({ standings, query, agentIcons, withIcon = false }: { standings: MvpStanding[]; query: string; agentIcons: AgentIcons; withIcon?: boolean }) {
+function Names({ squadSlug, standings, query, agentIcons, withIcon = false }: { squadSlug: string; standings: MvpStanding[]; query: string; agentIcons: AgentIcons; withIcon?: boolean }) {
   return standings.map((standing, index) => (
     <span key={standing.puuid} className={withIcon ? "inline-flex items-center gap-1.5" : undefined}>
       {index > 0 ? ", " : ""}
       {withIcon && <HolderIcon player={standing} agentIcons={agentIcons} />}
-      <Link href={carryParams(profileHref(standing.riotId), new URLSearchParams(query))} className="hover:underline">{standing.riotId}</Link>
+      <Link href={carryParams(profileHref(squadSlug, standing.riotId), new URLSearchParams(query))} className="hover:underline">{standing.riotId}</Link>
     </span>
   ))
 }
 
 /** Squad MVP hero: leader(s) with points and Awards held as chips, #2 and #3, points rule as small print. */
-export function MvpHero({ awards, actLabel, query, agentIcons }: { awards: Awards; actLabel: string; query: string; agentIcons: AgentIcons }) {
+export function MvpHero({ squadSlug, awards, actLabel, query, agentIcons }: { squadSlug: string; awards: Awards; actLabel: string; query: string; agentIcons: AgentIcons }) {
   const [leaders, second, third] = squadMvpPlaces(computeSquadMvp(awards))
   if (!leaders) return <EmptyBox message="No Squad MVP yet" hint="It appears once 3 players have 10 Matches in this Mode and Act." />
   const runnersUp = [{ place: "#2", standings: second }, { place: "#3", standings: third }].filter((runnerUp) => runnerUp.standings)
@@ -30,7 +30,7 @@ export function MvpHero({ awards, actLabel, query, agentIcons }: { awards: Award
       <ul className="space-y-3">
         {leaders.map((leader) => (
           <li key={leader.puuid} className="space-y-2">
-            <p className="flex items-center gap-3 font-display text-2xl font-bold"><HolderIcon player={leader} agentIcons={agentIcons} size="lg" /><Names standings={[leader]} query={query} agentIcons={agentIcons} /><span className="text-amber-400">{leader.points} pts</span></p>
+            <p className="flex items-center gap-3 font-display text-2xl font-bold"><HolderIcon player={leader} agentIcons={agentIcons} size="lg" /><Names squadSlug={squadSlug} standings={[leader]} query={query} agentIcons={agentIcons} /><span className="text-amber-400">{leader.points} pts</span></p>
             <ul className="flex flex-wrap gap-1.5" aria-label="Awards held">
               {leader.awardsHeld.map((awardKey) => <li key={awardKey} className={chipClassName}>{AWARD_ROWS[awardKey].name}</li>)}
             </ul>
@@ -40,7 +40,7 @@ export function MvpHero({ awards, actLabel, query, agentIcons }: { awards: Award
       {runnersUp.length > 0 && (
         <ul className="flex flex-wrap gap-2 text-sm">
           {runnersUp.map(({ place, standings }) => (
-            <li key={place} className={`${chipClassName} inline-flex items-center gap-1.5`}>{place} <Names standings={standings} query={query} agentIcons={agentIcons} withIcon /> · {standings[0].points} pts</li>
+            <li key={place} className={`${chipClassName} inline-flex items-center gap-1.5`}>{place} <Names squadSlug={squadSlug} standings={standings} query={query} agentIcons={agentIcons} withIcon /> · {standings[0].points} pts</li>
           ))}
         </ul>
       )}

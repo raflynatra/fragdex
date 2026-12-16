@@ -9,12 +9,12 @@ import { AddPlayerForm } from "./add-player-form"
 import { PlayerRow } from "./player-row"
 
 type AgentIcon = { iconUrl: string | null; name: string }
-type Props = { rows: PlayerRowData[]; rowAgents: Record<string, AgentIcon>; nowMs: number; carriedQuery: string; defaultRegion: string }
+type Props = { rows: PlayerRowData[]; rowAgents: Record<string, AgentIcon>; nowMs: number; squadSlug: string; carriedQuery: string; defaultRegion: string }
 
 const COUNTDOWN_TICK_MS = 60_000
 const SERVER_ERROR = "Couldn't load this. Try again"
 
-export function PlayerEditor({ rows, rowAgents, nowMs, carriedQuery, defaultRegion }: Props) {
+export function PlayerEditor({ rows, rowAgents, nowMs, squadSlug, carriedQuery, defaultRegion }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [clockMs, setClockMs] = useState(nowMs)
@@ -110,6 +110,7 @@ export function PlayerEditor({ rows, rowAgents, nowMs, carriedQuery, defaultRegi
                     row={row}
                     agent={rowAgents[row.id] ?? null}
                     nowMs={Math.max(clockMs, nowMs)}
+                    squadSlug={squadSlug}
                     carriedQuery={carriedQuery}
                     otherTrackedCount={trackedRows.filter((trackedRow) => trackedRow.id !== row.id).length}
                     isBusy={isPending && busyId === row.id}

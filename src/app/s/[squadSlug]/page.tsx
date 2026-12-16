@@ -6,7 +6,7 @@ import { Highlights } from "./highlights"
 import { RecentMatches } from "./recent-matches"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getLinkedPlayer, getSquadTrackedPuuids, LEGACY_SQUAD_SLUG } from "@/db/squads"
+import { getLinkedPlayer, getSquadTrackedPuuids } from "@/db/squads"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { getDirectory } from "@/db/directory"
@@ -34,13 +34,14 @@ function PlayerCardsSkeleton() {
   )
 }
 
-async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
-  const { squadId, user } = await requireSquadAccess(LEGACY_SQUAD_SLUG) // interim: the migrated Squad until pages move under /s/[squadSlug]
+  const { squadSlug } = await params
+  const { squadId, user } = await requireSquadAccess(squadSlug)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
-  const linkedPuuid = getLinkedPlayer(db, squadId, user.id) // the viewer's Linked Player gets the wide card
+  const linkedPuuid = getLinkedPlayer(db, squadId, user.id)
   const playedModes = getPlayedModes(db)
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
   const modeLabel = playedModes.find((mode) => mode.value === queueId)?.label ?? queueId
@@ -85,7 +86,7 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
             key={entry.puuid}
             entry={entry}
             isLinkedPlayer={entry.puuid === linkedPuuid}
-            href={carryParams(profileHref(entry.riotId), carriedParams)}
+            href={carryParams(profileHref(squadSlug, entry.riotId), carriedParams)}
             nowMs={nowMs}
             isAllTime={seasonId === "all"}
             mainAgent={cardProps.get(entry.puuid)!.mainAgent}
@@ -98,19 +99,19 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
   )
 }
 
-export default function Home({ searchParams }: PageProps<"/">) {
+export default function Home({ params, searchParams }: PageProps<"/s/[squadSlug]">) {
   return (
     <div className="p-6">
       <h1 className="mb-4 font-display text-2xl font-semibold uppercase tracking-wider">The squad</h1>
       <Suspense fallback={<PlayerCardsSkeleton />}>
-        <TrackedPlayerCards searchParams={searchParams} />
+        <TrackedPlayerCards params={params} searchParams={searchParams} />
       </Suspense>
       <div className="lg:mt-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
         <Suspense fallback={<LoadingBox className="mt-8 h-32 lg:mt-0" />}>
-          <RecentMatches searchParams={searchParams} />
+          <RecentMatches params={params} searchParams={searchParams} />
         </Suspense>
         <Suspense fallback={<LoadingBox className="mt-8 h-24 lg:mt-0" />}>
-          <Highlights searchParams={searchParams} />
+          <Highlights params={params} searchParams={searchParams} />
         </Suspense>
       </div>
     </div>

@@ -1,7 +1,6 @@
 import { Suspense } from "react"
 import { getCurrentUser } from "@/lib/session"
 import { readConfigError, readConfigStatus } from "@/config/config-status"
-import { LEGACY_SQUAD_SLUG } from "@/db/squads"
 import { readSyncStatusSafely } from "@/db/sync-status"
 import { bannerMessages, chipText } from "@/lib/sync-chip"
 import { SyncBanner } from "./sync-banner"
@@ -12,7 +11,7 @@ async function loadStatus() {
   return { status: readSyncStatusSafely(), nowMs: Date.now() }
 }
 
-async function SyncChipLoader() {
+async function SyncChipLoader({ squadSlug }: { squadSlug: string }) {
   const loaded = await loadStatus()
   if (!loaded) return null
   const { status, nowMs } = loaded
@@ -23,7 +22,7 @@ async function SyncChipLoader() {
       recentJobs={status?.recentJobs ?? []}
       unresolvedRiotIds={readConfigStatus().unresolvedRiotIds}
       nowMs={nowMs}
-      squadSlug={LEGACY_SQUAD_SLUG} // interim: the header moves under /s/[squadSlug]
+      squadSlug={squadSlug}
     />
   )
 }
@@ -36,10 +35,10 @@ async function SyncBannerLoader() {
   return messages.length ? <SyncBanner messages={messages} /> : null
 }
 
-export function SyncHeaderChip() {
+export function SyncHeaderChip({ squadSlug }: { squadSlug: string }) {
   return (
     <Suspense fallback={<span className="font-mono text-xs text-muted-foreground">…</span>}>
-      <SyncChipLoader />
+      <SyncChipLoader squadSlug={squadSlug} />
     </Suspense>
   )
 }

@@ -1,18 +1,20 @@
 import { Suspense } from "react"
 import Link from "next/link"
+import { eq } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/session"
+import { requireSquadAccess } from "@/lib/squad-access"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { openDatabase } from "@/db/connection"
-import { eq } from "drizzle-orm"
 import { players } from "@/db/schema"
-import { getLinkedPlayer, getSquadAccess, LEGACY_SQUAD_SLUG } from "@/db/squads"
+import { getLinkedPlayer } from "@/db/squads"
 import { AdminMenu } from "./admin-menu"
 import { LiveRefresh } from "@/components/sync/live-refresh"
 import { SyncHeaderBanner, SyncHeaderChip } from "@/components/sync/sync-header-status"
 import { ModeSelect } from "./mode-select"
 import { ActSelect } from "./act-select"
-import { HeaderChrome } from "./header-chrome"
 import { HeaderNav } from "./header-nav"
+
+type SquadParams = Promise<{ squadSlug: string }>
 
 function AccountPlaceholder() {
   return (
@@ -22,19 +24,36 @@ function AccountPlaceholder() {
   )
 }
 
-async function AccountSlot() {
+/** Account menu outside a Squad (sign-in, the Squad picker): nothing when signed out. */
+async function PlainAccountSlot() {
   const user = await getCurrentUser() // request-time read; also the signed-in check
   if (!user) return null
-  const { sqlite, db } = openDatabase()
-  // interim: the migrated Squad until the header moves under /s/[squadSlug]
-  const access = getSquadAccess(db, user.id, LEGACY_SQUAD_SLUG)
-  const linkedPuuid = access ? getLinkedPlayer(db, access.squadId, user.id) : null
-  const admin = linkedPuuid ? db.select().from(players).where(eq(players.puuid, linkedPuuid)).get() : null
-  sqlite.close()
-  return <AdminMenu admin={admin ? { riotId: admin.riotId } : null} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} />
+  return <AdminMenu admin={null} squadSlug={null} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} />
 }
 
-export function SiteHeader() {
+/** Squad name, nav, Mode/Act selects, Sync chip, live refresh and the account menu for one Squad. */
+async function SquadChrome({ squadParams }: { squadParams: SquadParams }) {
+  const { squadSlug } = await squadParams
+  const { user, squadId, name } = await requireSquadAccess(squadSlug) // not-found for non-members
+  const { sqlite, db } = openDatabase()
+  const linkedPuuid = getLinkedPlayer(db, squadId, user.id)
+  const linkedPlayer = linkedPuuid ? db.select().from(players).where(eq(players.puuid, linkedPuuid)).get() : null
+  sqlite.close()
+  return (
+    <>
+      <span className="font-display text-sm font-semibold uppercase tracking-wider text-muted-foreground" title="Squad">{name}</span>
+      <HeaderNav squadSlug={squadSlug} />
+      <ModeSelect />
+      <ActSelect />
+      <div className="ml-auto"><SyncHeaderChip squadSlug={squadSlug} /></div>
+      <AdminMenu admin={linkedPlayer ? { riotId: linkedPlayer.riotId } : null} squadSlug={squadSlug} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} />
+      <LiveRefresh squadSlug={squadSlug} />
+    </>
+  )
+}
+
+/** Brand and account menu; pass `squadParams` (a Squad layout's `params`) to add the Squad chrome and the sync banner. */
+export function SiteHeader({ squadParams }: { squadParams?: SquadParams }) {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
       <div className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-2">
@@ -42,20 +61,11 @@ export function SiteHeader() {
           <span className="font-display text-xl font-bold tracking-wider">FRAGDEX</span>
           <span className="hidden text-xs text-muted-foreground sm:inline">Valorant squad stats</span>
         </Link>
-        <HeaderChrome>
-          <HeaderNav />
-          <ModeSelect />
-          <ActSelect />
-          <div className="ml-auto"><SyncHeaderChip /></div>
-          <Suspense fallback={<AccountPlaceholder />}>
-            <AccountSlot />
-          </Suspense>
-        </HeaderChrome>
+        <Suspense fallback={<div className="ml-auto"><AccountPlaceholder /></div>}>
+          {squadParams ? <SquadChrome squadParams={squadParams} /> : <div className="ml-auto"><PlainAccountSlot /></div>}
+        </Suspense>
       </div>
-      <HeaderChrome>
-        <SyncHeaderBanner />
-        <LiveRefresh squadSlug={LEGACY_SQUAD_SLUG} />
-      </HeaderChrome>
+      {squadParams && <SyncHeaderBanner />}
     </header>
   )
 }

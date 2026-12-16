@@ -9,7 +9,7 @@ import { RankEmblem } from "@/components/atoms/rank-emblem"
 import { winPercentTone } from "./top-maps"
 
 /** Teammates tab: one row per Tracked Player met (Played Together, Head-to-Head W-L) plus the player's Stacks. */
-export function TeammatesTable({ teammates, stacks, query, iconUrls, ranks }: { teammates: TeammateRow[]; stacks: StackRow[]; query: string; iconUrls: Record<string, string | null>; ranks: Record<string, { name: string; iconUrl: string | null } | null> }) {
+export function TeammatesTable({ squadSlug, teammates, stacks, query, iconUrls, ranks }: { squadSlug: string; teammates: TeammateRow[]; stacks: StackRow[]; query: string; iconUrls: Record<string, string | null>; ranks: Record<string, { name: string; iconUrl: string | null } | null> }) {
   return (
     <div className="space-y-4">
       <table className="w-full text-sm tabular-nums">
@@ -25,7 +25,7 @@ export function TeammatesTable({ teammates, stacks, query, iconUrls, ranks }: { 
                 <th scope="row" className="py-2 text-left font-medium">
                   <span className="flex items-center gap-3">
                     <AgentIcon iconUrl={iconUrls[row.puuid] ?? null} name={row.riotId} size="lg" />
-                    <Link href={`${profileHref(row.riotId)}/teammates${query}`} className="hover:underline">{row.riotId}</Link>
+                    <Link href={`${profileHref(squadSlug, row.riotId)}/teammates${query}`} className="hover:underline">{row.riotId}</Link>
                     {ranks[row.puuid] && <RankEmblem iconUrl={ranks[row.puuid]!.iconUrl} name={ranks[row.puuid]!.name} size={24} />}
                   </span>
                 </th>

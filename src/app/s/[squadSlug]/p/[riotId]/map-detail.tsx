@@ -97,6 +97,7 @@ function SquadSoloSplit({ squad, solo }: { squad: WinRecord; solo: WinRecord }) 
 }
 
 interface MapDetailProps {
+  squadSlug: string
   map: ProfileMap
   detail: MapDetailView
   /** The 5 latest Matches on this map. */
@@ -106,7 +107,7 @@ interface MapDetailProps {
 }
 
 /** Maps tab detail for the selected map: stats row, agent breakdown, squad vs solo and recent Matches. */
-export function MapDetail({ map, detail, matches, query, matchesHref }: MapDetailProps) {
+export function MapDetail({ squadSlug, map, detail, matches, query, matchesHref }: MapDetailProps) {
   return (
     <section aria-label={`${map.name} detail`} className="order-first space-y-6 rounded-lg border border-border bg-muted/30 p-4 sm:order-none sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -123,7 +124,7 @@ export function MapDetail({ map, detail, matches, query, matchesHref }: MapDetai
           <h3 className="font-display text-lg font-semibold uppercase tracking-wider">Recent matches</h3>
           <Link href={matchesHref} className="text-sm text-muted-foreground hover:underline">All matches →</Link>
         </div>
-        <ul className="space-y-2">{matches.map((match) => <MatchRow key={match.matchId} match={match} query={query} hideMap />)}</ul>
+        <ul className="space-y-2">{matches.map((match) => <MatchRow key={match.matchId} squadSlug={squadSlug} match={match} query={query} hideMap />)}</ul>
       </div>
     </section>
   )
