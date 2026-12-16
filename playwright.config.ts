@@ -2,10 +2,12 @@ import { defineConfig } from "@playwright/test"
 
 const port = 3100
 
-// Tailwind is wired only through `turbopack.rules` (next.config.ts), so webpack pages are unstyled: CI (CI=1, set by GitHub Actions) uses Turbopack.
-// Locally we stay on webpack because Turbopack cannot resolve `next` through the worktree node_modules junction (CI has no junction).
-// ponytail: dev server; switch to `next build && next start` if dev compile time hurts.
-const devServerBundler = process.env.CI ? "--turbopack" : "--webpack"
+// CI (CI=1, set by GitHub Actions) and E2E_PRODUCTION=1 run against `next start` on a build made beforehand (`npm run build`, without the e2e env vars below: they are read at runtime only).
+// Production has real Tailwind, no on-demand compiles and no StrictMode double effects, so it is the deterministic mode.
+// Locally we default to `next dev --webpack` (no build step): Tailwind is wired only through `turbopack.rules` (next.config.ts), so those pages are unstyled,
+// and Turbopack cannot resolve `next` through the worktree node_modules junction. Use `npm run build && E2E_PRODUCTION=1 npm run test:e2e` where there is no junction.
+const isProduction = Boolean(process.env.CI || process.env.E2E_PRODUCTION)
+if (isProduction) process.env.E2E_PRODUCTION = "1" // the spec files (worker processes) read it too
 
 export default defineConfig({
   testDir: "e2e",
@@ -16,7 +18,7 @@ export default defineConfig({
   expect: { timeout: 15_000 }, // first hits compile on demand in dev
   use: { baseURL: `http://localhost:${port}`, browserName: "chromium" },
   webServer: {
-    command: `npx next dev ${devServerBundler} -p ${port}`,
+    command: isProduction ? `npx next start -p ${port}` : `npx next dev --webpack -p ${port}`,
     // Probe a static route: "/" opens data/e2e.db, and on Windows the server's open handle makes globalSetup's rmSync fail with EPERM.
     url: `http://localhost:${port}/favicon.ico`,
     reuseExistingServer: false,

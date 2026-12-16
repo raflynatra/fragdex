@@ -151,7 +151,8 @@ test.describe("UF-4 player removal and undo", () => {
       await expect(page.getByText("1 Tracked Player", { exact: false }).first()).toBeVisible({ timeout: 1_000 })
     })
     await expect(page.locator(friendCardLink)).toHaveCount(0)
-    expect((await page.goto("/p/player4-1004/overview"))?.status()).toBe(404) // gone from the pages, not only Home
+    await page.goto("/p/player4-1004/overview") // gone from the pages, not only Home (not-found page: production streams a 200, see flows.spec.ts)
+    await expect(page.getByText("This page could not be found")).toBeVisible()
 
     henrik.clear()
     queueAddPlayer(FRIEND_RIOT_ID) // undo

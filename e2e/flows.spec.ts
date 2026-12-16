@@ -5,7 +5,7 @@ import { syncJobs } from "@/db/schema"
 
 // LiveRefresh records its baseline job marker on its first poll (a server action, after hydration). A job inserted before
 // that poll is folded into the baseline and never triggers a refresh, so wait for it; dev compiles make hydration slow.
-// (StrictMode polls twice in dev; LiveRefresh keeps the first answer as the baseline, which is the one awaited here.)
+// (StrictMode polls twice in dev, once in production; LiveRefresh keeps the first answer as the baseline, which is the one awaited here.)
 const isBaselinePoll = (response: import("@playwright/test").Response) => response.request().method() === "POST" && "next-action" in response.request().headers()
 
 // UF-1 and UF-4 need the worker plus the fake-Henrik harness: see worker-flows.spec.ts.
@@ -14,7 +14,7 @@ const profilePath = "/p/Player0-1000"
 const matchPath = "/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
 
 test("pages are styled by Tailwind", async ({ page }) => {
-  test.skip(!process.env.CI, "local e2e runs on webpack, which has no Tailwind pipeline")
+  test.skip(!process.env.E2E_PRODUCTION, "the default local run is webpack dev, which has no Tailwind pipeline")
   await page.goto("/")
   await expect(page.locator("header").first()).toHaveCSS("position", "sticky")
 })
@@ -103,9 +103,10 @@ test.describe("Profile", () => {
     await expect(page.getByText("Player0#1000")).toBeVisible()
   })
 
-  test("unknown Riot ID is a 404", async ({ page }) => {
-    const response = await page.goto("/p/nobody-0000/overview")
-    expect(response?.status()).toBe(404)
+  test("unknown Riot ID shows the not-found page", async ({ page }) => {
+    // Not the HTTP status: with Partial Prerender the shell is flushed before the page runs notFound(), so production answers 200 (dev answered 404).
+    await page.goto("/p/nobody-0000/overview")
+    await expect(page.getByText("This page could not be found")).toBeVisible()
   })
 })
 

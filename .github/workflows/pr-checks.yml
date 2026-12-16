@@ -86,6 +86,10 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
 
+      # Production build for `next start`; the e2e env vars are set only at runtime by playwright.config.ts.
+      - name: Build Next.js application
+        run: npm run build
+
       - name: Run e2e tests
         run: npm run test:e2e
 
