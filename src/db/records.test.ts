@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { eq } from "drizzle-orm"
 import { afterEach, describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
@@ -38,7 +39,8 @@ function addMatch(db: ReturnType<typeof createDatabase>, matchId: string, starte
 
 describe("getRecords", () => {
   it("is all null with no Matches", () => {
-    expect(Object.values(getRecords(createDatabase())).every((record) => record === null)).toBe(true)
+    const db = createDatabase()
+    expect(Object.values(getRecords(db, getActiveTrackedPuuids(db))).every((record) => record === null)).toBe(true)
   })
 
   it("picks the best Match per stat, ignoring Excluded Matches and removed players", () => {
@@ -47,7 +49,7 @@ describe("getRecords", () => {
     addMatch(db, "b", DAY_START + HOUR, { puuid: "p2", kills: 25, score: 6000, firstBloods: 5 })
     addMatch(db, "custom", DAY_START + 2 * HOUR, { kills: 40, score: 9000, custom: true })
     addMatch(db, "gone", DAY_START + 3 * HOUR, { puuid: "gone", kills: 40 })
-    const records = getRecords(db)
+    const records = getRecords(db, getActiveTrackedPuuids(db))
     expect(records.mostKills).toMatchObject({ matchId: "b", riotId: "Two#EUW", value: 25 })
     expect(records.highestAcs).toMatchObject({ matchId: "b", value: 300 })
     expect(records.mostFirstBloods).toMatchObject({ matchId: "b", value: 5 })
@@ -59,7 +61,7 @@ describe("getRecords", () => {
     addMatch(db, "b", DAY_START + HOUR, { agentId: "sage" })
     addMatch(db, "c", DAY_START + 2 * HOUR, { agentId: "sage" })
     addMatch(db, "d", DAY_START + 3 * HOUR, { puuid: "p2", kills: 5 })
-    const records = getRecords(db)
+    const records = getRecords(db, getActiveTrackedPuuids(db))
     expect(records.mostKills).toMatchObject({ riotId: "One#EUW", agentId: "sage" })
     expect(records.mostFirstBloods?.agentId).toBe("sage")
   })
@@ -70,14 +72,14 @@ describe("getRecords", () => {
     addMatch(db, "d1b", DAY_START + HOUR, { rr: 25 })
     addMatch(db, "d1c", DAY_START + 2 * HOUR, { rr: -5 })
     addMatch(db, "d2", DAY_START + 24 * HOUR, { rr: 20 })
-    expect(getRecords(db).bestDayRr).toMatchObject({ matchId: "d1b", value: 30 })
+    expect(getRecords(db, getActiveTrackedPuuids(db)).bestDayRr).toMatchObject({ matchId: "d1b", value: 30 })
   })
 
   it("has no best day without positive tracked RR", () => {
     const db = createDatabase()
     addMatch(db, "m", DAY_START, { rr: -10 })
     addMatch(db, "n", DAY_START + HOUR)
-    expect(getRecords(db).bestDayRr).toBeNull()
+    expect(getRecords(db, getActiveTrackedPuuids(db)).bestDayRr).toBeNull()
   })
 
   it("counts the longest consecutive wins per player, linking the last win", () => {
@@ -89,7 +91,7 @@ describe("getRecords", () => {
     addMatch(db, "w4", DAY_START + 4 * HOUR)
     addMatch(db, "w5", DAY_START + 5 * HOUR)
     addMatch(db, "o1", DAY_START + 6 * HOUR, { puuid: "p2" })
-    expect(getRecords(db).longestWinStreak).toMatchObject({ matchId: "w5", riotId: "One#EUW", value: 3 })
+    expect(getRecords(db, getActiveTrackedPuuids(db)).longestWinStreak).toMatchObject({ matchId: "w5", riotId: "One#EUW", value: 3 })
   })
 })
 
@@ -98,7 +100,7 @@ describe("getRecords edge cases", () => {
     const db = createDatabase()
     addMatch(db, "first", DAY_START, { kills: 20 })
     addMatch(db, "second", DAY_START + HOUR, { puuid: "p2", kills: 20 })
-    expect(getRecords(db).mostKills).toMatchObject({ matchId: "first" })
+    expect(getRecords(db, getActiveTrackedPuuids(db)).mostKills).toMatchObject({ matchId: "first" })
   })
 
   it("ends a win streak on a draw", () => {
@@ -108,7 +110,7 @@ describe("getRecords edge cases", () => {
     addMatch(db, "draw", DAY_START + 2 * HOUR)
     db.update(matchTeams).set({ won: false, roundsWon: 12, roundsLost: 12 }).where(eq(matchTeams.matchId, "draw")).run()
     addMatch(db, "w3", DAY_START + 3 * HOUR)
-    expect(getRecords(db).longestWinStreak).toMatchObject({ matchId: "w2", value: 2 })
+    expect(getRecords(db, getActiveTrackedPuuids(db)).longestWinStreak).toMatchObject({ matchId: "w2", value: 2 })
   })
 
   it("does not show a best day with net 0 or negative RR", () => {
@@ -116,7 +118,7 @@ describe("getRecords edge cases", () => {
     addMatch(db, "a", DAY_START, { rr: 15 })
     addMatch(db, "b", DAY_START + HOUR, { rr: -15 })
     addMatch(db, "c", DAY_START + 24 * HOUR, { puuid: "p2", rr: -20 })
-    expect(getRecords(db).bestDayRr).toBeNull()
+    expect(getRecords(db, getActiveTrackedPuuids(db)).bestDayRr).toBeNull()
   })
 
   it("groups days in the local time zone", () => {
@@ -124,6 +126,6 @@ describe("getRecords edge cases", () => {
     process.env.TZ = "Asia/Jakarta" // UTC+7: 20:00Z and 10:00Z next day are the same local day
     addMatch(db, "late", Date.parse("2026-11-20T20:00:00Z"), { rr: 10 })
     addMatch(db, "early", Date.parse("2026-11-21T10:00:00Z"), { rr: 10 })
-    expect(getRecords(db).bestDayRr).toMatchObject({ value: 20 })
+    expect(getRecords(db, getActiveTrackedPuuids(db)).bestDayRr).toMatchObject({ value: 20 })
   })
 })

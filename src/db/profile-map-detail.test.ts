@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
 import { getProfileMapDetail } from "./profile-maps"
@@ -65,14 +66,15 @@ function seededDatabase() {
 describe("getProfileMapDetail", () => {
   it("is empty without Matches on the map", () => {
     const { db } = createDatabase()
-    expect(getProfileMapDetail(db, "p1", "competitive", "all", "bind")).toEqual({
+    expect(getProfileMapDetail(db, getActiveTrackedPuuids(db), "p1", "competitive", "all", "bind")).toEqual({
       kd: null, adr: null, hsPercent: null, avgRr: null, rrMatches: 0, matches: 0, agents: [],
       squad: { matches: 0, wins: 0, losses: 0 }, solo: { matches: 0, wins: 0, losses: 0 },
     })
   })
 
   it("matches hand-computed sums, squad split, draw exclusion and agent breakdown", () => {
-    const detail = getProfileMapDetail(seededDatabase(), "p1", "competitive", "act", "bind")
+    const db = seededDatabase()
+    const detail = getProfileMapDetail(db, getActiveTrackedPuuids(db), "p1", "competitive", "act", "bind")
     expect(detail.matches).toBe(4)
     expect(detail.kd).toBe(50 / 25) // kills 20+10+5+15, deaths 10+10+0+5
     expect(detail.adr).toBe(10000 / 69) // damage 3600+1800+2000+2600 over Rounds 18+18+20+13
@@ -91,30 +93,31 @@ describe("getProfileMapDetail", () => {
   })
 
   it("filters by map", () => {
-    const detail = getProfileMapDetail(seededDatabase(), "p1", "competitive", "act", "ascent")
+    const db = seededDatabase()
+    const detail = getProfileMapDetail(db, getActiveTrackedPuuids(db), "p1", "competitive", "act", "ascent")
     expect(detail.matches).toBe(1)
     expect(detail.agents).toEqual([{ agentId: "omen", matches: 1, wins: 1, losses: 0 }])
   })
 
   it("follows the Mode and Act filter", () => {
     const db = seededDatabase()
-    expect(getProfileMapDetail(db, "p1", "competitive", "all", "bind").matches).toBe(5) // adds x-old
-    expect(getProfileMapDetail(db, "p1", "competitive", "old", "bind").matches).toBe(1)
-    expect(getProfileMapDetail(db, "p1", "unrated", "act", "bind").matches).toBe(1)
-    expect(getProfileMapDetail(db, "p1", "unrated", "all", "bind").matches).toBe(1)
+    expect(getProfileMapDetail(db, getActiveTrackedPuuids(db), "p1", "competitive", "all", "bind").matches).toBe(5) // adds x-old
+    expect(getProfileMapDetail(db, getActiveTrackedPuuids(db), "p1", "competitive", "old", "bind").matches).toBe(1)
+    expect(getProfileMapDetail(db, getActiveTrackedPuuids(db), "p1", "unrated", "act", "bind").matches).toBe(1)
+    expect(getProfileMapDetail(db, getActiveTrackedPuuids(db), "p1", "unrated", "all", "bind").matches).toBe(1)
   })
 
   it("has a null avgRr and a null K/D denominator guard when nothing is tracked", () => {
     const { db, addMatch } = createDatabase()
     addMatch({ matchId: "a", roundsWon: 13, roundsLost: 0, agentId: "jett", kills: 7, deaths: 0, damage: 0, headshots: 0, bodyshots: 0, legshots: 0 })
-    expect(getProfileMapDetail(db, "p1", "competitive", "all", "bind")).toMatchObject({ kd: 7, adr: 0, hsPercent: null, avgRr: null, rrMatches: 0 })
+    expect(getProfileMapDetail(db, getActiveTrackedPuuids(db), "p1", "competitive", "all", "bind")).toMatchObject({ kd: 7, adr: 0, hsPercent: null, avgRr: null, rrMatches: 0 })
   })
 })
 
 describe("getProfileMatches mapId", () => {
   it("limits to the map, newest first", () => {
     const db = seededDatabase()
-    expect(getProfileMatches(db, "p1", "competitive", "act", 2, "bind").map((match) => match.matchId)).toEqual(["m4", "m3"])
-    expect(getProfileMatches(db, "p1", "competitive", "act", undefined, "ascent").map((match) => match.matchId)).toEqual(["x-ascent"])
+    expect(getProfileMatches(db, getActiveTrackedPuuids(db), "p1", "competitive", "act", 2, "bind").map((match) => match.matchId)).toEqual(["m4", "m3"])
+    expect(getProfileMatches(db, getActiveTrackedPuuids(db), "p1", "competitive", "act", undefined, "ascent").map((match) => match.matchId)).toEqual(["x-ascent"])
   })
 })

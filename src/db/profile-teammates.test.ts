@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
 import { getProfileTeammates } from "./profile-teammates"
@@ -25,7 +26,8 @@ function createDatabase() {
 
 describe("getProfileTeammates", () => {
   it("is empty without Matches", () => {
-    expect(getProfileTeammates(createDatabase().db, "a", "competitive", "all")).toEqual({ teammates: [], stacks: [] })
+    const { db } = createDatabase()
+    expect(getProfileTeammates(db, getActiveTrackedPuuids(db), "a", "competitive", "all")).toEqual({ teammates: [], stacks: [] })
   })
 
   it("counts Played Together by Party, not Team; a trio Match feeds each pair but only the trio's Stack", () => {
@@ -33,7 +35,7 @@ describe("getProfileTeammates", () => {
     addMatch("trio", 13, 5, [["a", "Red", "p1"], ["b", "Red", "p1"], ["c", "Red", "p1"]])
     addMatch("duo", 5, 13, [["a", "Red", "p1"], ["b", "Red", "p1"], ["c", "Red", "p2"]])
     addMatch("same-team-only", 13, 0, [["a", "Red", "p1"], ["b", "Red", "p2"], ["c", "Red", "p3"]])
-    const { teammates, stacks } = getProfileTeammates(db, "a", "competitive", "all")
+    const { teammates, stacks } = getProfileTeammates(db, getActiveTrackedPuuids(db), "a", "competitive", "all")
     const row = (puuid: string) => teammates.find((teammate) => teammate.puuid === puuid)
     expect(row("b")).toMatchObject({ matchesTogether: 2, together: { wins: 1, losses: 1 } })
     expect(row("c")).toMatchObject({ matchesTogether: 1, together: { wins: 1, losses: 0 } })
@@ -53,7 +55,7 @@ describe("getProfileTeammates", () => {
     addMatch("custom", 13, 0, [["a", "Red", null], ["d", "Blue", null]], { isCustom: true })
     addMatch("removed", 13, 0, [["a", "Red", "p1"], ["gone", "Red", "p1"]])
     addMatch("null-party", 13, 0, [["a", "Red", null], ["b", "Red", null]])
-    const { teammates, stacks } = getProfileTeammates(db, "a", "competitive", "all")
+    const { teammates, stacks } = getProfileTeammates(db, getActiveTrackedPuuids(db), "a", "competitive", "all")
     expect(teammates).toEqual([{ puuid: "d", riotId: "D#EUW", matchesTogether: 0, together: { wins: 0, losses: 0 }, headToHead: { wins: 1, losses: 1 } }])
     expect(stacks).toEqual([])
   })

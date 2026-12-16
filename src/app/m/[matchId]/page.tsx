@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/session"
 import { cn } from "cn"
 import { getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
+import { getActiveTrackedPuuids } from "@/db/tracked-players"
 import { getMatchDetail } from "@/db/match-detail"
 import { getMatchEconomy } from "@/db/match-economy"
 import { getMatchRounds, parseRoundParam } from "@/db/match-rounds"
@@ -32,7 +33,8 @@ export default async function MatchPage(props: PageProps<"/m/[matchId]">) {
   const isRoundsTab = tab === "rounds" // anything else falls back to the Scoreboard
   await requireUser() // signed-in check in the data layer (also the request-time read)
   const { sqlite, db } = openDatabase()
-  const match = getMatchDetail(db, decodeURIComponent(matchId))
+  const trackedPuuids = getActiveTrackedPuuids(db)
+  const match = getMatchDetail(db, trackedPuuids, decodeURIComponent(matchId))
   const mapRow = match?.mapId ? getContent(db, "map", match.mapId) : null
   const tiers = new Map<number, RankInfo>()
   const agents = new Map<string, AgentInfo>()

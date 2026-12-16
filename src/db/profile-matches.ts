@@ -30,7 +30,7 @@ export interface ProfileMatch {
 }
 
 /** Counted Matches of `puuid` in the Mode and Act, newest first (Excluded Matches never appear). */
-export function getProfileMatches(db: ReturnType<typeof openDatabase>["db"], puuid: string, queueId: string, seasonId: string | "all" | null, limit?: number, mapId?: string): ProfileMatch[] {
+export function getProfileMatches(db: ReturnType<typeof openDatabase>["db"], trackedPuuids: string[], puuid: string, queueId: string, seasonId: string | "all" | null, limit?: number, mapId?: string): ProfileMatch[] {
   const query = db
     .select({
       matchId: matches.matchId, mapId: matches.mapId, agentId: matchPlayers.agentId, startedAt: matches.startedAt, roundsPlayed: matches.roundsPlayed,
@@ -47,7 +47,7 @@ export function getProfileMatches(db: ReturnType<typeof openDatabase>["db"], puu
   const rows = (limit ? query.limit(limit) : query).all()
   const partyRows = rows.length
     ? db.select({ matchId: matchPlayers.matchId, partyId: matchPlayers.partyId, puuid: matchPlayers.puuid, agentId: matchPlayers.agentId }).from(matchPlayers)
-        .innerJoin(players, and(eq(players.puuid, matchPlayers.puuid), eq(players.status, "active")))
+        .innerJoin(players, and(eq(players.puuid, matchPlayers.puuid), inArray(players.puuid, trackedPuuids)))
         .where(and(inArray(matchPlayers.matchId, rows.map((row) => row.matchId)), ne(matchPlayers.puuid, puuid), isNotNull(matchPlayers.partyId))).all()
     : []
   return rows.map((row) => ({

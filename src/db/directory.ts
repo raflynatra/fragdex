@@ -40,12 +40,13 @@ export function getWinPercents(db: ReturnType<typeof openDatabase>["db"], puuids
 /** Cards plus form, Win%, today's result and rank for every active Tracked Player (Admin first). */
 export function getDirectory(
   db: ReturnType<typeof openDatabase>["db"],
+  trackedPuuids: string[],
   nowMs: number,
   queueId: string = "competitive",
   seasonId: string | "all" | null = "all",
   newestSeasonId: string | null = null,
 ): DirectoryEntry[] {
-  const cards = getTrackedPlayerCards(db, queueId, seasonId)
+  const cards = getTrackedPlayerCards(db, trackedPuuids, queueId, seasonId)
   if (cards.length === 0) return []
   const puuids = cards.map((card) => card.puuid)
   const playedMatches = db

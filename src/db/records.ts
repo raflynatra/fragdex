@@ -1,6 +1,7 @@
-import { sql } from "drizzle-orm"
+import { inArray, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { getMainAgentIds } from "@/content/cache"
+import { players } from "./schema"
 import { countedMatches } from "./match-filter"
 import { resultOf } from "@/lib/directory"
 
@@ -34,7 +35,7 @@ function best(current: SquadRecord | null, candidate: SquadRecord): SquadRecord 
  * All-time Records of active Tracked Players in `queueId` (Excluded Matches never count).
  * Biggest Clutch is not here: clutch size (1vX) derivation is still open (Q-clutch).
  */
-export function getRecords(db: ReturnType<typeof openDatabase>["db"], queueId: string = "competitive"): SquadRecords {
+export function getRecords(db: ReturnType<typeof openDatabase>["db"], trackedPuuids: string[], queueId: string = "competitive"): SquadRecords {
   // Raw SQL, not the query builder: one row per Tracked Player Match, and the builder's per-column mapping dominated the time.
   // first_bloods is stored at ingest; Matches not filled yet count their First Blood Rounds.
   const playerRows = db.all<{
@@ -46,7 +47,7 @@ export function getRecords(db: ReturnType<typeof openDatabase>["db"], queueId: s
       match_teams.rounds_lost as roundsLost, mmr_history.rr_change as rrChange, matches.started_at as startedAt, matches.map_id as mapId,
       coalesce(match_players.first_bloods, (select count(*) from rounds where rounds.match_id = match_players.match_id and rounds.first_blood_puuid = match_players.puuid)) as firstBloods
     from match_players
-      join players on players.puuid = match_players.puuid and players.status = 'active'
+      join players on players.puuid = match_players.puuid and ${inArray(players.puuid, trackedPuuids)}
       join matches on matches.match_id = match_players.match_id
       join match_teams on match_teams.match_id = match_players.match_id and match_teams.team_id = match_players.team_id
       left join mmr_history on mmr_history.match_id = match_players.match_id and mmr_history.puuid = match_players.puuid and mmr_history.rr_change is not null

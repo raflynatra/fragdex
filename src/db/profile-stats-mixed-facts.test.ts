@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { and, eq, notInArray } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { fillMatchPlayerFacts } from "@/worker/normalize/match-player-facts"
@@ -45,7 +46,7 @@ describe("stats with only some Matches' round facts filled", () => {
       firstDeaths: getFirstDeaths(db, puuid, queueId, seasonId),
       maps: getProfileMapStats(db, puuid, queueId, seasonId),
     }))),
-    records: [getRecords(db, "competitive"), getRecords(db, "deathmatch")],
+    records: [getRecords(db, getActiveTrackedPuuids(db), "competitive"), getRecords(db, getActiveTrackedPuuids(db), "deathmatch")],
   })
 
   for (const matchId of matchIds) fillMatchPlayerFacts(db, matchId)

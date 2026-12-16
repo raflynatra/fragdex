@@ -35,7 +35,7 @@ export const togetherWinPercent = (row: TeammateRow) => winPercent(row.together)
  * (then Head-to-Head Matches, then Riot ID). A Stack is the exact set of 2+ Tracked Players sharing a Party in a Match:
  * a trio Match adds to each of its pairs' Played Together and only to the trio's Stack. Stacks list those containing `puuid`.
  */
-export function getProfileTeammates(db: Db, puuid: string, queueId: string, seasonId: string | "all" | null): { teammates: TeammateRow[]; stacks: StackRow[] } {
+export function getProfileTeammates(db: Db, trackedPuuids: string[], puuid: string, queueId: string, seasonId: string | "all" | null): { teammates: TeammateRow[]; stacks: StackRow[] } {
   const own = db.select({ matchId: matchPlayers.matchId, teamId: matchPlayers.teamId, partyId: matchPlayers.partyId }).from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId))).all()
@@ -43,7 +43,7 @@ export function getProfileTeammates(db: Db, puuid: string, queueId: string, seas
   const matchIds = own.map((row) => row.matchId)
   const ownByMatch = new Map(own.map((row) => [row.matchId, row]))
   const others = db.select({ matchId: matchPlayers.matchId, puuid: matchPlayers.puuid, riotId: players.riotId, teamId: matchPlayers.teamId, partyId: matchPlayers.partyId })
-    .from(matchPlayers).innerJoin(players, and(eq(players.puuid, matchPlayers.puuid), eq(players.status, "active")))
+    .from(matchPlayers).innerJoin(players, and(eq(players.puuid, matchPlayers.puuid), inArray(players.puuid, trackedPuuids)))
     .where(inArray(matchPlayers.matchId, matchIds)).all()
   const results = new Map(db.select().from(matchTeams).where(inArray(matchTeams.matchId, matchIds)).all()
     .map((team) => [`${team.matchId}:${team.teamId}`, team]))

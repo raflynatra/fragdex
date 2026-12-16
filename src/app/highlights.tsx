@@ -2,6 +2,7 @@ import Link from "next/link"
 import { requireUser } from "@/lib/session"
 import { AWARD_ROWS } from "@/components/squad/award-rows"
 import { openDatabase } from "@/db/connection"
+import { getActiveTrackedPuuids } from "@/db/tracked-players"
 import { getAwards, type AwardKey } from "@/db/awards"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
@@ -16,9 +17,10 @@ export async function Highlights({ searchParams }: { searchParams: Promise<Recor
   await requireUser() // signed-in check in the data layer (also the request-time read)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
+  const trackedPuuids = getActiveTrackedPuuids(db)
   const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
   const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
-  const { awards } = getAwards(db, nowMs, queueId, seasonId)
+  const { awards } = getAwards(db, trackedPuuids, nowMs, queueId, seasonId)
   sqlite.close()
   const highlights = awards.filter((award) => HIGHLIGHT_KEYS.includes(award.key) && award.holders.length > 0)
   if (highlights.length === 0) return null

@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
 import { getDirectory, getWinPercents } from "./directory"
@@ -35,7 +36,7 @@ describe("getWinPercents", () => {
   for (const queueId of ["competitive", "unrated", "deathmatch"]) {
     for (const seasonId of ["all", "s1", "s2", "missing"]) {
       it(`equals the Directory Win% for ${queueId} / ${seasonId}`, () => {
-        const directoryEntries = getDirectory(db, 0, queueId, seasonId)
+        const directoryEntries = getDirectory(db, getActiveTrackedPuuids(db), 0, queueId, seasonId)
         const winPercents = getWinPercents(db, ["winner", "mixed", "idle", "gone"], queueId, seasonId)
         for (const entry of directoryEntries) expect(winPercents.get(entry.puuid) ?? null).toBe(entry.winPercent)
       })
@@ -43,7 +44,7 @@ describe("getWinPercents", () => {
   }
 
   it("fixture covers a drawn, an excluded, a removed and a Match-less player", () => {
-    const entries = new Map(getDirectory(db, 0, "competitive", "all").map((entry) => [entry.puuid, entry]))
+    const entries = new Map(getDirectory(db, getActiveTrackedPuuids(db), 0, "competitive", "all").map((entry) => [entry.puuid, entry]))
     expect(entries.get("mixed")).toMatchObject({ wins: 2, losses: 1, draws: 1 })
     expect(entries.get("winner")).toMatchObject({ wins: 2, losses: 1, draws: 1 })
     expect(entries.get("idle")?.winPercent).toBeNull()

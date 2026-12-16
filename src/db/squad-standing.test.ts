@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "./tracked-players"
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
 import { matches, matchPlayers, matchTeams, players } from "./schema"
@@ -28,14 +29,14 @@ describe("getProfileStandings", () => {
   const db = createDatabase({ a: { matchCount: 10, score: 5000 }, b: { matchCount: 12, score: 5000 }, c: { matchCount: 10, score: 4000 }, rookie: { matchCount: 9, score: 9000 } })
 
   it("excludes players under 10 Matches from competing and gives them no standing", () => {
-    expect(getProfileStandings(db, NOW, "rookie", "competitive", "act")).toBeNull()
-    expect(getProfileStandings(db, NOW, "c", "competitive", "act")?.acs).toEqual({ position: 3, rankedCount: 3, isBest: false })
+    expect(getProfileStandings(db, getActiveTrackedPuuids(db), NOW, "rookie", "competitive", "act")).toBeNull()
+    expect(getProfileStandings(db, getActiveTrackedPuuids(db), NOW, "c", "competitive", "act")?.acs).toEqual({ position: 3, rankedCount: 3, isBest: false })
   })
   it("ties share the position", () => {
-    expect(getProfileStandings(db, NOW, "a", "competitive", "act")?.acs).toEqual({ position: 1, rankedCount: 3, isBest: true })
-    expect(getProfileStandings(db, NOW, "b", "competitive", "act")?.acs?.position).toBe(1)
+    expect(getProfileStandings(db, getActiveTrackedPuuids(db), NOW, "a", "competitive", "act")?.acs).toEqual({ position: 1, rankedCount: 3, isBest: true })
+    expect(getProfileStandings(db, getActiveTrackedPuuids(db), NOW, "b", "competitive", "act")?.acs?.position).toBe(1)
   })
   it("has no Performance Score standing when nobody has one", () => {
-    expect(getProfileStandings(db, NOW, "a", "competitive", "act")?.performanceScore).toBeNull()
+    expect(getProfileStandings(db, getActiveTrackedPuuids(db), NOW, "a", "competitive", "act")?.performanceScore).toBeNull()
   })
 })
