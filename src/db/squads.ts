@@ -41,6 +41,8 @@ export function getLinkedPlayer(db: Db, squadId: number, userId: string): string
  * player. A no-op once no unowned Squad is left; one transaction. Returns whether it claimed.
  */
 export function claimUnownedSquad(db: Db, userId: string, now: number = Date.now()): boolean {
+  // Cheap read first: no write lock on the common path. The transaction re-checks, so a concurrent claim stays race-safe.
+  if (!db.select({ id: squads.id }).from(squads).where(isNull(squads.ownerUserId)).limit(1).get()) return false
   return db.transaction((transaction) => {
     const unowned = transaction.select({ id: squads.id }).from(squads).where(isNull(squads.ownerUserId)).orderBy(asc(squads.id)).get()
     if (!unowned) return false
@@ -52,4 +54,9 @@ export function claimUnownedSquad(db: Db, userId: string, now: number = Date.now
       .onConflictDoUpdate({ target: [squadMembers.squadId, squadMembers.userId], set: { role: "owner", linkedPuuid: legacyAdmin?.puuid ?? null } }).run()
     return true
   }, { behavior: "immediate" })
+}
+
+/** Claims the unowned Squad only when the User's email is the Operator's (case-insensitive). */
+export function claimUnownedSquadIfOperator(db: Db, user: { id: string; email: string }, operatorEmail: string): boolean {
+  return user.email.toLowerCase() === operatorEmail.toLowerCase() && claimUnownedSquad(db, user.id)
 }

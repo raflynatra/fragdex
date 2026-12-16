@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
 import { players, squadMembers, squadPlayers, squads, users } from "./schema"
-import { claimUnownedSquad, getLinkedPlayer, getSquadAccess, getSquadTrackedPuuids, listUserSquads } from "./squads"
+import { claimUnownedSquad, claimUnownedSquadIfOperator, getLinkedPlayer, getSquadAccess, getSquadTrackedPuuids, listUserSquads } from "./squads"
 
 const NOW = Date.parse("2026-11-20T12:00:00Z")
 
@@ -85,5 +85,22 @@ describe("Operator claim", () => {
     db.update(players).set({ isAdmin: false }).run()
     claimUnownedSquad(db, "operator", NOW)
     expect(getLinkedPlayer(db, 1, "operator")).toBeNull()
+  })
+
+  it("claims for the Operator email in a different case, never for anyone else", () => {
+    const db = seedUnowned()
+    expect(claimUnownedSquadIfOperator(db, { id: "outsider", email: "other@example.test" }, "OP@example.test")).toBe(false)
+    expect(db.select().from(squads).get()?.ownerUserId).toBeNull()
+    expect(claimUnownedSquadIfOperator(db, { id: "operator", email: "op@Example.test" }, "OP@example.test")).toBe(true)
+    expect(db.select().from(squads).get()?.ownerUserId).toBe("operator")
+  })
+
+  it("starts no write transaction once nothing is unowned", () => {
+    const db = seedUnowned()
+    const transaction = vi.spyOn(db, "transaction")
+    expect(claimUnownedSquad(db, "operator", NOW)).toBe(true)
+    expect(transaction).toHaveBeenCalledTimes(1)
+    expect(claimUnownedSquad(db, "operator", NOW)).toBe(false)
+    expect(transaction).toHaveBeenCalledTimes(1)
   })
 })
