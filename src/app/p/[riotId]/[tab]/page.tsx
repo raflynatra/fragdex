@@ -3,6 +3,7 @@ import { connection } from "next/server"
 import { EmptyBox } from "@/components/layout/state-box"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
+import { getActiveTrackedPuuids } from "@/db/tracked-players"
 import { getDirectory } from "@/db/directory"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getProfileHeroData, lookupProfile } from "@/db/profile"
@@ -42,12 +43,13 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   if (!isProfileTab(tab)) notFound()
   await connection() // request-time read: no build-time DB dependence
   const { sqlite, db } = openDatabase()
+  const trackedPuuids = getActiveTrackedPuuids(db)
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
   const query = carryParams("", carriedParams)
 
-  const lookup = lookupProfile(db, riotIdSegment)
+  const lookup = lookupProfile(db, trackedPuuids, riotIdSegment)
   if (lookup.kind !== "found") {
     sqlite.close()
     if (lookup.kind === "redirect") redirect(`${profileHref(lookup.riotId)}/${tab}${query}`)
@@ -57,19 +59,19 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
   const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
   const actSeasonIds = getActSeasonIds(db, queueId)
   const seasonId = resolveAct(rawAct, actSeasonIds)
-  const directory = getDirectory(db, currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null)
+  const directory = getDirectory(db, trackedPuuids, currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null)
   const entry = directory.find((candidate) => candidate.puuid === lookup.puuid)!
-  const heroData = getProfileHeroData(db, lookup.puuid, queueId, seasonId)
+  const heroData = getProfileHeroData(db, trackedPuuids, lookup.puuid, queueId, seasonId)
   const overviewStats = tab === "overview" && entry.matchCount > 0 ? getProfileOverviewStats(db, lookup.puuid, queueId, seasonId) : null
-  const standings = overviewStats ? getProfileStandings(db, currentTimeMs(), lookup.puuid, queueId, seasonId) : null
+  const standings = overviewStats ? getProfileStandings(db, trackedPuuids, currentTimeMs(), lookup.puuid, queueId, seasonId) : null
   const roundImpact = overviewStats ? getRoundImpactStats(db, lookup.puuid, queueId, seasonId) : null
   const actProgress = entry.matchCount > 0 ? deriveActProgress(getActProgressMatches(db, lookup.puuid, queueId, seasonId)) : []
   const maps = tab === "overview" || tab === "maps" ? getProfileMaps(db, lookup.puuid, queueId, seasonId) : []
   const agents = tab === "overview" || tab === "agents" ? getProfileAgents(db, lookup.puuid, queueId, seasonId) : []
   const selectedMap = maps.find((candidate) => candidate.mapId === rawMap) ?? maps[0]
-  const mapDetail = tab === "maps" && selectedMap ? getProfileMapDetail(db, lookup.puuid, queueId, seasonId, selectedMap.mapId) : null
+  const mapDetail = tab === "maps" && selectedMap ? getProfileMapDetail(db, trackedPuuids, lookup.puuid, queueId, seasonId, selectedMap.mapId) : null
   const matchRows: MatchRowView[] = tab === "overview" || tab === "matches" || mapDetail
-    ? getProfileMatches(db, lookup.puuid, queueId, seasonId, tab === "matches" ? undefined : 5, mapDetail ? selectedMap!.mapId : undefined).map((match) => {
+    ? getProfileMatches(db, trackedPuuids, lookup.puuid, queueId, seasonId, tab === "matches" ? undefined : 5, mapDetail ? selectedMap!.mapId : undefined).map((match) => {
         const matchMap = match.mapId ? getContent(db, "map", match.mapId) : null
         const agent = match.agentId ? getContent(db, "agent", match.agentId) : null
         const partyIcons = match.partyTeammates.map((teammate) => {
@@ -87,7 +89,7 @@ export default async function ProfileTabPage(props: PageProps<"/p/[riotId]/[tab]
     }),
   }
   const weapons = tab === "weapons" ? getProfileWeapons(db, lookup.puuid, queueId, seasonId) : []
-  const { teammates, stacks } = getProfileTeammates(db, lookup.puuid, queueId, seasonId)
+  const { teammates, stacks } = getProfileTeammates(db, trackedPuuids, lookup.puuid, queueId, seasonId)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 
   const mainAgentId = getMainAgentIds(db, seasonId, queueId).get(lookup.puuid)

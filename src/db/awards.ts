@@ -58,8 +58,8 @@ export function rankAward(key: AwardKey, candidates: (AwardPlayer & { value: num
  * Only players with 10+ counted Matches compete. Count Awards (Opener, Clutch Master, Climber) need a value above 0.
  * Climber sums tracked RR only (Matches with an `mmr_history` rrChange): "since tracking began" (C-7).
  */
-export function getAwards(db: Db, nowMs: number, queueId: string, seasonId: string | "all" | null): Awards {
-  const cards = getTrackedPlayerCards(db, queueId, seasonId)
+export function getAwards(db: Db, trackedPuuids: string[], nowMs: number, queueId: string, seasonId: string | "all" | null): Awards {
+  const cards = getTrackedPlayerCards(db, trackedPuuids, queueId, seasonId)
   const winPercents = getWinPercents(db, cards.map((card) => card.puuid), queueId, seasonId)
   const entries = cards.map((card) => ({ ...card, winPercent: winPercents.get(card.puuid) ?? null }))
   const ranked = entries.filter((entry) => !isUnderRankThreshold(entry.matchCount))

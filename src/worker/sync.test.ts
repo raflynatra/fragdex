@@ -1,3 +1,4 @@
+import { getActiveTrackedPuuids } from "@/db/tracked-players"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { eq } from "drizzle-orm"
@@ -154,9 +155,9 @@ describe("Sync with recorded Matches", () => {
 
     // Hand-computed from the raw JSON: score 2691 / 18 rounds = 149.5; kills 8 / deaths 14.
     expect(trackedPlayer.stats).toMatchObject({ score: 2691, kills: 8, deaths: 14 })
-    const [card] = getTrackedPlayerCards(db)
+    const [card] = getTrackedPlayerCards(db, getActiveTrackedPuuids(db))
     expect(card).toMatchObject({ riotId: "Player1#1001", acs: 149.5, kd: 8 / 14, matchCount: 1 })
-    expect(getTrackedPlayerCards(db, "unrated")[0]).toMatchObject({ acs: null, kd: null, matchCount: 0 })
+    expect(getTrackedPlayerCards(db, getActiveTrackedPuuids(db), "unrated")[0]).toMatchObject({ acs: null, kd: null, matchCount: 0 })
   })
 
   it("keeps paging while a full page has unknown Matches and stops at a page of known ones", async () => {

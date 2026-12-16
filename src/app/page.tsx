@@ -6,6 +6,7 @@ import { Highlights } from "./highlights"
 import { RecentMatches } from "./recent-matches"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
+import { getActiveTrackedPuuids } from "@/db/tracked-players"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { getDirectory } from "@/db/directory"
@@ -38,12 +39,13 @@ async function TrackedPlayerCards({ searchParams }: { searchParams: Promise<Reco
   await connection() // request-time read: no build-time DB dependence
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
+  const trackedPuuids = getActiveTrackedPuuids(db)
   const playedModes = getPlayedModes(db)
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
   const modeLabel = playedModes.find((mode) => mode.value === queueId)?.label ?? queueId
   const actSeasonIds = getActSeasonIds(db, queueId)
   const seasonId = resolveAct(rawAct, actSeasonIds)
-  const entries = getDirectory(db, nowMs, queueId, seasonId, actSeasonIds[0] ?? null)
+  const entries = getDirectory(db, trackedPuuids, nowMs, queueId, seasonId, actSeasonIds[0] ?? null)
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
