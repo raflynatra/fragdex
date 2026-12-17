@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm"
-import { squadMembers, squads, users } from "@/db/schema"
+import { players, squadMembers, squadPlayers, squads, users } from "@/db/schema"
 import { E2E_AUTH_ENV } from "./auth-env"
 import { seedSignedInUser } from "./auth-session"
 import { expect, signedInCookie, test } from "./fixtures"
@@ -177,4 +177,66 @@ test("deleting a Squad needs its exact name, lands on / and the Squad is gone", 
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole("link", { name: /Delete Me/ })).toHaveCount(0)
   expect(readDatabase((db) => db.select().from(squadMembers).where(eq(squadMembers.userId, "user-e2e-delete-owner")).all())).toEqual([])
+})
+
+// Two Squads for one User; each tracks its own player, so a Linked Player is visible on that Squad's Home only.
+function seedAccountUser(token: string, roles: ["owner" | "member", "owner" | "member"]) {
+  readDatabase((db) => {
+    const userId = seedSignedInUser(db, { token, email: `${token}@example.test`, name: "Account User" })
+    const otherOwnerId = seedSignedInUser(db, { token: `${token}-other`, email: `${token}-other@example.test`, name: "Other Owner" })
+    const now = Date.now()
+    ;(["a", "b"] as const).forEach((suffix, index) => {
+      const puuid = `puuid-${token}-${suffix}`
+      db.insert(players).values({ puuid, riotId: `Linkable${suffix.toUpperCase()}#${token.length}${suffix}`, region: "eu" }).run()
+      const ownerUserId = roles[index] === "owner" ? userId : otherOwnerId
+      const [squad] = db.insert(squads).values({ name: `Account ${suffix.toUpperCase()}`, slug: `${token}-${suffix}`, ownerUserId, createdAt: now }).returning({ id: squads.id }).all()
+      db.insert(squadMembers).values({ squadId: squad.id, userId: ownerUserId, role: "owner", joinedAt: now + index })
+        .run()
+      if (roles[index] === "member") db.insert(squadMembers).values({ squadId: squad.id, userId, role: "member", joinedAt: now + index }).run()
+      db.insert(squadPlayers).values({ squadId: squad.id, puuid, status: "active", addedAt: now }).run()
+    })
+  })
+}
+
+test("a Linked Player set on /account features them on that Squad's Home only, and the menu switches Squads", async ({ page, context }) => {
+  seedAccountUser("e2e-acct-link", ["member", "member"])
+  await signInAs(context, "e2e-acct-link")
+  await page.goto("/account")
+  const rowA = page.getByRole("listitem").filter({ hasText: "Account A" })
+  // Retry: the select is inert until the page hydrates.
+  await expect(async () => {
+    await rowA.getByLabel("Linked Player").selectOption({ label: `LinkableA#${"e2e-acct-link".length}a` })
+    await expect(rowA.getByText("Saved")).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  // Seeded players have no Matches, so Home lists no cards; the Squad chrome (avatar menu) shows the Linked Player instead.
+  await page.goto("/s/e2e-acct-link-a")
+  await openAccountMenu(page)
+  await expect(page.getByText(`LinkableA#${"e2e-acct-link".length}a`)).toBeVisible()
+  await page.goto("/s/e2e-acct-link-b")
+  await openAccountMenu(page)
+  await expect(page.getByText("No Linked Player yet")).toBeVisible()
+  await expect(page.getByRole("link", { name: "Account B" })).toHaveAttribute("aria-current", "page")
+  await page.getByRole("link", { name: "Account A" }).click()
+  await expect(page).toHaveURL(/\/s\/e2e-acct-link-a$/)
+})
+
+test("a Member leaves a Squad and it disappears from the list and the switcher; the Owner is blocked", async ({ page, context }) => {
+  seedAccountUser("e2e-acct-leave", ["owner", "member"])
+  await signInAs(context, "e2e-acct-leave")
+  await page.goto("/account")
+  const ownerRow = page.getByRole("listitem").filter({ hasText: "Account A" })
+  await expect(async () => {
+    await ownerRow.getByRole("button", { name: "Leave Account A" }).click()
+    await expect(ownerRow.getByRole("button", { name: "Confirm leave Account A" })).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await ownerRow.getByRole("button", { name: "Confirm leave Account A" }).click()
+  await expect(ownerRow.getByRole("alert")).toHaveText("Transfer ownership or delete the Squad before leaving it")
+
+  const memberRow = page.getByRole("listitem").filter({ hasText: "Account B" })
+  await memberRow.getByRole("button", { name: "Leave Account B" }).click()
+  await memberRow.getByRole("button", { name: "Confirm leave Account B" }).click()
+  await expect(page.getByRole("link", { name: "Account B" })).toHaveCount(0)
+  expect(readDatabase((db) => db.select().from(squadMembers).where(eq(squadMembers.userId, "user-e2e-acct-leave")).all())).toHaveLength(1)
+  await openAccountMenu(page)
+  await expect(page.getByRole("link", { name: "Account B" })).toHaveCount(0)
 })
