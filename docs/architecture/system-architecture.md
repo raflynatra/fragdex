@@ -1,5 +1,7 @@
 # System architecture
 
+> **Partly superseded (ADR-006, ADR-007):** Fragdex now runs on a VPS with sign-in, and `tracked-players.json` is no longer read (#166). Each Squad manages its Tracked Players and its own encrypted API Key in Settings. The diagram and the `config` row below describe v1.
+
 Two processes on the Admin's PC share one SQLite file: a Next.js web app that only reads it (plus one job insert), and a worker that alone calls the internet and writes Match data. Decisions: `docs/architecture/adr/` (001–004). Risks and validation: `docs/implementation/reviews/architecture-validation.md`.
 
 ## Components

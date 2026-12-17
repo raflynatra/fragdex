@@ -7,7 +7,7 @@ Where the docs leave something unspecified, the step says "Not specified; note w
 ## 0. Prerequisites
 
 - [ ] Node.js 22 or newer: `node --version`.
-- [ ] `npm install` done, and `.env.local` in the repo root contains `HENRIKDEV_API_KEY=<your key>` (see [README](../README.md#setup)).
+- [ ] `npm install` done, `.env.local` has `KEY_ENCRYPTION_SECRET` (see [README](../README.md#setup)), and your HenrikDev API Key is saved and shows "Valid" in the Squad's Settings (API Key section). `HENRIKDEV_API_KEY` is only read once, by the migration (ADR-007).
 - [ ] No file to edit: you add the players in the app in section 1 (**Manage players**, see the README). Plan at least 2 players, ideally one pair that has played together (needed for shared Matches and Squad). The first one you add becomes the admin.
 - [ ] Use a throwaway database and status file so your real data is untouched. Set these in the shell you start the app from (a shell value wins over `.env.local`; make sure `.env.local` does not set the same variables):
   - bash: `export FRAGDEX_DB_PATH=data/smoke.db FRAGDEX_CONFIG_STATUS_PATH=data/smoke-config-status.json`
@@ -51,7 +51,7 @@ You cannot force a 429 on demand. The first Backfill of several players is the l
 - [ ] During the first Sync/Backfill, the worker may pause on its own (it spaces requests to at most 30 per 60 s and honours `x-ratelimit-remaining`/`x-ratelimit-reset`). Expected: pauses, not errors; the chip keeps its job `running` and resumes.
 - [ ] On an actual 429 the client waits (`retry-after`, else `x-ratelimit-reset`, else 60 s) and retries, up to 3 times. It logs nothing while waiting. Not specified; note what you see (a long pause with no log is expected).
 - [ ] If it still gets 429 after 3 retries, the job ends `failed` with an error like `HenrikDev upstream unavailable (429) for <path>: rate limited after retries`, and the banner shows `Sync failed: ...` or `Backfill failed: ...`. Expected recovery: the next 30-minute interval queues a new Sync, and a failed Backfill is queued again and resumes from its cursor. Wait one interval and confirm the banner clears once a job succeeds. (Failed-job banner clearing: Not specified; note what you see.)
-- [ ] Record whether any 429 happened, and whether any other 4xx/5xx appeared (a 401/403 means the key was rejected: banner `HENRIKDEV_API_KEY was rejected...`).
+- [ ] Record whether any 429 happened, and whether any other 4xx/5xx appeared (a 401/403 means the key was rejected: the Owner sees the "API Key rejected" banner and the key shows Invalid in Settings).
 
 ## 4. Unresolvable Riot ID
 

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs"
 import { z } from "zod"
 
 // Format: docs/api/api-contracts.md section 3.1.
@@ -17,21 +16,3 @@ export const trackedPlayersConfigSchema = z
   })
 
 export type TrackedPlayersConfig = z.infer<typeof trackedPlayersConfigSchema>
-
-export function configPath() {
-  return process.env.FRAGDEX_CONFIG_PATH ?? "tracked-players.json"
-}
-
-/** Reads and validates the config file; throws a readable error naming the file for a missing, malformed or invalid file. */
-export function loadTrackedPlayersConfig(filePath: string = configPath()): TrackedPlayersConfig {
-  const hint = "This file is only used for the one-time import on an empty database (path via FRAGDEX_CONFIG_PATH); manage players in the Squad Settings."
-  let rawConfig: unknown
-  try {
-    rawConfig = JSON.parse(readFileSync(filePath, "utf8"))
-  } catch (error) {
-    throw new Error(`Tracked players config "${filePath}" is missing or not valid JSON (${error instanceof Error ? error.message : error}). ${hint}`)
-  }
-  const parsedConfig = trackedPlayersConfigSchema.safeParse(rawConfig)
-  if (!parsedConfig.success) throw new Error(`Tracked players config "${filePath}" is invalid: ${parsedConfig.error.message}. ${hint}`)
-  return parsedConfig.data
-}

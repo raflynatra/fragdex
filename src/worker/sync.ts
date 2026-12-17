@@ -5,13 +5,15 @@ import type { HenrikClient } from "@/lib/henrikdev/client"
 import { enqueuePurgesDue, markRemoved, purgePlayer, REMOVAL_GRACE_MS, runPurgeJob } from "./purge"
 import { HenrikMissingApiKeyError } from "@/lib/henrikdev/errors"
 import { normalizeMatch, refreshRemakeFlag } from "./normalize/normalize"
+import { asKeyPool, withPlayerKey, type KeyPool } from "./key-pool"
 import { runPlayerJob } from "./player-jobs"
+import { enqueueVerifyForCheckingKeys, runVerifyKeyJob } from "./verify-key"
 import { storeRawMatch, type Database } from "./normalize/raw-store"
 
 const PAGE_SIZE = 10
 // Kept at 3: Backfill owns deep history.
 export const MAX_SYNC_PAGES = 3
-export const SYNC_INTERVAL_MS = 30 * 60_000 // A-7
+export const SYNC_INTERVAL_MS = 15 * 60_000 // ADR-007 (was 30 min, A-7)
 export const JOB_POLL_MS = 2_000 // A-7
 
 /**
@@ -167,7 +169,8 @@ async function syncPlayer(db: Database, henrik: HenrikClient, player: typeof pla
 }
 
 /** Runs one claimed sync job over its player (or every active player). Ends done or failed, never left running. */
-export async function runSyncJob(db: Database, henrik: HenrikClient, jobId: number, now: () => number = Date.now) {
+export async function runSyncJob(db: Database, source: HenrikClient | KeyPool, jobId: number, now: () => number = Date.now) {
+  const pool = asKeyPool(source)
   const job = db.select().from(syncJobs).where(eq(syncJobs.id, jobId)).get()!
   const progress = { page: 0, matchesSaved: 0 }
   try {
@@ -177,7 +180,11 @@ export async function runSyncJob(db: Database, henrik: HenrikClient, jobId: numb
     const targets = db.select().from(players)
       .where(job.puuid ? and(eq(players.puuid, job.puuid), eq(players.status, "active")) : eq(players.status, "active")).all()
       .filter((player) => !activeInSquad || activeInSquad.includes(player.puuid))
-    for (const player of targets) await syncPlayer(db, henrik, player, jobId, now, progress)
+    for (const player of targets) {
+      // No valid key covers the player: skipped (their Squads show "paused"); the next Sync tries again.
+      const synced = await withPlayerKey(db, pool, player.puuid, jobId, (client) => syncPlayer(db, client, player, jobId, now, progress))
+      if (!synced) console.warn(`[worker] no valid API Key for ${player.riotId}, skipped`)
+    }
     db.update(syncJobs).set({ status: "done", progress, finishedAt: now() }).where(eq(syncJobs.id, jobId)).run()
   } catch (error) {
     db.update(syncJobs)
@@ -192,7 +199,8 @@ export async function runSyncJob(db: Database, henrik: HenrikClient, jobId: numb
  * re-queues itself; an empty page sets the done time. On error the job fails with the cursor kept.
  * ponytail: cursor is an offset; Matches played mid-Backfill shift pages, but repeats are skipped as known.
  */
-export async function runBackfillJob(db: Database, henrik: HenrikClient, jobId: number, now: () => number = Date.now) {
+export async function runBackfillJob(db: Database, source: HenrikClient | KeyPool, jobId: number, now: () => number = Date.now) {
+  const pool = asKeyPool(source)
   const job = db.select().from(syncJobs).where(eq(syncJobs.id, jobId)).get()!
   const progress = { page: 0, matchesSaved: job.progress?.matchesSaved ?? 0 }
   try {
@@ -205,7 +213,13 @@ export async function runBackfillJob(db: Database, henrik: HenrikClient, jobId: 
     }
     let start = player.backfillCursor ?? 0
     progress.page = start / PAGE_SIZE
-    const { fetchedMatches } = await savePage(db, henrik, player, start, now, progress)
+    const paged = await withPlayerKey(db, pool, player.puuid, jobId, (client) => savePage(db, client, player, start, now, progress))
+    if (!paged) {
+      // No valid key covers the player: end without a done time, so the interval queues the Backfill again once a key works.
+      db.update(syncJobs).set({ status: "done", progress, finishedAt: now() }).where(eq(syncJobs.id, jobId)).run()
+      return
+    }
+    const { fetchedMatches } = paged.value
     if (fetchedMatches.length) {
       // Yield after one page: back to pending (same row, so still one open job) so a pending Sync can run between pages.
       // Terminates: the cursor grows each claim until the API returns an empty page.
@@ -226,31 +240,35 @@ export async function runBackfillJob(db: Database, henrik: HenrikClient, jobId: 
   }
 }
 
-/** Claims a pending job (set running) and runs it: Syncs first, then purges (by kind desc: sync, remove_player, purge, backfill, add_player), oldest first within a kind. Returns false when none is pending. */
-export async function processNextJob(db: Database, henrik: HenrikClient, now: () => number = Date.now) {
+/** Claims a pending job (set running) and runs it: Syncs first, then purges (by kind desc: verify_key, sync, remove_player, purge, backfill, add_player), oldest first within a kind. Returns false when none is pending. */
+export async function processNextJob(db: Database, source: HenrikClient | KeyPool, now: () => number = Date.now) {
+  const henrik = asKeyPool(source)
   const pending = db.select({ id: syncJobs.id, kind: syncJobs.kind }).from(syncJobs)
-    .where(and(inArray(syncJobs.kind, ["sync", "backfill", "purge", "add_player", "remove_player"]), eq(syncJobs.status, "pending"))).orderBy(desc(syncJobs.kind), asc(syncJobs.createdAt), asc(syncJobs.id)).get()
+    .where(and(inArray(syncJobs.kind, ["sync", "backfill", "purge", "add_player", "remove_player", "verify_key"]), eq(syncJobs.status, "pending"))).orderBy(desc(syncJobs.kind), asc(syncJobs.createdAt), asc(syncJobs.id)).get()
   if (!pending) return false
   db.update(syncJobs).set({ status: "running" }).where(eq(syncJobs.id, pending.id)).run()
   if (pending.kind === "purge") runPurgeJob(db, pending.id, now)
+  else if (pending.kind === "verify_key") await runVerifyKeyJob(db, henrik, pending.id, now)
   else if (pending.kind === "add_player" || pending.kind === "remove_player") await runPlayerJob(db, henrik, pending.id, now)
   else await (pending.kind === "backfill" ? runBackfillJob : runSyncJob)(db, henrik, pending.id, now)
   return true
 }
 
 /**
- * Worker loop: polls for jobs every 2 s and queues a Sync at start and every 30 min. Jobs run one at a time.
+ * Worker loop: polls for jobs every 2 s and queues a Sync at start and every 15 min. Jobs run one at a time.
  * Rows left "running" by a crashed worker are failed first so they do not block queuing.
  * A backfill left "running" is reset to pending so it resumes at its saved cursor. Due purges are queued at start and every interval.
  */
-export function startWorkerLoop(db: Database, henrik: HenrikClient, options: { pollMs?: number; intervalMs?: number; now?: () => number; refreshContent?: () => Promise<unknown> } = {}) {
+export function startWorkerLoop(db: Database, source: HenrikClient | KeyPool, options: { pollMs?: number; intervalMs?: number; now?: () => number; refreshContent?: () => Promise<unknown> } = {}) {
+  const henrik = asKeyPool(source)
   const { pollMs = JOB_POLL_MS, intervalMs = SYNC_INTERVAL_MS, now = Date.now, refreshContent } = options
   db.update(syncJobs).set({ status: "failed", error: "worker restarted", finishedAt: now() })
     .where(and(eq(syncJobs.kind, "sync"), eq(syncJobs.status, "running"))).run()
   // Backfill resumes at its cursor; player jobs are idempotent (re-running add/remove converges), so they re-run.
-  db.update(syncJobs).set({ status: "pending" }).where(and(inArray(syncJobs.kind, ["backfill", "add_player", "remove_player"]), eq(syncJobs.status, "running"))).run()
+  db.update(syncJobs).set({ status: "pending" }).where(and(inArray(syncJobs.kind, ["backfill", "add_player", "remove_player", "verify_key"]), eq(syncJobs.status, "running"))).run()
   enqueueSyncIfIdle(db, now)
   enqueuePurgesDue(db, now)
+  enqueueVerifyForCheckingKeys(db, now)
   // Content refresh is a cheap game_version check; a failed fetch keeps the old cache and retries next interval.
   const runContentRefresh = () => void refreshContent?.().catch((error) => console.error("[worker] content refresh error:", error instanceof Error ? error.message : error))
   runContentRefresh()
@@ -269,6 +287,7 @@ export function startWorkerLoop(db: Database, henrik: HenrikClient, options: { p
   const syncTimer = setInterval(() => {
     enqueueSyncIfIdle(db, now)
     enqueuePurgesDue(db, now)
+    enqueueVerifyForCheckingKeys(db, now) // a check cut short by an outage is retried
     runContentRefresh()
     // Retries a failed Backfill without a restart.
     for (const player of db.select({ puuid: players.puuid }).from(players).where(eq(players.status, "active")).all()) enqueueBackfillIfNeeded(db, player.puuid, now)

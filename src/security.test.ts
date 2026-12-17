@@ -61,6 +61,42 @@ describe("no HenrikDev import outside the worker", () => {
   })
 })
 
+// ADR-007: the key-encryption secret and any decrypted API Key are server-only. Only the crypto module reads the secret.
+describe("no key-encryption secret or decrypted API Key in the client bundle", () => {
+  const isClientModule = (filePath: string) => /^\s*["']use client["']/.test(readFileSync(filePath, "utf8"))
+
+  it("KEY_ENCRYPTION_SECRET is never referenced from a use-client module or a NEXT_PUBLIC_ variable", () => {
+    const offenders = sourcePaths
+      .filter((filePath) => (isClientModule(filePath) && readFileSync(filePath, "utf8").includes("KEY_ENCRYPTION_SECRET")) || /NEXT_PUBLIC_\w*(ENCRYPTION|KEY_SECRET)/i.test(readFileSync(filePath, "utf8")))
+      .map(toSrcRelativePath)
+    expect(offenders).toEqual([])
+  })
+
+  it("the decrypt function and the key tables are never imported by a use-client module", () => {
+    const offenders = sourcePaths
+      .filter(isClientModule)
+      .filter((filePath) => /api-key-crypto|decryptApiKey|squadApiKeys|squad-api-keys/.test(readFileSync(filePath, "utf8")))
+      .map(toSrcRelativePath)
+    expect(offenders).toEqual([])
+  })
+
+  it("KEY_ENCRYPTION_SECRET is read only by the crypto module", () => {
+    const readers = sourcePaths.filter((filePath) => !isTestFile(filePath)).filter((filePath) => readFileSync(filePath, "utf8").includes("KEY_ENCRYPTION_SECRET")).map(toSrcRelativePath)
+    expect(readers).toEqual(["lib/api-key-crypto.ts"])
+  })
+
+  it("decryption happens only in the crypto module and the worker", () => {
+    const decrypters = sourcePaths.filter((filePath) => !isTestFile(filePath)).filter((filePath) => readFileSync(filePath, "utf8").includes("decryptApiKey")).map(toSrcRelativePath)
+    expect(decrypters).toEqual(["lib/api-key-crypto.ts", "worker/key-pool.ts"])
+  })
+
+  it("is absent from .next/static when a build output exists", () => {
+    if (!existsSync(NEXT_STATIC_DIR)) return
+    const leakingBundles = listFiles(NEXT_STATIC_DIR).filter((filePath) => /\.(js|html|json|map)$/.test(filePath)).filter((filePath) => readFileSync(filePath, "utf8").includes("KEY_ENCRYPTION_SECRET"))
+    expect(leakingBundles).toEqual([])
+  })
+})
+
 // ADR-006: the session secret and the OAuth client secrets are server-only.
 const AUTH_SECRET_ENV_VARS = ["SESSION_SECRET", "DISCORD_CLIENT_SECRET", "GOOGLE_CLIENT_SECRET"]
 

@@ -1,22 +1,14 @@
 import { getActiveTrackedPuuids } from "@/db/tracked-players"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import path from "node:path"
 import { eq } from "drizzle-orm"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { matches, matchPlayers, mmrHistory, playerAliases, players, rawMatches, syncJobs } from "@/db/schema"
 import { getTrackedPlayerCards } from "@/db/stats"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { enqueuePurgesDue, purgePlayer, REMOVAL_GRACE_MS } from "./purge"
-import { reconcileConfig } from "./reconcile"
 import { enqueueBackfillIfNeeded, processNextJob, registerConfigPlayers, runSyncJob } from "./sync"
 
 const HOUR_MS = 60 * 60_000
-const temporaryDirectories: string[] = []
-afterEach(() => {
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true })
-})
 
 function setup(puuidsByName: Record<string, string> = { ana: "puuid-ana", bob: "puuid-bob" }) {
   const { db, sqlite } = openDatabase(":memory:")
@@ -121,19 +113,6 @@ describe("Removal", () => {
     expect(db.select().from(players).all().map((player) => player.status)).toEqual(["active", "active"])
   })
 
-  it("an invalid or missing config file never marks or purges anyone", async () => {
-    const { db, henrik } = await registeredPair()
-    db.update(players).set({ status: "removed", removedAt: 0 }).where(eq(players.puuid, "puuid-bob")).run()
-    const directory = mkdtempSync(path.join(tmpdir(), "fragdex-purge-"))
-    temporaryDirectories.push(directory)
-    const filePath = path.join(directory, "tracked-players.json")
-    for (const fileContent of [null, "{ not json", JSON.stringify({ admin: "x#1", players: [] })]) {
-      if (fileContent !== null) writeFileSync(filePath, fileContent)
-      expect(await reconcileConfig(db, henrik, filePath, () => 10 * REMOVAL_GRACE_MS)).toBe(false)
-      expect(db.select().from(players).all().map((player) => player.status)).toEqual(["active", "removed"]) // unchanged
-      expect(db.select().from(syncJobs).where(eq(syncJobs.kind, "purge")).all()).toHaveLength(0)
-    }
-  })
 })
 
 describe("Purge", () => {

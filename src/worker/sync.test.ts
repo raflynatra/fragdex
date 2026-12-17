@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { eq } from "drizzle-orm"
 import { describe, expect, it, vi } from "vitest"
-import { loadTrackedPlayersConfig, trackedPlayersConfigSchema } from "@/config/tracked-players"
+import { trackedPlayersConfigSchema } from "@/config/tracked-players"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { getTrackedPlayerCards } from "@/db/stats"
 import { matches, mmrHistory, players, rawMatches, squadPlayers, squads, syncJobs } from "@/db/schema"
@@ -311,10 +311,6 @@ describe("config", () => {
     expect(trackedPlayersConfigSchema.safeParse({ ...valid, players: [{ riotId: "a1", region: "ap" }] }).success).toBe(false)
     expect(trackedPlayersConfigSchema.safeParse({ ...valid, players: [{ riotId: "a#1", region: "xx" }] }).success).toBe(false)
     expect(trackedPlayersConfigSchema.safeParse({ ...valid, admin: "b#2" }).success).toBe(false)
-  })
-
-  it("throws on a missing file", () => {
-    expect(() => loadTrackedPlayersConfig("does-not-exist.json")).toThrow(/does-not-exist\.json.*one-time import.*Squad Settings/)
   })
 })
 

@@ -22,9 +22,12 @@ const RECENT_JOB_COUNT = 5
  * purges of its players. Other Squads' jobs never show, so their timing and Riot IDs stay private.
  */
 const jobsOfSquad = (db: Database, squadId: number) =>
-  or(
-    eq(syncJobs.squadId, squadId),
-    and(isNull(syncJobs.squadId), or(eq(syncJobs.kind, "sync"), inArray(syncJobs.puuid, db.select({ puuid: squadPlayers.puuid }).from(squadPlayers).where(eq(squadPlayers.squadId, squadId))))),
+  and(
+    ne(syncJobs.kind, "verify_key"), // key checks are the Owner's business (Settings), not a Member-visible job
+    or(
+      eq(syncJobs.squadId, squadId),
+      and(isNull(syncJobs.squadId), or(eq(syncJobs.kind, "sync"), inArray(syncJobs.puuid, db.select({ puuid: squadPlayers.puuid }).from(squadPlayers).where(eq(squadPlayers.squadId, squadId))))),
+    ),
   )
 
 /** Riot IDs of the config status file that this Squad tried to add (the file is global; other Squads' failed lookups are not shown). */

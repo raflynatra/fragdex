@@ -229,9 +229,10 @@ export const syncJobs = sqliteTable(
   "sync_jobs",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    kind: text("kind", { enum: ["sync", "backfill", "purge", "add_player", "remove_player"] }).notNull(),
+    kind: text("kind", { enum: ["sync", "backfill", "purge", "add_player", "remove_player", "verify_key"] }).notNull(),
     puuid: text("puuid"), // target of remove_player
     squadId: integer("squad_id"), // the Squad of a sync (only its active players), add_player and remove_player; null = a scheduled sync of every active player
+    keySquadId: integer("key_squad_id"), // the Squad whose API Key the job last used (ADR-007: job rows carry the key used); never the key itself
     // add_player: the Riot ID and region to resolve (ADR 005).
     payload: text("payload", { mode: "json" }).$type<{ riotId: string; region: string } | null>(),
     status: text("status", { enum: ["pending", "running", "done", "failed"] })
@@ -338,3 +339,15 @@ export const squadPlayers = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.squadId, table.puuid] }), index("squad_players_puuid_idx").on(table.puuid)],
 )
+
+// One API Key per Squad (ADR-007), AES-256-GCM encrypted under the deployment key secret. Only the worker decrypts; the web app reads last4 and status.
+export const squadApiKeys = sqliteTable("squad_api_keys", {
+  squadId: integer("squad_id").primaryKey().references(() => squads.id, { onDelete: "cascade" }),
+  ciphertext: text("ciphertext").notNull(), // base64
+  iv: text("iv").notNull(), // base64
+  authTag: text("auth_tag").notNull(), // base64
+  last4: text("last4").notNull(),
+  status: text("status", { enum: ["checking", "valid", "invalid"] }).notNull().default("checking"),
+  lastError: text("last_error"),
+  checkedAt: integer("checked_at"),
+})

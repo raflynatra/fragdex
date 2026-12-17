@@ -5,7 +5,7 @@ import {
 import { accountSchema, matchesSchema, mmrHistorySchema } from "./schemas"
 
 // Worker-only (ADR-3): enforced by the no-restricted-imports rule in eslint.config.mjs.
-// The key is read at call time from the environment and never leaves this module.
+// The key is supplied per client at call time (one client per Squad API Key, ADR-007) and never leaves this module.
 
 const DEFAULT_BASE_URL = "https://api.henrikdev.xyz"
 // HENRIKDEV_BASE_URL points the worker at a local stub (e2e harness); unset in normal use.
@@ -22,7 +22,7 @@ export interface HenrikClientOptions {
 }
 
 export function createHenrikClient(options: HenrikClientOptions = {}) {
-  const getApiKey = options.apiKey ?? (() => process.env.HENRIKDEV_API_KEY)
+  const getApiKey = options.apiKey ?? (() => undefined)
   const fetchImpl = options.fetchImpl ?? fetch
   const now = options.now ?? Date.now
   const sleep = options.sleep ?? ((milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)))
@@ -76,7 +76,7 @@ export function createHenrikClient(options: HenrikClientOptions = {}) {
         blockedUntil = Math.max(blockedUntil, now() + waitSeconds * 1000)
         continue
       }
-      if (response.status === 401 || response.status === 403) throw new HenrikMissingApiKeyError("HENRIKDEV_API_KEY was rejected. Check it in .env.local and restart the worker.")
+      if (response.status === 401 || response.status === 403) throw new HenrikMissingApiKeyError(`HenrikDev rejected the API Key (HTTP ${response.status})`)
       if (response.status === 404) throw new HenrikNotFoundError(path)
       if (!response.ok) throw new HenrikUpstreamDownError(path, response.status, response.statusText)
       try {
@@ -106,6 +106,8 @@ export function createHenrikClient(options: HenrikClientOptions = {}) {
 
   const segment = encodeURIComponent
   return {
+    /** Requests sent in the current 60 s window: the load the key pool balances on. */
+    requestsInWindow: () => sentTimestamps.filter((sentAt) => now() - sentAt < WINDOW_MS).length,
     getAccount: async (name: string, tag: string) =>
       (await fetchParsed("account v1", `/valorant/v1/account/${segment(name)}/${segment(tag)}`, accountSchema)).data,
     getMatches: async (region: string, puuid: string, { size = 10, start = 0 } = {}) =>

@@ -57,6 +57,13 @@
       "when": 1797475582436,
       "tag": "0007_drop_set_admin_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797494880712,
+      "tag": "0008_squad_api_keys",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { writeConfigStatus } from "@/config/config-status"
 import { regionSchema, riotIdSchema } from "@/config/tracked-players"
 import { playerAliases, players, squadPlayers, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
+import { asKeyPool, type KeyPool } from "./key-pool"
 import type { Database } from "./normalize/raw-store"
 import { configStatus } from "./reconcile"
 import { refreshPlayerTracking } from "./squad-tracking"
@@ -18,8 +19,8 @@ function setUnresolved(riotId: string, unresolved: boolean, now: () => number) {
   writeConfigStatus(configStatus)
 }
 
-/** Adds the player to the Squad (restoring a removed row). A player already tracked by any Squad is reused as is: no lookup, no new Backfill. */
-async function addPlayer(db: Database, henrik: HenrikClient, squadId: number, riotId: string, region: string, now: () => number) {
+/** Adds the player to the Squad (restoring a removed row). A player already tracked by any Squad is reused as is: no lookup, no new Backfill. A new one is resolved with the requesting Squad's own key. Returns the Squad whose key was used, or null. */
+async function addPlayer(db: Database, pool: KeyPool, squadId: number, riotId: string, region: string, now: () => number) {
   const trackedPlayer = db.select({ puuid: players.puuid }).from(playerAliases)
     .innerJoin(players, eq(players.puuid, playerAliases.puuid))
     .where(and(eq(playerAliases.riotId, riotId.toLowerCase()), eq(players.status, "active"))).get()
@@ -30,15 +31,20 @@ async function addPlayer(db: Database, henrik: HenrikClient, squadId: number, ri
     refreshPlayerTracking(db, puuid)
   }
   let puuid: string | null
+  let keySquadId: number | null = null
   if (trackedPlayer) {
     puuid = trackedPlayer.puuid
     db.transaction(() => joinSquad(trackedPlayer.puuid))
   } else {
-    puuid = await registerPlayer(db, henrik, { riotId, region, onRegistered: joinSquad }, now)
+    const keyed = pool.forSquad(squadId)
+    if (!keyed) throw new Error("this Squad has no valid API Key")
+    keySquadId = keyed.squadId
+    puuid = await registerPlayer(db, keyed.client, { riotId, region, onRegistered: joinSquad }, now)
   }
   setUnresolved(riotId, puuid === null, now)
   if (puuid === null) throw new Error(`could not find ${riotId}`)
   enqueueBackfillIfNeeded(db, puuid, now) // a no-op for a player whose Backfill is done or already queued
+  return keySquadId
 }
 
 /** Removes the player from this Squad only; syncing stops, and the purge clock starts, only when no Squad is left tracking them. */
@@ -52,21 +58,22 @@ function removePlayer(db: Database, squadId: number, puuid: string, now: () => n
 }
 
 /** Runs one claimed add_player / remove_player job. Ends done or failed; a failure changes nothing. */
-export async function runPlayerJob(db: Database, henrik: HenrikClient, jobId: number, now: () => number = Date.now) {
+export async function runPlayerJob(db: Database, source: HenrikClient | KeyPool, jobId: number, now: () => number = Date.now) {
   const job = db.select().from(syncJobs).where(eq(syncJobs.id, jobId)).get()!
   try {
     if (job.squadId == null) throw new Error(`${job.kind} job has no Squad`)
+    let keySquadId: number | null = null
     if (job.kind === "add_player") {
       const riotId = riotIdSchema.safeParse(job.payload?.riotId)
       const region = regionSchema.safeParse(job.payload?.region)
       if (!riotId.success) throw new Error("add_player job has an invalid Riot ID (expected Name#Tag)")
       if (!region.success) throw new Error("add_player job has an invalid region")
-      await addPlayer(db, henrik, job.squadId, riotId.data, region.data, now)
+      keySquadId = await addPlayer(db, asKeyPool(source), job.squadId, riotId.data, region.data, now)
     } else {
       if (!job.puuid) throw new Error(`${job.kind} job has no puuid`)
       removePlayer(db, job.squadId, job.puuid, now)
     }
-    db.update(syncJobs).set({ status: "done", finishedAt: now() }).where(eq(syncJobs.id, jobId)).run()
+    db.update(syncJobs).set({ status: "done", keySquadId, finishedAt: now() }).where(eq(syncJobs.id, jobId)).run()
   } catch (error) {
     db.update(syncJobs).set({ status: "failed", error: error instanceof Error ? error.message : String(error), finishedAt: now() }).where(eq(syncJobs.id, jobId)).run()
   }

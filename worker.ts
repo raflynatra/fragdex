@@ -3,12 +3,13 @@ import { refreshContentIfStale } from "@/content/cache"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { backfillCustomFlag } from "@/worker/normalize/normalize"
 import { backfillMatchPlayerFacts } from "@/worker/normalize/match-player-facts"
-import { createHenrikClient } from "@/lib/henrikdev/client"
-import { importTrackedPlayersIfEmpty } from "@/worker/reconcile"
-import { migrateLegacyPlayersIntoSquad } from "@/worker/squad-migration"
-import { startWorkerLoop, SYNC_INTERVAL_MS } from "@/worker/sync"
+import { readKeyEncryptionSecret } from "@/lib/api-key-crypto"
+import { createKeyPool } from "@/worker/key-pool"
+import { migrateEnvApiKeyIntoFirstSquad, migrateLegacyPlayersIntoSquad } from "@/worker/squad-migration"
+import { startWorkerLoop } from "@/worker/sync"
 
 async function main() {
+  const secret = readKeyEncryptionSecret() // refuses to start, naming the variable (ADR-007)
   const { db } = openDatabase()
   migrateDatabase(db)
   const backfilled = backfillMatchPlayerFacts(db)
@@ -16,13 +17,10 @@ async function main() {
   const flaggedCustom = backfillCustomFlag(db)
   if (flaggedCustom) console.log(`[worker] flagged ${flaggedCustom} custom Matches as Excluded`)
   if (migrateLegacyPlayersIntoSquad(db)) console.log('[worker] migrated the existing players into the Squad "Squad"')
-  const henrik = createHenrikClient()
-  // ADR 005: the database owns the list; the file is imported once into an empty database, never watched.
-  if (!(await importTrackedPlayersIfEmpty(db, henrik))) {
-    const retryTimer = setInterval(() => void importTrackedPlayersIfEmpty(db, henrik).then((done) => done && clearInterval(retryTimer)), SYNC_INTERVAL_MS)
-  }
-  startWorkerLoop(db, henrik, { refreshContent: () => refreshContentIfStale(db) })
-  console.log("[worker] running: Sync at start, every 30 min and on queued jobs")
+  // ADR-007: the legacy env key becomes the first Squad's encrypted key once; nothing reads it after that. The player list lives only in the database.
+  if (migrateEnvApiKeyIntoFirstSquad(db, process.env.HENRIKDEV_API_KEY, secret)) console.log("[worker] stored the legacy API Key as the first Squad's key")
+  startWorkerLoop(db, createKeyPool(db, { secret }), { refreshContent: () => refreshContentIfStale(db) })
+  console.log("[worker] running: Sync at start, every 15 min and on queued jobs")
 }
 
 main().catch((error) => {
