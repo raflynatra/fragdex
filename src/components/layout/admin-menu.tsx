@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { carryParams, profileHref } from "@/lib/act-filter"
 
 export type AdminMenuData = { riotId: string }
-export type SquadAccess = { isCreator: boolean; squadCount: number }
+export type SquadAccess = { isCreator: boolean; squads: { slug: string; name: string }[] }
 export type SignedInUser = { name: string; email: string; avatar: string | null }
 
 const authClient = createAuthClient()
@@ -68,10 +68,19 @@ function AccountMenuPopover({ admin, squadSlug, isOwner, user, isOperator, squad
           )}
         </nav>}
         <div className="flex flex-col border-t border-border pt-1">
-          {squadAccess.squadCount > 1 && (
-            <Link href="/" className={itemClassName} onClick={() => setIsOpen(false)}>
-              Your Squads
-            </Link>
+          <Link href="/account" className={itemClassName} onClick={() => setIsOpen(false)}>
+            Account
+          </Link>
+          {squadAccess.squads.length > 1 && (
+            <nav aria-label="Switch Squad" className="flex flex-col">
+              <span className="px-2 pt-1 text-xs text-muted-foreground">Squads</span>
+              {squadAccess.squads.map((userSquad) => (
+                <Link key={userSquad.slug} href={`/s/${userSquad.slug}`} aria-current={userSquad.slug === squadSlug ? "page" : undefined}
+                  className={`${itemClassName} truncate aria-[current=page]:font-semibold aria-[current=page]:text-primary`} onClick={() => setIsOpen(false)}>
+                  {userSquad.name}
+                </Link>
+              ))}
+            </nav>
           )}
           {squadAccess.isCreator && (
             <Link href="/?create=1" className={itemClassName} onClick={() => setIsOpen(false)}>

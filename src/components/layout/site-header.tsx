@@ -25,12 +25,12 @@ function AccountPlaceholder() {
   )
 }
 
-/** What the account menu offers: Create a Squad for Creators, Your Squads for Users in several. Fresh row: the Creator flag changes under a live session. */
+/** What the account menu offers: Create a Squad for Creators, the Squad switcher for Users in several. Fresh row: the Creator flag changes under a live session. */
 function readSquadAccess(userId: string): SquadAccess {
   const { sqlite, db } = openDatabase()
   try {
     const userRow = getUser(db, userId)
-    return { isCreator: userRow !== null && canCreateSquads(userRow, readAuthEnv().OPERATOR_EMAIL), squadCount: listUserSquads(db, userId).length }
+    return { isCreator: userRow !== null && canCreateSquads(userRow, readAuthEnv().OPERATOR_EMAIL), squads: listUserSquads(db, userId).map((userSquad) => ({ slug: userSquad.slug, name: userSquad.name })) }
   } finally {
     sqlite.close()
   }
