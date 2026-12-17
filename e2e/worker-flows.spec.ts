@@ -2,9 +2,9 @@ import { readFileSync, rmSync } from "node:fs"
 import { type Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { eq, inArray, count } from "drizzle-orm"
-import { matches, playerAliases, players, squadMembers, syncJobs } from "@/db/schema"
+import { matches, playerAliases, players, squadApiKeys, squadMembers, syncJobs } from "@/db/schema"
 import {
-  ADMIN_RIOT_ID, CONFIG_STATUS_PATH, createWorkerHarness, FRIEND_RIOT_ID, findJob, findPlayer, queueAddPlayer, queueRemovePlayer, readDatabase,
+  ADMIN_RIOT_ID, CONFIG_STATUS_PATH, REJECTED_API_KEY, createWorkerHarness, FRIEND_RIOT_ID, findJob, findPlayer, queueAddPlayer, queueRemovePlayer, readDatabase,
   RENAMED_ADMIN_RIOT_ID, resetPlayersToSeed, startFakeHenrik, UNKNOWN_RIOT_ID, type FakeHenrik,
 } from "./harness"
 
@@ -292,5 +292,75 @@ test.describe("Tracked Player editor UI", () => {
     await reloadUntil(page, async () => {
       await expect(friendRow(page).getByRole("link", { name: /Player4/ })).toBeVisible({ timeout: 1_000 })
     })
+  })
+})
+
+test.describe("Squad API Key (ADR-007)", () => {
+  const keySection = (page: Page) => page.getByRole("region", { name: "API Key" })
+  const keyStatus = (page: Page) => keySection(page).getByTestId("api-key-status")
+  const noKey = () => readDatabase((db) => db.delete(squadApiKeys).run())
+  const hydratedKeyInput = (page: Page) => page.waitForFunction(() => Object.keys(document.querySelector("#api-key-input") ?? {}).some((key) => key.startsWith("__reactProps")))
+
+  async function saveKey(page: Page, apiKey: string) {
+    await page.goto("/s/squad/settings")
+    await hydratedKeyInput(page)
+    await page.locator("#api-key-input").fill(apiKey)
+    await keySection(page).getByRole("button", { name: /^(Save|Replace)$/ }).click()
+    await expect(page.locator("#api-key-input")).toHaveValue("") // cleared after the save
+  }
+
+  test("save a key: checking, then valid; then a player is added and syncs; the key is never echoed", async ({ page }) => {
+    noKey()
+    await page.goto("/s/squad/settings")
+    await expect(page.getByRole("alert").filter({ hasText: "API Key missing" })).toBeVisible()
+    await hydratedKeyInput(page)
+    await keySection(page).getByRole("button", { name: "Save" }).click()
+    await expect(keySection(page).getByRole("alert")).toHaveText("Enter your API Key.")
+    await keySection(page).getByLabel("HenrikDev API Key").fill("secret-key-abcd")
+    await keySection(page).getByRole("button", { name: "Save" }).click()
+    await expect(keyStatus(page)).toHaveText("Checking…") // the worker is not running yet
+    await expect(keySection(page)).toContainText("••••••••abcd")
+    await expect(page.locator("body")).not.toContainText("secret-key")
+    await expect(keySection(page).getByLabel("Replace API Key")).toHaveValue("")
+
+    startWorker()
+    await expect(keyStatus(page)).toHaveText("Valid", { timeout: 30_000 }) // LiveRefresh picks the finished check up
+    await expect(page.getByRole("alert").filter({ hasText: "API Key missing" })).toHaveCount(0)
+
+    await page.getByLabel("Riot ID").fill(FRIEND_RIOT_ID)
+    await page.getByRole("button", { name: "Add player" }).click()
+    await waitFor("friend created", () => findPlayer(henrik.friendPuuid)?.riotId).toBe(FRIEND_RIOT_ID)
+    await waitFor("friend Backfill done", () => findJob("backfill", henrik.friendPuuid, "done")).toBeTruthy()
+  })
+
+  test("adding a player without a valid key shows the API Key error", async ({ page }) => {
+    noKey()
+    await page.goto("/s/squad/settings")
+    await page.waitForFunction(() => Object.keys(document.querySelector("#riotid") ?? {}).some((key) => key.startsWith("__reactProps")))
+    await page.getByLabel("Riot ID").fill(FRIEND_RIOT_ID)
+    await page.getByRole("button", { name: "Add player" }).click()
+    await expect(page.locator("#riotid-error")).toHaveText("add an API Key first")
+    await expect(page.getByLabel("Riot ID")).toBeFocused()
+  })
+
+  test("a rejected key: invalid with the reason and the Owner banner; a Member sees only 'paused'; Remove asks first", async ({ page }) => {
+    startWorker()
+    await saveKey(page, REJECTED_API_KEY)
+    await expect(keyStatus(page)).toContainText("Invalid", { timeout: 30_000 })
+    await expect(page.getByRole("alert").filter({ hasText: "API Key rejected" }).getByRole("link", { name: "Open Settings" })).toHaveAttribute("href", "/s/squad/settings")
+    await expect(keySection(page)).not.toContainText(REJECTED_API_KEY)
+
+    readDatabase((db) => db.update(squadMembers).set({ role: "member" }).run())
+    await page.goto("/s/squad")
+    await expect(page.getByRole("alert").filter({ hasText: "Syncs paused" })).toBeVisible()
+    await expect(page.getByText("API Key rejected")).toHaveCount(0)
+    readDatabase((db) => db.update(squadMembers).set({ role: "owner" }).run())
+
+    await page.goto("/s/squad/settings")
+    await hydratedKeyInput(page)
+    await keySection(page).getByRole("button", { name: "Remove key" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click()
+    await expect(page.getByRole("alert").filter({ hasText: "API Key missing" })).toBeVisible()
+    expect(readDatabase((db) => db.select().from(squadApiKeys).all())).toHaveLength(0)
   })
 })
