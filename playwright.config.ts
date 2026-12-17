@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test"
-import { E2E_AUTH_ENV } from "./e2e/auth-env"
+import { E2E_AUTH_ENV, E2E_KEY_ENCRYPTION_SECRET } from "./e2e/auth-env"
 
 const port = 3100
 
@@ -25,7 +25,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 120_000,
     // The worker started by e2e/harness.ts writes this same status file; the sync popover reads it.
-    env: { FRAGDEX_DB_PATH: "data/e2e.db", FRAGDEX_CONFIG_STATUS_PATH: "data/e2e-config-status.json", ...E2E_AUTH_ENV },
+    env: { FRAGDEX_DB_PATH: "data/e2e.db", FRAGDEX_CONFIG_STATUS_PATH: "data/e2e-config-status.json", KEY_ENCRYPTION_SECRET: E2E_KEY_ENCRYPTION_SECRET, ...E2E_AUTH_ENV },
   },
 })
 

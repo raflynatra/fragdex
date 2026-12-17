@@ -173,7 +173,7 @@ test.describe("UF-4 player removal and undo", () => {
     const matchCountBefore = readDatabase((db) => db.select({ total: count() }).from(matches).get()!.total)
     expect(matchCountBefore).toBeGreaterThan(0)
 
-    // Purges are queued at worker start and every 30 min, so age removed_at past 24 h and restart the worker instead of waiting.
+    // Purges are queued at worker start and every 15 min, so age removed_at past 24 h and restart the worker instead of waiting.
     await worker().stop()
     readDatabase((db) => db.update(players).set({ removedAt: Date.now() - 25 * ONE_HOUR_MS }).where(eq(players.puuid, henrik.friendPuuid)).run())
     worker().start()

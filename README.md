@@ -9,7 +9,7 @@ Fragdex runs on your own PC and is meant to be reached only from that PC or your
 ## Requirements
 
 - Node.js 22 or newer (`better-sqlite3` requires `>=22`; CI uses 22).
-- A HenrikDev API key, set as `HENRIKDEV_API_KEY` (see the [HenrikDev docs](https://docs.henrikdev.xyz/) for how to get one). Only needed to sync real data, not for the demo database below.
+- A HenrikDev API key per Squad (see the [HenrikDev docs](https://docs.henrikdev.xyz/) for how to get one). The Owner saves it in the Squad Settings; it is stored encrypted. Only needed to sync real data, not for the demo database below.
 
 ## Setup
 
@@ -20,7 +20,7 @@ npm install
 Create `.env.local` in the repo root:
 
 ```bash
-HENRIKDEV_API_KEY=your-key-here
+KEY_ENCRYPTION_SECRET=a-long-random-string # encrypts the Squads' API Keys (e.g. `openssl rand -base64 48`); the web app and the worker share it and the worker refuses to start without it
 ```
 
 The web app also needs the sign-in variables from `.env.example` (session secret, public base URL, Discord and Google OAuth credentials, `OPERATOR_EMAIL`). It refuses to start, naming the missing variable, without them. Register `<PUBLIC_BASE_URL>/api/auth/callback/discord` and `<PUBLIC_BASE_URL>/api/auth/callback/google` as the OAuth redirect URIs.
@@ -30,15 +30,15 @@ Optional environment variables (defaults shown):
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `FRAGDEX_DB_PATH` | `data/fragdex.db` | SQLite database file |
-| `FRAGDEX_CONFIG_PATH` | `tracked-players.json` | Optional one-time import file for an empty database |
 | `FRAGDEX_CONFIG_STATUS_PATH` | `data/config-status.json` | Config status file the worker writes for the web app |
 | `HENRIKDEV_BASE_URL` | HenrikDev's public API URL | Override the API base URL |
+| `HENRIKDEV_API_KEY` | unset | Migration only: on a database whose first Squad is not yet claimed and has no key, the worker encrypts this key into it once. Never read after that |
 
 ### Tracked Players
 
 Manage them in the app: open the avatar menu in the top right and choose **Manage players**. There you can add a player (Riot ID as `Name#Tag` plus region), remove one, undo a removal within 24 hours, and change the admin. Adding starts a Backfill; progress shows in the sync chip. The first player you add becomes the admin. There is no login: the app is meant for your own network only.
 
-Optional one-time import: on a database with no players, the worker reads `tracked-players.json` once (copy `tracked-players.example.json`, set `FRAGDEX_CONFIG_PATH` to use another path) and registers the players in it. After that the database owns the list and the file is never read or written again.
+There is no `tracked-players.json` import any more: a fresh instance starts empty and Squads are created in the app.
 
 ### Database
 

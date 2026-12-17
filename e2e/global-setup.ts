@@ -1,7 +1,10 @@
 import { rmSync } from "node:fs"
+import { eq } from "drizzle-orm"
 import { openDatabase } from "@/db/connection"
-import { playerAliases, players, squadMembers, squads } from "@/db/schema"
+import { playerAliases, players, squadApiKeys, squadMembers, squads, syncJobs } from "@/db/schema"
+import { saveSquadApiKey } from "@/db/squad-api-keys"
 import { FIXTURE_NOW, seedFixtureDatabase } from "@/worker/seed-fixtures"
+import { E2E_KEY_ENCRYPTION_SECRET } from "./auth-env"
 import { seedSignedInUser } from "./auth-session"
 
 // tests/fixtures holds the committed, anonymised recordings.
@@ -19,5 +22,9 @@ export default async function globalSetup() {
   const squad = db.select().from(squads).get()!
   db.update(squads).set({ ownerUserId: userId }).run()
   db.insert(squadMembers).values({ squadId: squad.id, userId, role: "owner", linkedPuuid: player.puuid, joinedAt: FIXTURE_NOW }).run()
+  // A valid API Key for the Squad (the stub accepts any key), so syncing and adding players work as before.
+  saveSquadApiKey(db, squad.id, "e2e-stub-key", E2E_KEY_ENCRYPTION_SECRET, FIXTURE_NOW)
+  db.update(squadApiKeys).set({ status: "valid", checkedAt: FIXTURE_NOW }).run()
+  db.delete(syncJobs).where(eq(syncJobs.kind, "verify_key")).run()
   sqlite.close()
 }

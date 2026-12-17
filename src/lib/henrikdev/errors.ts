@@ -1,5 +1,5 @@
 export class HenrikMissingApiKeyError extends Error {
-  constructor(reason = "HENRIKDEV_API_KEY is not set. Add it to .env.local and restart the worker.") {
+  constructor(reason = "No API Key is set for this Squad") {
     super(reason)
     this.name = "HenrikMissingApiKeyError"
   }

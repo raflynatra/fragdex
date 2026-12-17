@@ -1,13 +1,13 @@
 import { type ChildProcess, spawn } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
-import os from "node:os"
 import path from "node:path"
 import { and, eq, ne } from "drizzle-orm"
 import { openDatabase } from "@/db/connection"
 import { playerAliases, players, squadMembers, squadPlayers, syncJobs, mmrHistory } from "@/db/schema"
 import { FIXTURE_NOW } from "@/worker/seed-fixtures"
+import { E2E_KEY_ENCRYPTION_SECRET } from "./auth-env"
 
 // tests/fixtures holds the committed, anonymised recordings that the stub serves. No network.
 const fixturesDirectory = "tests/fixtures/henrikdev"
@@ -80,25 +80,21 @@ export async function startFakeHenrik() {
 
 export type FakeHenrik = Awaited<ReturnType<typeof startFakeHenrik>>
 
-/** The real worker (tsx worker.ts) on data/e2e.db, a config path in a temp dir (never written: the seeded DB already has players, so the one-time import is skipped) and the Henrik URL pointed at the stub. */
+/** The real worker (tsx worker.ts) on data/e2e.db with KEY_ENCRYPTION_SECRET (it refuses to start without it) and the Henrik URL pointed at the stub. The Squad's API Key is seeded valid in global-setup; the stub accepts any key. */
 export function createWorkerHarness(henrikBaseUrl: string) {
-  const configDirectory = mkdtempSync(path.join(os.tmpdir(), "fragdex-e2e-"))
-  const configPath = path.join(configDirectory, "tracked-players.json")
   let child: ChildProcess | null = null
   let output = ""
 
   return {
-    configPath,
     start() {
       // The tsx CLI is run through node directly (no shell), so killing the child ends the whole worker.
       child = spawn(process.execPath, ["node_modules/tsx/dist/cli.mjs", "--tsconfig", "tsconfig.json", "worker.ts"], {
         env: {
           ...process.env,
           FRAGDEX_DB_PATH: DATABASE_PATH,
-          FRAGDEX_CONFIG_PATH: configPath,
           FRAGDEX_CONFIG_STATUS_PATH: CONFIG_STATUS_PATH,
           HENRIKDEV_BASE_URL: henrikBaseUrl,
-          HENRIKDEV_API_KEY: "e2e-stub-key",
+          KEY_ENCRYPTION_SECRET: E2E_KEY_ENCRYPTION_SECRET,
         },
         stdio: ["ignore", "pipe", "pipe"],
       })
@@ -113,9 +109,7 @@ export function createWorkerHarness(henrikBaseUrl: string) {
       child = null
     },
     getOutput: () => output,
-    dispose() {
-      rmSync(configDirectory, { recursive: true, force: true })
-    },
+    dispose() {}, // nothing to clean up since the config file import was retired
   }
 }
 
