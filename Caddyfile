@@ -1,0 +1,4 @@
+# Caddy gets and renews the TLS certificate for SITE_ADDRESS by itself (the domain must point at this host, ports 80 and 443 open).
+{$SITE_ADDRESS} {
+	reverse_proxy app:3000
+}

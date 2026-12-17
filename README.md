@@ -2,7 +2,7 @@
 
 Fragdex is a personal Valorant match tracker. A background worker pulls the Matches of a few Tracked Players from the [HenrikDev API](https://docs.henrikdev.xyz/) into a local SQLite database, and a Next.js web app shows stats, history and rank progress from it.
 
-Fragdex runs on your own PC and is meant to be reached only from that PC or your home LAN (see [ADR-2](docs/architecture/adr/002-self-hosted-sqlite-lan-only.md)). It has no login and no hosted deployment: it needs a persistent local SQLite file, so do not expose it to the internet.
+Fragdex signs users in with Discord or Google and is meant to run on a VPS behind HTTPS (see [ADR-6](docs/architecture/adr/006-hosted-on-a-vps-with-oauth.md) and [Deploy](#deploy)). It needs a persistent SQLite file, so use a host with a persistent disk, not a serverless platform.
 
 `main` may hold unreleased work. For a stable version, use the [latest release](https://github.com/raflynatra/fragdex/releases/latest).
 
@@ -11,7 +11,82 @@ Fragdex runs on your own PC and is meant to be reached only from that PC or your
 - Node.js 22 or newer (`better-sqlite3` requires `>=22`; CI uses 22).
 - A HenrikDev API key per Squad (see the [HenrikDev docs](https://docs.henrikdev.xyz/) for how to get one). The Owner saves it in the Squad Settings; it is stored encrypted. Only needed to sync real data, not for the demo database below.
 
-## Setup
+## Deploy
+
+One VPS runs four containers with Docker Compose: `app` (the web app), `worker` (the sync loop), `caddy` (reverse proxy with automatic TLS) and a one-shot `migrate` that applies the database migrations before `app` and `worker` start. `app` and `worker` share one SQLite file on the named volume `fragdex-data` (same host, so WAL works). There is no registry or CI deploy: you build on the VPS.
+
+### Prerequisites
+
+- A VPS with Docker and the Compose plugin, ports 80 and 443 open.
+- A domain whose DNS A/AAAA record points at the VPS (Caddy needs it to get the certificate).
+- Discord and Google OAuth applications with these redirect URIs (replace the domain): `https://<your-domain>/api/auth/callback/discord` and `https://<your-domain>/api/auth/callback/google`.
+
+### Configure
+
+Create two git-ignored files next to `compose.yaml` (`.env*` is in `.gitignore`).
+
+`.env` holds the domain Caddy serves (Compose reads it itself):
+
+```bash
+SITE_ADDRESS=fragdex.example.com
+```
+
+`.env.production` holds the secrets (start from `.env.example`). `app` and `worker` both load it; each refuses to start, naming the missing variable, when one it needs is absent:
+
+| Variable | Needed by | Purpose |
+| --- | --- | --- |
+| `SESSION_SECRET` | app | Signs session cookies (`openssl rand -base64 48`) |
+| `PUBLIC_BASE_URL` | app | Public URL, `https://<your-domain>`, no trailing slash |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | app | Discord sign-in |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | app | Google sign-in |
+| `OPERATOR_EMAIL` | app | Email of the Operator; their first sign-in claims the first Squad |
+| `KEY_ENCRYPTION_SECRET` | worker (required), app (encrypts saved keys) | Encrypts the Squads' API Keys (`openssl rand -base64 48`). Changing it makes saved keys unreadable |
+| `HENRIKDEV_API_KEY` | worker, optional | Migration only, see below |
+| `HENRIKDEV_BASE_URL` | worker, optional | Override the HenrikDev API URL |
+
+`FRAGDEX_DB_PATH` and `FRAGDEX_CONFIG_STATUS_PATH` are optional and default to files under `/app/data`, the volume; leave them alone.
+
+### First start
+
+```bash
+docker compose build
+docker compose up -d
+docker compose logs -f
+```
+
+`migrate` creates the database on the volume and applies the migrations, then `app` and `worker` start. On an existing database that already has players, the worker then runs the one-time legacy migration: it creates the Squad "Squad" from the old player list. If `HENRIKDEV_API_KEY` is set in `.env.production`, it is encrypted into that Squad as its key, but only while the Squad has no Owner and no key; it is never read after that. Then sign in with the account whose email is `OPERATOR_EMAIL`: that first sign-in claims the Squad as Owner and links you to the old admin player. A fresh instance starts empty and Squads are created in the app.
+
+### Updating
+
+```bash
+git pull
+docker compose build
+docker compose up -d
+```
+
+Migrations run again before the containers restart.
+
+### Backups
+
+`.backup` makes a consistent copy while `app` and `worker` keep writing. The image has the `sqlite3` CLI. Run this nightly from the VPS crontab (`crontab -e`, adjust the path):
+
+```cron
+15 3 * * * cd /srv/fragdex && mkdir -p backups && docker compose exec -T app sqlite3 /app/data/fragdex.db ".backup /tmp/backup.db" && docker compose cp app:/tmp/backup.db backups/fragdex-$(date +\%F).db && find backups -name 'fragdex-*.db' -mtime +14 -delete
+```
+
+This keeps 14 days under `backups/` on the host. Also copy that folder off the VPS, or a lost disk loses the backups with the data.
+
+### Restore
+
+```bash
+docker compose stop app worker
+docker compose run --rm --no-deps -v "$PWD/backups:/backups:ro" app sh -c 'rm -f /app/data/fragdex.db-wal /app/data/fragdex.db-shm && cp /backups/fragdex-YYYY-MM-DD.db /app/data/fragdex.db'
+docker compose up -d
+```
+
+Removing the `-wal` and `-shm` files matters: stale ones would be replayed on top of the restored file.
+
+## Local setup
 
 ```bash
 npm install
