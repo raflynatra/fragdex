@@ -15,7 +15,8 @@ export const players = sqliteTable("players", {
   puuid: text("puuid").primaryKey(),
   riotId: text("riot_id").notNull(),
   region: text("region").notNull(),
-  isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
+  isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false), // legacy: only read once, when the Operator claims the migrated Squad
+  // Derived (ADR-007): "active" while any Squad has an active squad_players row; "removed" (removedAt = latest removal) otherwise. Sync, Backfill and purge read it.
   status: text("status", { enum: ["active", "removed"] })
     .notNull()
     .default("active"),
@@ -228,9 +229,9 @@ export const syncJobs = sqliteTable(
   "sync_jobs",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    kind: text("kind", { enum: ["sync", "backfill", "purge", "add_player", "remove_player", "set_admin"] }).notNull(),
-    puuid: text("puuid"), // target of remove_player / set_admin
-    squadId: integer("squad_id"), // a sync with a Squad syncs only that Squad's active players; null = every active player
+    kind: text("kind", { enum: ["sync", "backfill", "purge", "add_player", "remove_player"] }).notNull(),
+    puuid: text("puuid"), // target of remove_player
+    squadId: integer("squad_id"), // the Squad of a sync (only its active players), add_player and remove_player; null = a scheduled sync of every active player
     // add_player: the Riot ID and region to resolve (ADR 005).
     payload: text("payload", { mode: "json" }).$type<{ riotId: string; region: string } | null>(),
     status: text("status", { enum: ["pending", "running", "done", "failed"] })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { players, squadPlayers, squads } from "@/db/schema"
-import { migrateLegacyPlayersIntoSquad, mirrorPlayerIntoLegacySquad } from "./squad-migration"
+import { migrateLegacyPlayersIntoSquad } from "./squad-migration"
 
 function setup() {
   const { db } = openDatabase(":memory:")
@@ -34,16 +34,4 @@ describe("legacy migration into the first Squad", () => {
     expect(db.select().from(squadPlayers).all()).toEqual(squadPlayersBefore)
   })
 
-  it("mirrors Players-editor adds and removals into the migrated Squad only", () => {
-    const db = setup()
-    mirrorPlayerIntoLegacySquad(db, ["x"], "active") // no Squad yet: no-op
-    expect(db.select().from(squadPlayers).all()).toEqual([])
-    db.insert(players).values({ puuid: "a", riotId: "A#1", region: "eu" }).run()
-    migrateLegacyPlayersIntoSquad(db)
-    mirrorPlayerIntoLegacySquad(db, ["b"], "active", () => 5)
-    mirrorPlayerIntoLegacySquad(db, ["a"], "removed", () => 7)
-    expect(db.select().from(squadPlayers).all().map((row) => [row.puuid, row.status, row.removedAt])).toEqual([["a", "removed", 7], ["b", "active", null]])
-    mirrorPlayerIntoLegacySquad(db, ["a"], "active")
-    expect(db.select().from(squadPlayers).all().find((row) => row.puuid === "a")).toMatchObject({ status: "active", removedAt: null })
-  })
 })

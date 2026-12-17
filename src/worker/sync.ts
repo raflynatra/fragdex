@@ -7,7 +7,6 @@ import { HenrikMissingApiKeyError } from "@/lib/henrikdev/errors"
 import { normalizeMatch, refreshRemakeFlag } from "./normalize/normalize"
 import { runPlayerJob } from "./player-jobs"
 import { storeRawMatch, type Database } from "./normalize/raw-store"
-import { mirrorPlayerIntoLegacySquad } from "./squad-migration"
 
 const PAGE_SIZE = 10
 // Kept at 3: Backfill owns deep history.
@@ -29,7 +28,6 @@ export async function registerPlayer(db: Database, henrik: HenrikClient, { riotI
     const removedPlayer = db.select().from(players).where(eq(players.puuid, removedAlias.puuid)).get()!
     if (removedPlayer.removedAt != null && now() - removedPlayer.removedAt < REMOVAL_GRACE_MS) {
       db.update(players).set({ riotId, region, ...(isAdmin === undefined ? {} : { isAdmin }), status: "active", removedAt: null }).where(eq(players.puuid, removedAlias.puuid)).run()
-      mirrorPlayerIntoLegacySquad(db, [removedAlias.puuid], "active", now)
       enqueueBackfillIfNeeded(db, removedAlias.puuid, now)
       return removedAlias.puuid
     }
@@ -57,7 +55,6 @@ export async function registerPlayer(db: Database, henrik: HenrikClient, { riotI
     .values({ riotId: riotId.toLowerCase(), puuid, lastSeenAt: now() })
     .onConflictDoUpdate({ target: playerAliases.riotId, set: { puuid, lastSeenAt: now() } })
     .run()
-  mirrorPlayerIntoLegacySquad(db, [puuid], "active", now)
   enqueueBackfillIfNeeded(db, puuid, now)
   return puuid
 }
@@ -168,7 +165,7 @@ export async function runSyncJob(db: Database, henrik: HenrikClient, jobId: numb
   const job = db.select().from(syncJobs).where(eq(syncJobs.id, jobId)).get()!
   const progress = { page: 0, matchesSaved: 0 }
   try {
-    // A Squad's Sync covers its active players that are still active globally (per-Squad Removal is #165).
+    // A Squad's Sync covers that Squad's active players.
     const activeInSquad = job.squadId == null ? null : db.select({ puuid: squadPlayers.puuid }).from(squadPlayers)
       .where(and(eq(squadPlayers.squadId, job.squadId), eq(squadPlayers.status, "active"))).all().map((row) => row.puuid)
     const targets = db.select().from(players)
@@ -223,14 +220,14 @@ export async function runBackfillJob(db: Database, henrik: HenrikClient, jobId: 
   }
 }
 
-/** Claims a pending job (set running) and runs it: Syncs first, then purges (by kind desc: sync, set_admin, remove_player, purge, backfill, add_player), oldest first within a kind. Returns false when none is pending. */
+/** Claims a pending job (set running) and runs it: Syncs first, then purges (by kind desc: sync, remove_player, purge, backfill, add_player), oldest first within a kind. Returns false when none is pending. */
 export async function processNextJob(db: Database, henrik: HenrikClient, now: () => number = Date.now) {
   const pending = db.select({ id: syncJobs.id, kind: syncJobs.kind }).from(syncJobs)
-    .where(and(inArray(syncJobs.kind, ["sync", "backfill", "purge", "add_player", "remove_player", "set_admin"]), eq(syncJobs.status, "pending"))).orderBy(desc(syncJobs.kind), asc(syncJobs.createdAt), asc(syncJobs.id)).get()
+    .where(and(inArray(syncJobs.kind, ["sync", "backfill", "purge", "add_player", "remove_player"]), eq(syncJobs.status, "pending"))).orderBy(desc(syncJobs.kind), asc(syncJobs.createdAt), asc(syncJobs.id)).get()
   if (!pending) return false
   db.update(syncJobs).set({ status: "running" }).where(eq(syncJobs.id, pending.id)).run()
   if (pending.kind === "purge") runPurgeJob(db, pending.id, now)
-  else if (pending.kind === "add_player" || pending.kind === "remove_player" || pending.kind === "set_admin") await runPlayerJob(db, henrik, pending.id, now)
+  else if (pending.kind === "add_player" || pending.kind === "remove_player") await runPlayerJob(db, henrik, pending.id, now)
   else await (pending.kind === "backfill" ? runBackfillJob : runSyncJob)(db, henrik, pending.id, now)
   return true
 }
@@ -244,8 +241,8 @@ export function startWorkerLoop(db: Database, henrik: HenrikClient, options: { p
   const { pollMs = JOB_POLL_MS, intervalMs = SYNC_INTERVAL_MS, now = Date.now, refreshContent } = options
   db.update(syncJobs).set({ status: "failed", error: "worker restarted", finishedAt: now() })
     .where(and(eq(syncJobs.kind, "sync"), eq(syncJobs.status, "running"))).run()
-  // Backfill resumes at its cursor; player jobs are idempotent (re-running add/remove/set_admin converges), so they re-run.
-  db.update(syncJobs).set({ status: "pending" }).where(and(inArray(syncJobs.kind, ["backfill", "add_player", "remove_player", "set_admin"]), eq(syncJobs.status, "running"))).run()
+  // Backfill resumes at its cursor; player jobs are idempotent (re-running add/remove converges), so they re-run.
+  db.update(syncJobs).set({ status: "pending" }).where(and(inArray(syncJobs.kind, ["backfill", "add_player", "remove_player"]), eq(syncJobs.status, "running"))).run()
   enqueueSyncIfIdle(db, now)
   enqueuePurgesDue(db, now)
   // Content refresh is a cheap game_version check; a failed fetch keeps the old cache and retries next interval.
