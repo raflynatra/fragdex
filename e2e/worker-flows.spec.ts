@@ -278,7 +278,7 @@ test.describe("Tracked Player editor UI", () => {
     await waitFor("jobs idle", jobsAreIdle).toBe(true)
 
     await friendRow(page).getByRole("button", { name: /^Remove/ }).click()
-    await page.getByRole("button", { name: "Remove", exact: true }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click() // the confirm popover; Members rows also have "Remove"
     await expect(friendRow(page)).toContainText("Removed")
     await expect(friendRow(page).getByRole("button", { name: /^Undo/ })).toBeFocused()
     await waitFor("friend removed", () => findPlayer(henrik.friendPuuid)?.status).toBe("removed")
