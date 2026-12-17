@@ -19,7 +19,7 @@ export const JOB_POLL_MS = 2_000 // A-7
  * upserts player + alias rows (a known PUUID under a new Riot ID keeps its row and the old ID becomes an alias), then
  * queues a Backfill. An undefined `isAdmin` leaves an existing flag alone. Returns the PUUID, or null when the Riot ID cannot be resolved (nothing is changed).
  */
-export async function registerPlayer(db: Database, henrik: HenrikClient, { riotId, region, isAdmin }: { riotId: string; region: string; isAdmin?: boolean }, now: () => number = Date.now) {
+export async function registerPlayer(db: Database, henrik: HenrikClient, { riotId, region, isAdmin, onRegistered }: { riotId: string; region: string; isAdmin?: boolean; onRegistered?: (puuid: string) => void }, now: () => number = Date.now) {
   const removedAlias = db.select({ puuid: playerAliases.puuid }).from(playerAliases)
     .innerJoin(players, eq(players.puuid, playerAliases.puuid))
     .where(and(eq(playerAliases.riotId, riotId.toLowerCase()), eq(players.status, "removed"))).get()
@@ -27,8 +27,11 @@ export async function registerPlayer(db: Database, henrik: HenrikClient, { riotI
   if (removedAlias) {
     const removedPlayer = db.select().from(players).where(eq(players.puuid, removedAlias.puuid)).get()!
     if (removedPlayer.removedAt != null && now() - removedPlayer.removedAt < REMOVAL_GRACE_MS) {
-      db.update(players).set({ riotId, region, ...(isAdmin === undefined ? {} : { isAdmin }), status: "active", removedAt: null }).where(eq(players.puuid, removedAlias.puuid)).run()
-      enqueueBackfillIfNeeded(db, removedAlias.puuid, now)
+      db.transaction(() => {
+        db.update(players).set({ riotId, region, ...(isAdmin === undefined ? {} : { isAdmin }), status: "active", removedAt: null }).where(eq(players.puuid, removedAlias.puuid)).run()
+        enqueueBackfillIfNeeded(db, removedAlias.puuid, now)
+        onRegistered?.(removedAlias.puuid)
+      })
       return removedAlias.puuid
     }
     expiredRemovedPuuid = removedAlias.puuid // purged only once the Riot ID resolves
@@ -42,20 +45,23 @@ export async function registerPlayer(db: Database, henrik: HenrikClient, { riotI
     console.warn(`[worker] could not resolve ${riotId}, keeping the known player:`, error instanceof Error ? error.message : error)
     return null
   }
-  if (expiredRemovedPuuid) purgePlayer(db, expiredRemovedPuuid, now)
-  const knownPlayer = db.select().from(players).where(eq(players.puuid, puuid)).get()
-  if (knownPlayer && knownPlayer.riotId.toLowerCase() !== riotId.toLowerCase()) {
-    db.insert(playerAliases).values({ riotId: knownPlayer.riotId.toLowerCase(), puuid, lastSeenAt: now() }).onConflictDoNothing().run()
-  }
-  db.insert(players)
-    .values({ puuid, riotId, region, isAdmin: isAdmin ?? false })
-    .onConflictDoUpdate({ target: players.puuid, set: { riotId, region, ...(isAdmin === undefined ? {} : { isAdmin }), status: "active", removedAt: null } })
-    .run()
-  db.insert(playerAliases)
-    .values({ riotId: riotId.toLowerCase(), puuid, lastSeenAt: now() })
-    .onConflictDoUpdate({ target: playerAliases.riotId, set: { puuid, lastSeenAt: now() } })
-    .run()
-  enqueueBackfillIfNeeded(db, puuid, now)
+  db.transaction(() => {
+    if (expiredRemovedPuuid) purgePlayer(db, expiredRemovedPuuid, now)
+    const knownPlayer = db.select().from(players).where(eq(players.puuid, puuid)).get()
+    if (knownPlayer && knownPlayer.riotId.toLowerCase() !== riotId.toLowerCase()) {
+      db.insert(playerAliases).values({ riotId: knownPlayer.riotId.toLowerCase(), puuid, lastSeenAt: now() }).onConflictDoNothing().run()
+    }
+    db.insert(players)
+      .values({ puuid, riotId, region, isAdmin: isAdmin ?? false })
+      .onConflictDoUpdate({ target: players.puuid, set: { riotId, region, ...(isAdmin === undefined ? {} : { isAdmin }), status: "active", removedAt: null } })
+      .run()
+    db.insert(playerAliases)
+      .values({ riotId: riotId.toLowerCase(), puuid, lastSeenAt: now() })
+      .onConflictDoUpdate({ target: playerAliases.riotId, set: { puuid, lastSeenAt: now() } })
+      .run()
+    enqueueBackfillIfNeeded(db, puuid, now)
+    onRegistered?.(puuid)
+  })
   return puuid
 }
 

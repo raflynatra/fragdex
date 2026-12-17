@@ -207,5 +207,7 @@ describe("sync status is scoped to the Squad", () => {
     const unresolved = ["secret#2", "mine#1", "stray#3"]
     expect(getSquadUnresolvedRiotIds(db, 1, unresolved)).toEqual(["mine#1"])
     expect(getSquadUnresolvedRiotIds(db, 2, unresolved)).toEqual(["secret#2"])
+    db.insert(syncJobs).values({ kind: "add_player", squadId: 2, payload: { riotId: "mine#1", region: "eu" }, status: "pending", createdAt: 32 }).run() // Squad 2 queued the same ID, but it has not failed for them
+    expect(getSquadUnresolvedRiotIds(db, 2, unresolved)).toEqual(["secret#2"])
   })
 })

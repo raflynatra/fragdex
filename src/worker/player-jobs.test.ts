@@ -96,6 +96,16 @@ describe("add_player", () => {
     expect(context.db.select().from(squadPlayers).all().map((row) => [row.squadId, row.status])).toEqual([[1, "active"], [2, "active"]])
   })
 
+  it("a failure while joining the Squad rolls back the player writes", async () => {
+    const context = setup()
+    context.db.delete(squads).where(eq(squads.id, 1)).run() // the squad_players insert violates its foreign key
+    queueAdd(context, "ana#1")
+    await runAll(context)
+    expect(jobStatuses(context, "add_player")).toEqual(["failed"])
+    expect(context.db.select().from(players).all()).toHaveLength(0)
+    expect(backfillJobs(context)).toHaveLength(0)
+  })
+
   it("fails without a Squad", async () => {
     const context = setup()
     context.db.insert(syncJobs).values({ kind: "add_player", payload: { riotId: "ana#1", region: "ap" }, status: "pending", createdAt: 0 }).run()
@@ -169,6 +179,16 @@ describe("remove_player and undo (F03)", () => {
     expect(context.getAccount).toHaveBeenCalledWith("bob", "1")
     expect(player(context, "puuid-bob")).toMatchObject({ status: "active", backfillDoneAt: null })
     expect(squadRow(context, 1, "puuid-bob")).toMatchObject({ status: "active" })
+  })
+
+  it("re-running a removal interrupted before the players refresh heals players.status", async () => {
+    const context = await pair()
+    context.db.update(squadPlayers).set({ status: "removed", removedAt: 100 }).where(eq(squadPlayers.puuid, "puuid-bob")).run() // crash window: Squad row written, players not
+    expect(player(context, "puuid-bob")).toMatchObject({ status: "active" })
+    queueRemove(context, "puuid-bob", 100)
+    await runAll(context, () => 200)
+    expect(jobStatuses(context, "remove_player")).toEqual(["done"])
+    expect(player(context, "puuid-bob")).toMatchObject({ status: "removed", removedAt: 100 })
   })
 
   it("rejects removing a player this Squad does not track, even if another Squad does", async () => {

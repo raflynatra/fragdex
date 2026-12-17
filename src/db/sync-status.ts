@@ -30,7 +30,7 @@ const jobsOfSquad = (db: Database, squadId: number) =>
 /** Riot IDs of the config status file that this Squad tried to add (the file is global; other Squads' failed lookups are not shown). */
 export function getSquadUnresolvedRiotIds(db: Database, squadId: number, unresolvedRiotIds: string[]) {
   if (!unresolvedRiotIds.length) return []
-  const addedRiotIds = new Set(db.select({ payload: syncJobs.payload }).from(syncJobs).where(and(eq(syncJobs.kind, "add_player"), eq(syncJobs.squadId, squadId))).all()
+  const addedRiotIds = new Set(db.select({ payload: syncJobs.payload }).from(syncJobs).where(and(eq(syncJobs.kind, "add_player"), eq(syncJobs.status, "failed"), eq(syncJobs.squadId, squadId))).all()
     .map((job) => job.payload?.riotId.toLowerCase()))
   return unresolvedRiotIds.filter((riotId) => addedRiotIds.has(riotId.toLowerCase()))
 }

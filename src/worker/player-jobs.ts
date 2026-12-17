@@ -23,12 +23,21 @@ async function addPlayer(db: Database, henrik: HenrikClient, squadId: number, ri
   const trackedPlayer = db.select({ puuid: players.puuid }).from(playerAliases)
     .innerJoin(players, eq(players.puuid, playerAliases.puuid))
     .where(and(eq(playerAliases.riotId, riotId.toLowerCase()), eq(players.status, "active"))).get()
-  const puuid = trackedPlayer?.puuid ?? await registerPlayer(db, henrik, { riotId, region }, now)
+  // the Squad row and the players refresh share one transaction with the player writes, so a crash never leaves players active with no active Squad row
+  const joinSquad = (puuid: string) => {
+    db.insert(squadPlayers).values({ squadId, puuid, status: "active", removedAt: null, addedAt: now() })
+      .onConflictDoUpdate({ target: [squadPlayers.squadId, squadPlayers.puuid], set: { status: "active", removedAt: null } }).run()
+    refreshPlayerTracking(db, puuid)
+  }
+  let puuid: string | null
+  if (trackedPlayer) {
+    puuid = trackedPlayer.puuid
+    db.transaction(() => joinSquad(trackedPlayer.puuid))
+  } else {
+    puuid = await registerPlayer(db, henrik, { riotId, region, onRegistered: joinSquad }, now)
+  }
   setUnresolved(riotId, puuid === null, now)
   if (puuid === null) throw new Error(`could not find ${riotId}`)
-  db.insert(squadPlayers).values({ squadId, puuid, status: "active", removedAt: null, addedAt: now() })
-    .onConflictDoUpdate({ target: [squadPlayers.squadId, squadPlayers.puuid], set: { status: "active", removedAt: null } }).run()
-  refreshPlayerTracking(db, puuid)
   enqueueBackfillIfNeeded(db, puuid, now) // a no-op for a player whose Backfill is done or already queued
 }
 
@@ -36,9 +45,10 @@ async function addPlayer(db: Database, henrik: HenrikClient, squadId: number, ri
 function removePlayer(db: Database, squadId: number, puuid: string, now: () => number) {
   const squadRow = db.select().from(squadPlayers).where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.puuid, puuid))).get()
   if (!squadRow) throw new Error("player is not a Tracked Player of this Squad")
-  if (squadRow.status === "removed") return // an interrupted removal re-run: already done
-  db.update(squadPlayers).set({ status: "removed", removedAt: now() }).where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.puuid, puuid))).run()
-  refreshPlayerTracking(db, puuid)
+  db.transaction(() => {
+    if (squadRow.status !== "removed") db.update(squadPlayers).set({ status: "removed", removedAt: now() }).where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.puuid, puuid))).run()
+    refreshPlayerTracking(db, puuid) // also on a re-run, healing a removal interrupted before the refresh
+  })
 }
 
 /** Runs one claimed add_player / remove_player job. Ends done or failed; a failure changes nothing. */
