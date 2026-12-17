@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { carryParams, profileHref } from "@/lib/act-filter"
 
 export type AdminMenuData = { riotId: string }
+export type SquadAccess = { isCreator: boolean; squadCount: number }
 export type SignedInUser = { name: string; email: string; avatar: string | null }
 
 const authClient = createAuthClient()
@@ -22,7 +23,7 @@ function initialsOf(name: string) {
   return initials || "?"
 }
 
-function AccountMenuPopover({ admin, squadSlug, user, isOperator, carriedParams }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator: boolean; carriedParams?: URLSearchParams }) {
+function AccountMenuPopover({ admin, squadSlug, user, isOperator, squadAccess, carriedParams }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator: boolean; squadAccess: SquadAccess; carriedParams?: URLSearchParams }) {
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [name, tag] = admin ? admin.riotId.split("#") : ["", undefined]
@@ -65,6 +66,16 @@ function AccountMenuPopover({ admin, squadSlug, user, isOperator, carriedParams 
           </Link>
         </nav>}
         <div className="flex flex-col border-t border-border pt-1">
+          {squadAccess.squadCount > 1 && (
+            <Link href="/" className={itemClassName} onClick={() => setIsOpen(false)}>
+              Your Squads
+            </Link>
+          )}
+          {squadAccess.isCreator && (
+            <Link href="/?create=1" className={itemClassName} onClick={() => setIsOpen(false)}>
+              Create a Squad
+            </Link>
+          )}
           {isOperator && (
             <Link href="/admin" className={itemClassName} onClick={() => setIsOpen(false)}>
               Admin
@@ -87,15 +98,15 @@ function AccountMenuPopover({ admin, squadSlug, user, isOperator, carriedParams 
   )
 }
 
-function AccountMenuWithParams({ admin, squadSlug, user, isOperator }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator: boolean }) {
-  return <AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} carriedParams={useSearchParams()} />
+function AccountMenuWithParams({ admin, squadSlug, user, isOperator, squadAccess }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator: boolean; squadAccess: SquadAccess }) {
+  return <AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} squadAccess={squadAccess} carriedParams={useSearchParams()} />
 }
 
 /** Header avatar menu for the signed-in User; outside a Squad (`squadSlug` null) it shows the account and Sign out only. The profile link carries mode/act once the search params resolve. */
-export function AdminMenu({ admin, squadSlug, user, isOperator = false }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator?: boolean }) {
+export function AdminMenu({ admin, squadSlug, user, isOperator = false, squadAccess }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator?: boolean; squadAccess: SquadAccess }) {
   return (
-    <Suspense fallback={<AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} />}>
-      <AccountMenuWithParams admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} />
+    <Suspense fallback={<AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} squadAccess={squadAccess} />}>
+      <AccountMenuWithParams admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} squadAccess={squadAccess} />
     </Suspense>
   )
 }

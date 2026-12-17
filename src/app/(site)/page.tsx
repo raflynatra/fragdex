@@ -9,7 +9,8 @@ import { readAuthEnv } from "@/lib/auth-env"
 import { requireUser } from "@/lib/session"
 import { CreateSquadForm } from "./create-squad-form"
 
-async function SquadPicker() {
+async function SquadPicker({ searchParams }: { searchParams: Promise<{ create?: string }> }) {
+  const { create } = await searchParams
   const user = await requireUser()
   const { sqlite, db } = openDatabase()
   const userSquads = listUserSquads(db, user.id)
@@ -17,8 +18,9 @@ async function SquadPicker() {
   sqlite.close()
   const isCreator = userRow !== null && canCreateSquads(userRow, readAuthEnv().OPERATOR_EMAIL)
 
-  // A Creator always sees the picker (the create form lives here); everyone else with one Squad goes straight in.
-  if (userSquads.length === 1 && !isCreator) redirect(squadHref(userSquads[0].slug))
+  // One Squad goes straight in, unless a Creator asked for the create form (?create=1, from the account menu).
+  const showCreateForm = isCreator && (create === "1" || userSquads.length === 0)
+  if (userSquads.length === 1 && !showCreateForm) redirect(squadHref(userSquads[0].slug))
   if (userSquads.length === 0 && !isCreator) {
     return <EmptyBox message="You are not in a Squad yet" hint="Ask a friend for an Invite Link to join theirs." />
   }
@@ -36,7 +38,7 @@ async function SquadPicker() {
           ))}
         </ul>
       )}
-      {isCreator && (
+      {showCreateForm && (
         <section aria-labelledby="create-squad-heading" className="rounded-lg border border-border bg-muted/30 p-4">
           <h2 id="create-squad-heading" className="mb-3 font-display text-lg font-semibold">Create a Squad</h2>
           <CreateSquadForm />
@@ -46,12 +48,12 @@ async function SquadPicker() {
   )
 }
 
-export default function SquadPickerPage() {
+export default function SquadPickerPage({ searchParams }: { searchParams: Promise<{ create?: string }> }) {
   return (
     <div className="p-6">
       <h1 className="mb-4 font-display text-2xl font-semibold uppercase tracking-wider">Your Squads</h1>
       <Suspense fallback={<LoadingBox className="h-24" />}>
-        <SquadPicker />
+        <SquadPicker searchParams={searchParams} />
       </Suspense>
     </div>
   )

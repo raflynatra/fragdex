@@ -5,6 +5,14 @@ import { seedSignedInUser } from "./auth-session"
 import { expect, signedInCookie, test } from "./fixtures"
 import { readDatabase } from "./harness"
 
+// Retry the click: a Squad page hydrates after first paint, and a click before that opens nothing.
+async function openAccountMenu(page: import("@playwright/test").Page) {
+  await expect(async () => {
+    await page.getByRole("button", { name: "Account menu" }).click()
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 1000 })
+  }).toPass()
+}
+
 const notFoundText = "This page could not be found"
 
 async function signInAs(context: import("@playwright/test").BrowserContext, token: string) {
@@ -83,4 +91,31 @@ test("/ lists every Squad of a User who is in several", async ({ page, context }
   await expect(page.getByRole("link", { name: /Beta Team/ })).toHaveAttribute("href", "/s/e2e-beta-team")
   await expect(page.getByText("owner", { exact: true })).toBeVisible()
   await expect(page.getByText("member", { exact: true })).toBeVisible()
+})
+
+test("a Creator with one Squad is redirected from /, creates a second from the account menu; a non-Creator's menu has no Create a Squad", async ({ page, context }) => {
+  readDatabase((db) => {
+    const creatorId = seedSignedInUser(db, { token: "e2e-one-squad-creator", email: "onesquad@example.test", name: "One Squad", canCreateSquads: true })
+    const plainId = seedSignedInUser(db, { token: "e2e-one-squad-plain", email: "plain@example.test", name: "Plain Member" })
+    const now = Date.now()
+    const [first] = db.insert(squads).values({ name: "Solo Team", slug: "e2e-solo-team", ownerUserId: creatorId, createdAt: now }).returning({ id: squads.id }).all()
+    db.insert(squadMembers).values([{ squadId: first.id, userId: creatorId, role: "owner", joinedAt: now }, { squadId: first.id, userId: plainId, role: "member", joinedAt: now }]).run()
+  })
+
+  await signInAs(context, "e2e-one-squad-plain")
+  await page.goto("/?create=1")
+  await expect(page).toHaveURL(/\/s\/e2e-solo-team/) // ?create=1 is ignored for a non-Creator
+  await openAccountMenu(page)
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Create a Squad" })).toHaveCount(0)
+
+  await signInAs(context, "e2e-one-squad-creator")
+  await page.goto("/")
+  await expect(page).toHaveURL(/\/s\/e2e-solo-team/)
+  await openAccountMenu(page)
+  await page.getByRole("link", { name: "Create a Squad" }).click()
+  await expect(page).toHaveURL(/\/\?create=1$/)
+  await page.getByLabel("Squad name").fill("E2E Second Squad")
+  await page.getByRole("button", { name: "Create Squad" }).click()
+  await expect(page).toHaveURL(/\/s\/e2e-second-squad\/settings\?new=1$/)
 })

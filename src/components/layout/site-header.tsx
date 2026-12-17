@@ -6,8 +6,9 @@ import { requireSquadAccess } from "@/lib/squad-access"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { openDatabase } from "@/db/connection"
 import { players } from "@/db/schema"
-import { getLinkedPlayer } from "@/db/squads"
-import { AdminMenu } from "./admin-menu"
+import { canCreateSquads, getLinkedPlayer, getUser, listUserSquads } from "@/db/squads"
+import { readAuthEnv } from "@/lib/auth-env"
+import { AdminMenu, type SquadAccess } from "./admin-menu"
 import { LiveRefresh } from "@/components/sync/live-refresh"
 import { SyncHeaderBanner, SyncHeaderChip } from "@/components/sync/sync-header-status"
 import { ModeSelect } from "./mode-select"
@@ -24,11 +25,22 @@ function AccountPlaceholder() {
   )
 }
 
+/** What the account menu offers: Create a Squad for Creators, Your Squads for Users in several. Fresh row: the Creator flag changes under a live session. */
+function readSquadAccess(userId: string): SquadAccess {
+  const { sqlite, db } = openDatabase()
+  try {
+    const userRow = getUser(db, userId)
+    return { isCreator: userRow !== null && canCreateSquads(userRow, readAuthEnv().OPERATOR_EMAIL), squadCount: listUserSquads(db, userId).length }
+  } finally {
+    sqlite.close()
+  }
+}
+
 /** Account menu outside a Squad (sign-in, the Squad picker): nothing when signed out. */
 async function PlainAccountSlot() {
   const user = await getCurrentUser() // request-time read; also the signed-in check
   if (!user) return null
-  return <AdminMenu admin={null} squadSlug={null} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} />
+  return <AdminMenu admin={null} squadSlug={null} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} squadAccess={readSquadAccess(user.id)} />
 }
 
 /** Squad name, nav, Mode/Act selects, Sync chip, live refresh and the account menu for one Squad. */
@@ -46,7 +58,7 @@ async function SquadChrome({ squadParams }: { squadParams: SquadParams }) {
       <ModeSelect />
       <ActSelect />
       <div className="ml-auto"><SyncHeaderChip squadSlug={squadSlug} /></div>
-      <AdminMenu admin={linkedPlayer ? { riotId: linkedPlayer.riotId } : null} squadSlug={squadSlug} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} />
+      <AdminMenu admin={linkedPlayer ? { riotId: linkedPlayer.riotId } : null} squadSlug={squadSlug} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} squadAccess={readSquadAccess(user.id)} />
       <LiveRefresh squadSlug={squadSlug} />
     </>
   )
