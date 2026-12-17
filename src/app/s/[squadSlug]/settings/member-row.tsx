@@ -1,0 +1,58 @@
+"use client"
+
+import { useState, useTransition } from "react"
+import { removeSquadMember, transferSquadOwnership } from "@/app/actions/members"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
+
+type Member = { userId: string; name: string; avatar: string | null; role: "owner" | "member" }
+
+const initialsOf = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join("") || "?"
+
+export function MemberRow({ squadSlug, member, joinedLabel, isYou }: { squadSlug: string; member: Member; joinedLabel: string; isYou: boolean }) {
+  const [isPending, startTransition] = useTransition()
+  const [confirming, setConfirming] = useState<"remove" | "transfer" | null>(null)
+  const [error, setError] = useState("")
+
+  function run(action: typeof removeSquadMember) {
+    setError("")
+    startTransition(async () => {
+      try {
+        const { ok } = await action(squadSlug, member.userId)
+        if (!ok) setError("That didn't work. Reload and try again")
+      } catch {
+        setError("Couldn't load this. Try again")
+      }
+      setConfirming(null)
+    })
+  }
+
+  return (
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <Avatar>
+        {member.avatar && <AvatarImage src={member.avatar} alt="" referrerPolicy="no-referrer" />}
+        <AvatarFallback>{initialsOf(member.name)}</AvatarFallback>
+      </Avatar>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate font-display font-semibold">{member.name}{isYou && <span className="text-muted-foreground"> (you)</span>}</span>
+        <span className="text-xs text-muted-foreground">Joined {joinedLabel}</span>
+      </div>
+      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">{member.role === "owner" ? "Owner" : "Member"}</span>
+      {member.role === "member" && (
+        confirming ? (
+          <div className="flex items-center gap-2">
+            <span className="text-sm">{confirming === "remove" ? `Remove ${member.name}?` : `Make ${member.name} the Owner? You become a Member.`}</span>
+            <Button type="button" variant="destructive" size="sm" disabled={isPending} onClick={() => run(confirming === "remove" ? removeSquadMember : transferSquadOwnership)}>Confirm</Button>
+            <Button type="button" variant="ghost" size="sm" disabled={isPending} onClick={() => setConfirming(null)}>Cancel</Button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setConfirming("transfer")}>Make Owner</Button>
+            <Button type="button" variant="destructive" size="sm" onClick={() => setConfirming("remove")}>Remove</Button>
+          </div>
+        )
+      )}
+      {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
+    </li>
+  )
+}
