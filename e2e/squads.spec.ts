@@ -119,3 +119,62 @@ test("a Creator with one Squad is redirected from /, creates a second from the a
   await page.getByRole("button", { name: "Create Squad" }).click()
   await expect(page).toHaveURL(/\/s\/e2e-second-squad\/settings\?new=1$/)
 })
+
+function seedOwnedSquad(token: string, name: string, slug: string) {
+  readDatabase((db) => {
+    const ownerId = seedSignedInUser(db, { token, email: `${token}@example.test`, name: "Profile Owner" })
+    const now = Date.now()
+    const [squad] = db.insert(squads).values({ name, slug, ownerUserId: ownerId, createdAt: now }).returning({ id: squads.id }).all()
+    db.insert(squadMembers).values({ squadId: squad.id, userId: ownerId, role: "owner", joinedAt: now }).run()
+  })
+}
+
+test("the Owner renames a Squad, changes its slug (taken slug errors) and the old slug 404s", async ({ page, context }) => {
+  seedOwnedSquad("e2e-profile-owner", "Profile Squad", "e2e-profile-squad")
+  seedOwnedSquad("e2e-profile-other", "Other Squad", "e2e-profile-taken")
+  await signInAs(context, "e2e-profile-owner")
+  await page.goto("/s/e2e-profile-squad/settings")
+  const profile = page.getByRole("region", { name: "Squad profile" })
+
+  await profile.getByLabel("Squad name").fill("Renamed Squad")
+  await profile.getByRole("button", { name: "Save name" }).click()
+  await expect(async () => {
+    expect(readDatabase((db) => db.select({ name: squads.name }).from(squads).where(eq(squads.slug, "e2e-profile-squad")).get()?.name)).toBe("Renamed Squad")
+  }).toPass()
+
+  await profile.getByLabel("Squad name").fill("")
+  await profile.getByRole("button", { name: "Save name" }).click()
+  await expect(profile.locator("#squad-name-error")).toHaveText("Give the Squad a name of up to 50 characters")
+
+  await profile.getByLabel("Squad URL").fill("e2e-profile-taken")
+  await profile.getByRole("button", { name: "Save URL" }).click()
+  await expect(profile.locator("#squad-slug-error")).toHaveText("That URL is already taken")
+  await expect(page).toHaveURL(/\/s\/e2e-profile-squad\/settings$/)
+
+  await profile.getByLabel("Squad URL").fill("e2e-profile-new")
+  await profile.getByRole("button", { name: "Save URL" }).click()
+  await expect(page).toHaveURL(/\/s\/e2e-profile-new\/settings$/)
+  await page.goto("/s/e2e-profile-squad/settings")
+  await expect(page.getByText(notFoundText)).toBeVisible()
+})
+
+test("deleting a Squad needs its exact name, lands on / and the Squad is gone", async ({ page, context }) => {
+  seedOwnedSquad("e2e-delete-owner", "Delete Me", "e2e-delete-me")
+  await signInAs(context, "e2e-delete-owner")
+  await page.goto("/s/e2e-delete-me/settings")
+  const dangerZone = page.getByRole("region", { name: "Danger zone" })
+  // Retry the click: the page hydrates after first paint.
+  await expect(async () => {
+    await dangerZone.getByRole("button", { name: "Delete Squad" }).click()
+    await expect(page.getByLabel("Squad name to confirm")).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  const confirmButton = page.getByRole("button", { name: "Delete this Squad" })
+  await page.getByLabel("Squad name to confirm").fill("delete me")
+  await expect(confirmButton).toBeDisabled()
+  await page.getByLabel("Squad name to confirm").fill("Delete Me")
+  await expect(confirmButton).toBeEnabled()
+  await confirmButton.click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole("link", { name: /Delete Me/ })).toHaveCount(0)
+  expect(readDatabase((db) => db.select().from(squadMembers).where(eq(squadMembers.userId, "user-e2e-delete-owner")).all())).toEqual([])
+})
