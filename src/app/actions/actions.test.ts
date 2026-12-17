@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
-import { players, squadMembers, squadPlayers, squads, syncJobs, users } from "@/db/schema"
+import { players, squadApiKeys, squadMembers, squadPlayers, squads, syncJobs, users } from "@/db/schema"
 
 // The seam: a mocked session (who is signed in) and one in-memory database shared by the actions.
 const harness = vi.hoisted(() => ({ userId: null as string | null, database: null as unknown }))
@@ -84,8 +84,19 @@ describe("the Settings Players actions", () => {
     expect(db.select().from(syncJobs).all()).toEqual([])
   })
 
+  it("addPlayer answers the API Key error without a valid key, and queues nothing", async () => {
+    harness.userId = "owner"
+    expect(await addPlayer("squad", "New#EUW", "eu")).toEqual({ ok: false, error: "add an API Key first" })
+    db.insert(squadApiKeys).values({ squadId: 1, ciphertext: "c", iv: "i", authTag: "t", last4: "1234", status: "checking" }).run()
+    expect(await addPlayer("squad", "New#EUW", "eu")).toEqual({ ok: false, error: "add an API Key first" })
+    db.update(squadApiKeys).set({ status: "invalid" }).run()
+    expect(await addPlayer("squad", "New#EUW", "eu")).toEqual({ ok: false, error: "add an API Key first" })
+    expect(db.select().from(syncJobs).all()).toEqual([])
+  })
+
   it.each(Object.keys(editorActions) as (keyof typeof editorActions)[])("%s: lets the Owner queue a job", async (name) => {
     harness.userId = "owner"
+    db.insert(squadApiKeys).values({ squadId: 1, ciphertext: "c", iv: "i", authTag: "t", last4: "1234", status: "valid" }).run()
     expect(await editorActions[name]()).toMatchObject({ ok: true })
     expect(db.select().from(syncJobs).all()).toMatchObject([{ squadId: 1, status: "pending" }])
   })
