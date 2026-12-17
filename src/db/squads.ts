@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { players, squadMembers, squadPlayers, squads } from "./schema"
+import { players, squadMembers, squadPlayers, squads, users } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
 
@@ -56,7 +56,72 @@ export function claimUnownedSquad(db: Db, userId: string, now: number = Date.now
   }, { behavior: "immediate" })
 }
 
+/** The Operator is the User whose email is OPERATOR_EMAIL (case-insensitive). */
+export function isOperator(user: { email: string }, operatorEmail: string): boolean {
+  return user.email.toLowerCase() === operatorEmail.toLowerCase()
+}
+
+/** Creators (who may create Squads) are the Operator plus every User the Operator granted `can_create_squads`. */
+export function canCreateSquads(user: { email: string; canCreateSquads: boolean }, operatorEmail: string): boolean {
+  return user.canCreateSquads || isOperator(user, operatorEmail)
+}
+
 /** Claims the unowned Squad only when the User's email is the Operator's (case-insensitive). */
 export function claimUnownedSquadIfOperator(db: Db, user: { id: string; email: string }, operatorEmail: string): boolean {
-  return user.email.toLowerCase() === operatorEmail.toLowerCase() && claimUnownedSquad(db, user.id)
+  return isOperator(user, operatorEmail) && claimUnownedSquad(db, user.id)
+}
+
+// Slugs that would read as an app route or a Squad sub-page.
+const RESERVED_SLUGS = new Set(["admin", "api", "s", "sign-in", "players", "settings", "new", "join", "invite", "invites", "compare", "squad", "m", "p"])
+export const MAX_SQUAD_NAME_LENGTH = 50
+const MAX_SLUG_LENGTH = 40
+
+/** Lowercase ASCII words joined by hyphens; accents are folded, anything else dropped. Never empty ("squad" fallback). */
+export function slugifySquadName(name: string): string {
+  const slug = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, MAX_SLUG_LENGTH).replace(/-+$/g, "")
+  return slug || "squad"
+}
+
+/** The slug for a new Squad: the name's slug, with `-2`, `-3`... on a collision or a reserved word. */
+export function uniqueSquadSlug(db: Db, name: string): string {
+  const base = slugifySquadName(name)
+  const taken = (slug: string) => RESERVED_SLUGS.has(slug) || db.select({ id: squads.id }).from(squads).where(eq(squads.slug, slug)).get() !== undefined
+  if (!taken(base)) return base
+  for (let suffix = 2; ; suffix++) {
+    const candidate = `${base}-${suffix}`
+    if (!taken(candidate)) return candidate
+  }
+}
+
+/** Creates a Squad with the User as Owner (squad row and owner membership in one transaction). Returns the slug. */
+export function createSquad(db: Db, userId: string, name: string, now: number = Date.now()): string {
+  return db.transaction((transaction) => {
+    const slug = uniqueSquadSlug(transaction as unknown as Db, name) // inside the immediate transaction, so a concurrent create can't take the slug
+    const created = transaction.insert(squads).values({ name, slug, ownerUserId: userId, createdAt: now }).returning({ id: squads.id }).get()
+    transaction.insert(squadMembers).values({ squadId: created.id, userId, role: "owner", joinedAt: now }).run()
+    return slug
+  }, { behavior: "immediate" })
+}
+
+export type AdminUser = { id: string; name: string; email: string; canCreateSquads: boolean; squads: { name: string; slug: string; role: SquadRole }[] }
+
+/** Every User with the Squads they belong to (for the Operator's admin page), oldest User first. */
+export function listUsersWithSquads(db: Db): AdminUser[] {
+  const memberships = db.select({ userId: squadMembers.userId, name: squads.name, slug: squads.slug, role: squadMembers.role }).from(squadMembers)
+    .innerJoin(squads, eq(squads.id, squadMembers.squadId)).orderBy(asc(squadMembers.joinedAt), asc(squads.id)).all()
+  return db.select().from(users).orderBy(asc(users.createdAt), asc(users.id)).all().map((user) => ({
+    id: user.id, name: user.name, email: user.email, canCreateSquads: user.canCreateSquads,
+    squads: memberships.filter((membership) => membership.userId === user.id).map(({ name, slug, role }) => ({ name, slug, role })),
+  }))
+}
+
+/** Grants or revokes "can create Squads". Returns whether the User exists. */
+export function setCanCreateSquads(db: Db, userId: string, allowed: boolean): boolean {
+  return db.update(users).set({ canCreateSquads: allowed }).where(eq(users.id, userId)).run().changes > 0
+}
+
+/** One User row (for the Creator check), or null. */
+export function getUser(db: Db, userId: string) {
+  return db.select().from(users).where(eq(users.id, userId)).get() ?? null
 }
