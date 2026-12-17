@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm"
 import { writeConfigStatus } from "@/config/config-status"
 import { regionSchema, riotIdSchema } from "@/config/tracked-players"
-import { playerAliases, players, squadPlayers, syncJobs } from "@/db/schema"
+import { playerAliases, players, squadPlayers, squads, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { asKeyPool, type KeyPool } from "./key-pool"
 import type { Database } from "./normalize/raw-store"
@@ -57,7 +57,17 @@ function removePlayer(db: Database, squadId: number, puuid: string, now: () => n
   })
 }
 
-/** Runs one claimed add_player / remove_player job. Ends done or failed; a failure changes nothing. */
+/** Deleting a Squad: its active players are removed from it (the Removal rule: the purge clock starts only for players no other Squad tracks), then the Squad row goes, cascading its squad_players. */
+function deleteSquad(db: Database, squadId: number, now: () => number) {
+  db.transaction(() => {
+    const activeRows = db.select({ puuid: squadPlayers.puuid }).from(squadPlayers).where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.status, "active"))).all()
+    db.update(squadPlayers).set({ status: "removed", removedAt: now() }).where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.status, "active"))).run()
+    for (const { puuid } of activeRows) refreshPlayerTracking(db, puuid)
+    db.delete(squads).where(eq(squads.id, squadId)).run()
+  })
+}
+
+/** Runs one claimed add_player / remove_player / delete_squad job. Ends done or failed; a failure changes nothing. */
 export async function runPlayerJob(db: Database, source: HenrikClient | KeyPool, jobId: number, now: () => number = Date.now) {
   const job = db.select().from(syncJobs).where(eq(syncJobs.id, jobId)).get()!
   try {
@@ -69,6 +79,8 @@ export async function runPlayerJob(db: Database, source: HenrikClient | KeyPool,
       if (!riotId.success) throw new Error("add_player job has an invalid Riot ID (expected Name#Tag)")
       if (!region.success) throw new Error("add_player job has an invalid region")
       keySquadId = await addPlayer(db, asKeyPool(source), job.squadId, riotId.data, region.data, now)
+    } else if (job.kind === "delete_squad") {
+      deleteSquad(db, job.squadId, now)
     } else {
       if (!job.puuid) throw new Error(`${job.kind} job has no puuid`)
       removePlayer(db, job.squadId, job.puuid, now)

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { playerAliases, players, squadPlayers, squads, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
+import { getActiveTrackedPuuids } from "@/db/tracked-players"
 import { enqueuePurgesDue, REMOVAL_GRACE_MS } from "./purge"
 import { configStatus } from "./reconcile"
 import { processNextJob, startWorkerLoop } from "./sync"
@@ -263,5 +264,25 @@ describe("payload validation and restart recovery", () => {
     expect(player(context, "puuid-bob")).toMatchObject({ status: "removed", removedAt: 100 })
     expect(squadRow(context, 1, "puuid-bob")).toMatchObject({ status: "removed" })
     expect(context.db.select().from(playerAliases).where(eq(playerAliases.puuid, "puuid-bob")).all()).toHaveLength(1)
+  })
+})
+
+describe("delete_squad (Removal rule)", () => {
+  it("purges only players no other Squad tracks, 24 h after; shared players keep syncing", async () => {
+    const context = setup()
+    queueAdd(context, "ana#1") // Squad 1 only
+    queueAdd(context, "bob#1", 1) // shared with Squad 2
+    await runAll(context)
+    queueAdd(context, "bob#1", 2, 2)
+    await runAll(context)
+    context.db.insert(syncJobs).values({ kind: "delete_squad", squadId: 1, status: "pending", createdAt: 100 }).run()
+    await runAll(context, () => 100)
+    expect(context.db.select().from(squads).all().map((row) => row.id)).toEqual([2])
+    expect(player(context, "puuid-ana")).toMatchObject({ status: "removed", removedAt: 100 })
+    expect(player(context, "puuid-bob")).toMatchObject({ status: "active", removedAt: null })
+    expect(getActiveTrackedPuuids(context.db)).toEqual(["puuid-bob"])
+    expect(enqueuePurgesDue(context.db, () => 100 + REMOVAL_GRACE_MS - 1)).toBe(0)
+    expect(enqueuePurgesDue(context.db, () => 100 + REMOVAL_GRACE_MS)).toBe(1)
+    expect(context.db.select().from(syncJobs).where(eq(syncJobs.kind, "purge")).get()?.puuid).toBe("puuid-ana")
   })
 })

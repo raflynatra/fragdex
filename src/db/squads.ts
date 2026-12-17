@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { players, squadMembers, squadPlayers, squads, users } from "./schema"
+import { players, squadApiKeys, squadMembers, squadPlayers, squads, syncJobs, users } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
 
@@ -74,7 +74,7 @@ export function claimUnownedSquadIfOperator(db: Db, user: { id: string; email: s
 // Slugs that would read as an app route or a Squad sub-page.
 const RESERVED_SLUGS = new Set(["admin", "api", "s", "sign-in", "players", "settings", "new", "join", "invite", "invites", "compare", "squad", "m", "p"])
 export const MAX_SQUAD_NAME_LENGTH = 50
-const MAX_SLUG_LENGTH = 40
+export const MAX_SLUG_LENGTH = 40
 
 /** Lowercase ASCII words joined by hyphens; accents are folded, anything else dropped. Never empty ("squad" fallback). */
 export function slugifySquadName(name: string): string {
@@ -102,6 +102,34 @@ export function createSquad(db: Db, userId: string, name: string, now: number = 
     transaction.insert(squadMembers).values({ squadId: created.id, userId, role: "owner", joinedAt: now }).run()
     return slug
   }, { behavior: "immediate" })
+}
+
+export type ChangeSlugResult = { ok: true; slug: string } | { ok: false; error: string }
+
+/** Sets a new slug if it has the generated format (lowercase words joined by hyphens) and is neither reserved nor taken. The old slug stops resolving. */
+export function changeSquadSlug(db: Db, squadId: number, rawSlug: string): ChangeSlugResult {
+  const slug = rawSlug.trim()
+  if (!slug || slugifySquadName(slug) !== slug) return { ok: false, error: `Use lowercase letters, numbers and single hyphens, up to ${MAX_SLUG_LENGTH} characters` }
+  return db.transaction((transaction) => {
+    const holder = transaction.select({ id: squads.id }).from(squads).where(eq(squads.slug, slug)).get()
+    if (holder?.id === squadId) return { ok: true as const, slug } // unchanged
+    if (holder || RESERVED_SLUGS.has(slug)) return { ok: false as const, error: "That URL is already taken" }
+    transaction.update(squads).set({ slug }).where(eq(squads.id, squadId)).run()
+    return { ok: true as const, slug }
+  }, { behavior: "immediate" })
+}
+
+/**
+ * Deleting a Squad (ADR-003/007): the web app removes access at once (members, API Key, invite) and queues a delete_squad job; the
+ * worker, which owns players and squad_players, applies the Removal rule to the Squad's players and then drops the Squad row.
+ */
+export function queueDeleteSquad(db: Db, squadId: number, now: number = Date.now()) {
+  db.transaction((transaction) => {
+    transaction.delete(squadMembers).where(eq(squadMembers.squadId, squadId)).run()
+    transaction.delete(squadApiKeys).where(eq(squadApiKeys.squadId, squadId)).run()
+    transaction.update(squads).set({ inviteToken: null }).where(eq(squads.id, squadId)).run()
+    transaction.insert(syncJobs).values({ kind: "delete_squad", squadId, status: "pending", createdAt: now }).run()
+  })
 }
 
 export type AdminUser = { id: string; name: string; email: string; canCreateSquads: boolean; squads: { name: string; slug: string; role: SquadRole }[] }

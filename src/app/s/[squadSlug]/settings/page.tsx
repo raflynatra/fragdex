@@ -2,8 +2,10 @@ import { Suspense } from "react"
 import { LoadingBox } from "@/components/layout/state-box"
 import { requireSquadAccess } from "@/lib/squad-access"
 import { ApiKeySection } from "./api-key-section"
+import { DangerZoneSection } from "./danger-zone-section"
 import { MembersSection } from "./members-section"
 import { PlayersSection } from "./players-section"
+import { SquadProfileSection } from "./squad-profile-section"
 
 /** Owner-only Squad Settings: one section component per concern, each given the Squad. Sibling sections (danger zone) are listed here. */
 async function SettingsSections({ params, searchParams }: PageProps<"/s/[squadSlug]/settings">) {
@@ -16,9 +18,11 @@ async function SettingsSections({ params, searchParams }: PageProps<"/s/[squadSl
   const squad = { squadId, squadSlug, carriedQuery: carriedParams.toString() }
   return (
     <div className="flex flex-col gap-10">
+      <SquadProfileSection squadId={squadId} squadSlug={squadSlug} />
       <ApiKeySection squadId={squadId} squadSlug={squadSlug} />
       <PlayersSection {...squad} />
       <MembersSection squadSlug={squadSlug} squadId={squadId} currentUserId={user.id} />
+      <DangerZoneSection squadId={squadId} squadSlug={squadSlug} />
     </div>
   )
 }
