@@ -230,7 +230,7 @@ test.describe("Tracked Player editor UI", () => {
       check()
     }))
     await avatar.hover() // opens on hover too (click is covered by the other flows)
-    await expect(page.getByText("No admin yet")).toBeVisible()
+    await expect(page.getByText("No Linked Player yet")).toBeVisible()
     await expect(page.getByRole("link", { name: "View profile" })).toHaveCount(0)
     await expect(page.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/s/squad/settings")
   })

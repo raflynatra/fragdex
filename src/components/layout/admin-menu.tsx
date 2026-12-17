@@ -45,10 +45,10 @@ function AccountMenuPopover({ admin, squadSlug, isOwner, user, carriedParams }: 
               {name}
               {tag !== undefined && <span className="text-muted-foreground">#{tag}</span>}
             </span>
-            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">Admin</span>
+            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">You</span>
           </div>
         ) : (
-          <p className="border-t border-border px-2 py-1.5 text-muted-foreground">No admin yet</p>
+          <p className="border-t border-border px-2 py-1.5 text-muted-foreground">No Linked Player yet</p>
         )}
         {squadSlug !== null && <nav aria-label="Admin" className="flex flex-col border-t border-border pt-1">
           {admin && (
