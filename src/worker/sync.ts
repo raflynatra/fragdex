@@ -244,12 +244,12 @@ export async function runBackfillJob(db: Database, source: HenrikClient | KeyPoo
 export async function processNextJob(db: Database, source: HenrikClient | KeyPool, now: () => number = Date.now) {
   const henrik = asKeyPool(source)
   const pending = db.select({ id: syncJobs.id, kind: syncJobs.kind }).from(syncJobs)
-    .where(and(inArray(syncJobs.kind, ["sync", "backfill", "purge", "add_player", "remove_player", "verify_key"]), eq(syncJobs.status, "pending"))).orderBy(desc(syncJobs.kind), asc(syncJobs.createdAt), asc(syncJobs.id)).get()
+    .where(and(inArray(syncJobs.kind, ["sync", "backfill", "purge", "add_player", "remove_player", "verify_key", "delete_squad"]), eq(syncJobs.status, "pending"))).orderBy(desc(syncJobs.kind), asc(syncJobs.createdAt), asc(syncJobs.id)).get()
   if (!pending) return false
   db.update(syncJobs).set({ status: "running" }).where(eq(syncJobs.id, pending.id)).run()
   if (pending.kind === "purge") runPurgeJob(db, pending.id, now)
   else if (pending.kind === "verify_key") await runVerifyKeyJob(db, henrik, pending.id, now)
-  else if (pending.kind === "add_player" || pending.kind === "remove_player") await runPlayerJob(db, henrik, pending.id, now)
+  else if (pending.kind === "add_player" || pending.kind === "remove_player" || pending.kind === "delete_squad") await runPlayerJob(db, henrik, pending.id, now)
   else await (pending.kind === "backfill" ? runBackfillJob : runSyncJob)(db, henrik, pending.id, now)
   return true
 }
@@ -265,7 +265,7 @@ export function startWorkerLoop(db: Database, source: HenrikClient | KeyPool, op
   db.update(syncJobs).set({ status: "failed", error: "worker restarted", finishedAt: now() })
     .where(and(eq(syncJobs.kind, "sync"), eq(syncJobs.status, "running"))).run()
   // Backfill resumes at its cursor; player jobs are idempotent (re-running add/remove converges), so they re-run.
-  db.update(syncJobs).set({ status: "pending" }).where(and(inArray(syncJobs.kind, ["backfill", "add_player", "remove_player", "verify_key"]), eq(syncJobs.status, "running"))).run()
+  db.update(syncJobs).set({ status: "pending" }).where(and(inArray(syncJobs.kind, ["backfill", "add_player", "remove_player", "verify_key", "delete_squad"]), eq(syncJobs.status, "running"))).run()
   enqueueSyncIfIdle(db, now)
   enqueuePurgesDue(db, now)
   enqueueVerifyForCheckingKeys(db, now)

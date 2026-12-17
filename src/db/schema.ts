@@ -229,7 +229,7 @@ export const syncJobs = sqliteTable(
   "sync_jobs",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    kind: text("kind", { enum: ["sync", "backfill", "purge", "add_player", "remove_player", "verify_key"] }).notNull(),
+    kind: text("kind", { enum: ["sync", "backfill", "purge", "add_player", "remove_player", "verify_key", "delete_squad"] }).notNull(),
     puuid: text("puuid"), // target of remove_player
     squadId: integer("squad_id"), // the Squad of a sync (only its active players), add_player and remove_player; null = a scheduled sync of every active player
     keySquadId: integer("key_squad_id"), // the Squad whose API Key the job last used (ADR-007: job rows carry the key used); never the key itself
