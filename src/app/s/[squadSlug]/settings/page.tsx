@@ -1,21 +1,23 @@
 import { Suspense } from "react"
 import { LoadingBox } from "@/components/layout/state-box"
 import { requireSquadAccess } from "@/lib/squad-access"
+import { MembersSection } from "./members-section"
 import { PlayersSection } from "./players-section"
 
-/** Owner-only Squad Settings: one section component per concern, each given the Squad. Sibling sections (Members, API Key, danger zone) are listed here. */
+/** Owner-only Squad Settings: one section component per concern, each given the Squad. Sibling sections (API Key, danger zone) are listed here. */
 async function SettingsSections({ params, searchParams }: PageProps<"/s/[squadSlug]/settings">) {
   const { squadSlug } = await params
   const { act: rawAct, mode: rawMode } = await searchParams
-  const { squadId } = await requireSquadAccess(squadSlug, { role: "owner" }) // not-found for a Member and a non-member
+  const { squadId, user } = await requireSquadAccess(squadSlug, { role: "owner" }) // not-found for a Member and a non-member
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
   const squad = { squadId, squadSlug, carriedQuery: carriedParams.toString() }
   return (
-    <>
+    <div className="flex flex-col gap-10">
       <PlayersSection {...squad} />
-    </>
+      <MembersSection squadSlug={squadSlug} squadId={squadId} currentUserId={user.id} />
+    </div>
   )
 }
 
