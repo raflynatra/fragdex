@@ -22,7 +22,7 @@ function initialsOf(name: string) {
   return initials || "?"
 }
 
-function AccountMenuPopover({ admin, squadSlug, user, carriedParams }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; carriedParams?: URLSearchParams }) {
+function AccountMenuPopover({ admin, squadSlug, user, isOperator, carriedParams }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator: boolean; carriedParams?: URLSearchParams }) {
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [name, tag] = admin ? admin.riotId.split("#") : ["", undefined]
@@ -65,6 +65,11 @@ function AccountMenuPopover({ admin, squadSlug, user, carriedParams }: { admin: 
           </Link>
         </nav>}
         <div className="flex flex-col border-t border-border pt-1">
+          {isOperator && (
+            <Link href="/admin" className={itemClassName} onClick={() => setIsOpen(false)}>
+              Admin
+            </Link>
+          )}
           <button
             type="button"
             className={`${itemClassName} cursor-pointer text-left`}
@@ -82,15 +87,15 @@ function AccountMenuPopover({ admin, squadSlug, user, carriedParams }: { admin: 
   )
 }
 
-function AccountMenuWithParams({ admin, squadSlug, user }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser }) {
-  return <AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} carriedParams={useSearchParams()} />
+function AccountMenuWithParams({ admin, squadSlug, user, isOperator }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator: boolean }) {
+  return <AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} carriedParams={useSearchParams()} />
 }
 
 /** Header avatar menu for the signed-in User; outside a Squad (`squadSlug` null) it shows the account and Sign out only. The profile link carries mode/act once the search params resolve. */
-export function AdminMenu({ admin, squadSlug, user }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser }) {
+export function AdminMenu({ admin, squadSlug, user, isOperator = false }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator?: boolean }) {
   return (
-    <Suspense fallback={<AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} />}>
-      <AccountMenuWithParams admin={admin} squadSlug={squadSlug} user={user} />
+    <Suspense fallback={<AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} />}>
+      <AccountMenuWithParams admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} />
     </Suspense>
   )
 }

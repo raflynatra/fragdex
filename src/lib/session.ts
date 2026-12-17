@@ -1,7 +1,7 @@
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { openDatabase } from "@/db/connection"
-import { claimUnownedSquadIfOperator } from "@/db/squads"
+import { claimUnownedSquadIfOperator, isOperator } from "@/db/squads"
 import { getAuth } from "./auth"
 import { readAuthEnv } from "./auth-env"
 import { signInHref } from "./next-path"
@@ -36,4 +36,9 @@ export async function requireUserForAction() {
   const user = await getCurrentUser()
   if (!user) throw new Error("Not signed in")
   return user
+}
+
+/** Whether this User is the Operator (OPERATOR_EMAIL). Request-time: reads env. */
+export function isOperatorUser(user: { email: string }) {
+  return isOperator(user, readAuthEnv().OPERATOR_EMAIL)
 }

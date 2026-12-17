@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { eq } from "drizzle-orm"
-import { getCurrentUser } from "@/lib/session"
+import { getCurrentUser, isOperatorUser } from "@/lib/session"
 import { requireSquadAccess } from "@/lib/squad-access"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { openDatabase } from "@/db/connection"
@@ -28,7 +28,7 @@ function AccountPlaceholder() {
 async function PlainAccountSlot() {
   const user = await getCurrentUser() // request-time read; also the signed-in check
   if (!user) return null
-  return <AdminMenu admin={null} squadSlug={null} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} />
+  return <AdminMenu admin={null} squadSlug={null} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} />
 }
 
 /** Squad name, nav, Mode/Act selects, Sync chip, live refresh and the account menu for one Squad. */
@@ -46,7 +46,7 @@ async function SquadChrome({ squadParams }: { squadParams: SquadParams }) {
       <ModeSelect />
       <ActSelect />
       <div className="ml-auto"><SyncHeaderChip squadSlug={squadSlug} /></div>
-      <AdminMenu admin={linkedPlayer ? { riotId: linkedPlayer.riotId } : null} squadSlug={squadSlug} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} />
+      <AdminMenu admin={linkedPlayer ? { riotId: linkedPlayer.riotId } : null} squadSlug={squadSlug} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} />
       <LiveRefresh squadSlug={squadSlug} />
     </>
   )

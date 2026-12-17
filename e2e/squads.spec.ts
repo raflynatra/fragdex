@@ -1,0 +1,86 @@
+import { eq } from "drizzle-orm"
+import { squadMembers, squads, users } from "@/db/schema"
+import { E2E_AUTH_ENV } from "./auth-env"
+import { seedSignedInUser } from "./auth-session"
+import { expect, signedInCookie, test } from "./fixtures"
+import { readDatabase } from "./harness"
+
+const notFoundText = "This page could not be found"
+
+async function signInAs(context: import("@playwright/test").BrowserContext, token: string) {
+  await context.clearCookies()
+  await context.addCookies([signedInCookie(token)])
+}
+
+test("the Operator grants Creator, and that User creates a Squad and lands on its Settings", async ({ page, context }) => {
+  readDatabase((db) => {
+    seedSignedInUser(db, { token: "e2e-admin-operator", email: E2E_AUTH_ENV.OPERATOR_EMAIL, name: "The Operator" })
+    seedSignedInUser(db, { token: "e2e-admin-grace", email: "grace@example.test", name: "Grace Hopper" })
+  })
+
+  // Grace has no Squad and no right to create one yet.
+  await signInAs(context, "e2e-admin-grace")
+  await page.goto("/")
+  await expect(page.getByText("Ask a friend for an Invite Link", { exact: false })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Create Squad" })).toHaveCount(0)
+
+  await signInAs(context, "e2e-admin-operator")
+  await page.goto("/")
+  await page.getByRole("button", { name: "Account menu" }).click()
+  await page.getByRole("link", { name: "Admin" }).click()
+  await expect(page).toHaveURL(/\/admin$/)
+  await expect(page.getByText("Operator, always allowed")).toBeVisible()
+  await page.getByRole("button", { name: "Allow Squad creation for Grace Hopper" }).click()
+  await expect(page.getByRole("button", { name: "Revoke Squad creation for Grace Hopper" })).toBeVisible()
+  expect(readDatabase((db) => db.select().from(users).where(eq(users.email, "grace@example.test")).get()?.canCreateSquads)).toBe(true)
+
+  await signInAs(context, "e2e-admin-grace")
+  await page.goto("/")
+  await page.getByLabel("Squad name").fill("E2E Night Owls")
+  await page.getByRole("button", { name: "Create Squad" }).click()
+  // Settings itself ships with #165/#167, so the page is not-found here; the redirect and the rows are what this ticket owns.
+  await expect(page).toHaveURL(/\/s\/e2e-night-owls\/settings\?new=1$/)
+  const created = readDatabase((db) => db.select({ slug: squads.slug, ownerUserId: squads.ownerUserId, memberRole: squadMembers.role, memberUserId: squadMembers.userId })
+    .from(squads).innerJoin(squadMembers, eq(squadMembers.squadId, squads.id)).where(eq(squads.slug, "e2e-night-owls")).all())
+  expect(created).toEqual([{ slug: "e2e-night-owls", ownerUserId: "user-e2e-admin-grace", memberRole: "owner", memberUserId: "user-e2e-admin-grace" }])
+})
+
+test("a non-Creator with no Squads sees the invite message and no create option", async ({ page, context }) => {
+  readDatabase((db) => seedSignedInUser(db, { token: "e2e-no-squad", email: "nosquad@example.test", name: "No Squad" }))
+  await signInAs(context, "e2e-no-squad")
+  await page.goto("/")
+  await expect(page.getByText("Ask a friend for an Invite Link", { exact: false })).toBeVisible()
+  await expect(page.getByLabel("Squad name")).toHaveCount(0)
+})
+
+test("/admin is not-found for a non-Operator, even a Creator, and the menu has no Admin link", async ({ page, context }) => {
+  readDatabase((db) => seedSignedInUser(db, { token: "e2e-creator-not-operator", email: "creator@example.test", name: "Just Creator", canCreateSquads: true }))
+  await signInAs(context, "e2e-creator-not-operator")
+  await page.goto("/admin")
+  await expect(page.getByText(notFoundText)).toBeVisible()
+  await page.goto("/")
+  await page.getByRole("button", { name: "Account menu" }).click()
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Admin" })).toHaveCount(0)
+})
+
+test("/ lists every Squad of a User who is in several", async ({ page, context }) => {
+  const userId = readDatabase((db) => {
+    const id = seedSignedInUser(db, { token: "e2e-two-squads", email: "twosquads@example.test", name: "Two Squads" })
+    const now = Date.now()
+    const [first, second] = db.insert(squads).values([
+      { name: "Alpha Team", slug: "e2e-alpha-team", ownerUserId: id, createdAt: now },
+      { name: "Beta Team", slug: "e2e-beta-team", ownerUserId: id, createdAt: now },
+    ]).returning({ id: squads.id }).all()
+    db.insert(squadMembers).values([{ squadId: first.id, userId: id, role: "owner", joinedAt: now }, { squadId: second.id, userId: id, role: "member", joinedAt: now + 1 }]).run()
+    return id
+  })
+  expect(userId).toBe("user-e2e-two-squads")
+  await signInAs(context, "e2e-two-squads")
+  await page.goto("/")
+  await expect(page).toHaveURL(/\/$/) // several Squads: no redirect
+  await expect(page.getByRole("link", { name: /Alpha Team/ })).toHaveAttribute("href", "/s/e2e-alpha-team")
+  await expect(page.getByRole("link", { name: /Beta Team/ })).toHaveAttribute("href", "/s/e2e-beta-team")
+  await expect(page.getByText("owner", { exact: true })).toBeVisible()
+  await expect(page.getByText("member", { exact: true })).toBeVisible()
+})

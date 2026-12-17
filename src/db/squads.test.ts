@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm"
 import { describe, expect, it, vi } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
 import { players, squadMembers, squadPlayers, squads, users } from "./schema"
-import { claimUnownedSquad, claimUnownedSquadIfOperator, getLinkedPlayer, getSquadAccess, getSquadTrackedPuuids, listUserSquads } from "./squads"
+import { canCreateSquads, claimUnownedSquad, claimUnownedSquadIfOperator, createSquad, isOperator, listUsersWithSquads, setCanCreateSquads, slugifySquadName, uniqueSquadSlug, getLinkedPlayer, getSquadAccess, getSquadTrackedPuuids, listUserSquads } from "./squads"
 
 const NOW = Date.parse("2026-11-20T12:00:00Z")
 
@@ -102,5 +102,67 @@ describe("Operator claim", () => {
     expect(transaction).toHaveBeenCalledTimes(1)
     expect(claimUnownedSquad(db, "operator", NOW)).toBe(false)
     expect(transaction).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("Operator and Creator checks", () => {
+  it("matches the Operator email case-insensitively", () => {
+    expect(isOperator({ email: "Op@Example.test" }, "op@example.TEST")).toBe(true)
+    expect(isOperator({ email: "other@example.test" }, "op@example.test")).toBe(false)
+  })
+  it("makes the Operator and granted Users Creators, nobody else", () => {
+    expect(canCreateSquads({ email: "op@example.test", canCreateSquads: false }, "OP@example.test")).toBe(true)
+    expect(canCreateSquads({ email: "friend@example.test", canCreateSquads: true }, "op@example.test")).toBe(true)
+    expect(canCreateSquads({ email: "friend@example.test", canCreateSquads: false }, "op@example.test")).toBe(false)
+  })
+  it("grants and revokes, and says when the User is unknown", () => {
+    const db = seed()
+    expect(setCanCreateSquads(db, "member", true)).toBe(true)
+    expect(listUsersWithSquads(db).find((user) => user.id === "member")?.canCreateSquads).toBe(true)
+    expect(setCanCreateSquads(db, "member", false)).toBe(true)
+    expect(setCanCreateSquads(db, "ghost", true)).toBe(false)
+  })
+  it("lists every User with their Squads and roles", () => {
+    const listed = listUsersWithSquads(seed())
+    expect(listed.map((user) => user.id).sort()).toEqual(["member", "operator", "outsider", "owner"])
+    expect(listed.find((user) => user.id === "member")?.squads).toEqual([{ name: "Beta", slug: "beta", role: "member" }, { name: "Alpha", slug: "alpha", role: "member" }])
+    expect(listed.find((user) => user.id === "outsider")?.squads).toEqual([])
+  })
+})
+
+describe("Squad slugs", () => {
+  it("slugifies to lowercase ASCII with hyphens, trimmed, never empty", () => {
+    expect(slugifySquadName("  Friday Five!! ")).toBe("friday-five")
+    expect(slugifySquadName("Café  Ünïcode")).toBe("cafe-unicode")
+    expect(slugifySquadName("日本語 ***")).toBe("squad")
+    expect(slugifySquadName("a".repeat(80))).toHaveLength(40)
+    expect(slugifySquadName("word ".repeat(20)).endsWith("-")).toBe(false)
+  })
+  it("adds a numeric suffix on collisions", () => {
+    const db = seed()
+    expect(uniqueSquadSlug(db, "Gamma")).toBe("gamma")
+    expect(uniqueSquadSlug(db, "Alpha")).toBe("alpha-2")
+    createSquad(db, "owner", "Alpha", NOW)
+    expect(uniqueSquadSlug(db, "alpha")).toBe("alpha-3")
+  })
+  it("avoids reserved words and the migrated Squad slug", () => {
+    const db = seed()
+    expect(uniqueSquadSlug(db, "Admin")).toBe("admin-2")
+    expect(uniqueSquadSlug(db, "Settings")).toBe("settings-2")
+    expect(uniqueSquadSlug(db, "Squad")).toBe("squad-2")
+  })
+})
+
+describe("createSquad", () => {
+  it("makes the creator the Owner in both places and returns the slug", () => {
+    const db = seed()
+    expect(createSquad(db, "outsider", "Night Owls", NOW)).toBe("night-owls")
+    const created = db.select().from(squads).where(eq(squads.slug, "night-owls")).get()!
+    expect(created).toMatchObject({ name: "Night Owls", ownerUserId: "outsider", createdAt: NOW })
+    expect(getSquadAccess(db, "outsider", "night-owls")).toMatchObject({ squadId: created.id, role: "owner" })
+  })
+  it("gives two Squads with the same name different slugs", () => {
+    const db = seed()
+    expect([createSquad(db, "owner", "Same"), createSquad(db, "member", "Same")]).toEqual(["same", "same-2"])
   })
 })
