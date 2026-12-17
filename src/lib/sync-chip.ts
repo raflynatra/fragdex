@@ -9,7 +9,7 @@ export function formatAgo(timestampMs: number, nowMs: number) {
 }
 
 export function kindLabel(kind: SyncJobRow["kind"]) {
-  const labels: Record<SyncJobRow["kind"], string> = { sync: "Sync", backfill: "Backfill", purge: "Purge", add_player: "Add player", remove_player: "Remove player", set_admin: "Set admin" }
+  const labels: Record<SyncJobRow["kind"], string> = { sync: "Sync", backfill: "Backfill", purge: "Purge", add_player: "Add player", remove_player: "Remove player" }
   return labels[kind]
 }
 
