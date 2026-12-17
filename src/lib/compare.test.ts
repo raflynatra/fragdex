@@ -27,7 +27,7 @@ describe("players param", () => {
     expect(limitPlayers(["a", "b", "a", "c", "d", "e", "f", "g"])).toEqual(["a", "b", "c", "d", "e"])
   })
   it("builds hrefs in the Profile encoding and carries mode/act", () => {
-    expect(compareHref(["Ana Banana#EUW", "b#2"], new URLSearchParams("mode=unrated&act=all&x=1"))).toBe("/compare?players=Ana%20Banana-EUW,b-2&mode=unrated&act=all")
-    expect(compareHref([], new URLSearchParams())).toBe("/compare")
+    expect(compareHref("squad", ["Ana Banana#EUW", "b#2"], new URLSearchParams("mode=unrated&act=all&x=1"))).toBe("/s/squad/compare?players=Ana%20Banana-EUW,b-2&mode=unrated&act=all")
+    expect(compareHref("squad", [], new URLSearchParams())).toBe("/s/squad/compare")
   })
 })

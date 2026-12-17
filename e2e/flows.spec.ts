@@ -10,12 +10,12 @@ const isBaselinePoll = (response: import("@playwright/test").Response) => respon
 
 // UF-1 and UF-4 need the worker plus the fake-Henrik harness: see worker-flows.spec.ts.
 
-const profilePath = "/p/Player0-1000"
-const matchPath = "/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
+const profilePath = "/s/squad/p/Player0-1000"
+const matchPath = "/s/squad/m/0a9df152-8d6f-4f3a-8bd3-65936d63db05"
 
 test("pages are styled by Tailwind", async ({ page }) => {
   test.skip(!process.env.E2E_PRODUCTION, "the default local run is webpack dev, which has no Tailwind pipeline")
-  await page.goto("/")
+  await page.goto("/s/squad")
   await expect(page.locator("header").first()).toHaveCSS("position", "sticky")
 })
 
@@ -23,7 +23,7 @@ test.describe("narrow header", () => {
   for (const width of [375, 390, 768]) {
     test(`admin avatar stays reachable at ${width}px with no horizontal scroll`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
-      await page.goto("/")
+      await page.goto("/s/squad")
       const adminButton = page.getByRole("button", { name: "Account menu" })
       await expect(adminButton).toBeVisible()
       const box = (await adminButton.boundingBox())!
@@ -37,14 +37,14 @@ test.describe("narrow header", () => {
 
 test.describe("UF-2 checking how tonight went", () => {
   test("Home card -> Profile -> Match -> Rounds ?round=N -> player profile", async ({ page }) => {
-    await page.goto("/")
+    await page.goto("/s/squad")
     await page.locator(`a[href^="${profilePath}"]`).first().click()
-    await expect(page).toHaveURL(/\/p\/Player0-1000\/overview/, { timeout: 45_000 }) // first test: cold dev compile of the profile routes, slow on a loaded machine
+    await expect(page).toHaveURL(/\/s\/squad\/p\/Player0-1000\/overview/, { timeout: 45_000 }) // first test: cold dev compile of the profile routes, slow on a loaded machine
     await expect(page.getByRole("heading", { name: "Player0#1000" })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Recent matches" })).toBeVisible()
 
-    await page.locator('a[href^="/m/"]').first().click()
-    await expect(page).toHaveURL(/\/m\//)
+    await page.locator('a[href^="/s/squad/m/"]').first().click()
+    await expect(page).toHaveURL(/\/s\/squad\/m\//)
     await expect(page.getByText("Your squad in this match")).toBeVisible()
 
     await page.goto(`${matchPath}?tab=rounds&round=3`)
@@ -54,8 +54,8 @@ test.describe("UF-2 checking how tonight went", () => {
     await expect(page.getByText("Round 5 ·")).toBeVisible()
 
     await page.goto(matchPath)
-    await page.locator('a[href^="/p/Player0-1000"]').first().click()
-    await expect(page).toHaveURL(/\/p\/Player0-1000/)
+    await page.locator('a[href^="/s/squad/p/Player0-1000"]').first().click()
+    await expect(page).toHaveURL(/\/s\/squad\/p\/Player0-1000/)
   })
 
   test("match tabs Scoreboard / Rounds / Economy", async ({ page }) => {
@@ -70,7 +70,7 @@ test.describe("UF-2 checking how tonight went", () => {
 
 test.describe("UF-3 comparing within the squad", () => {
   test("Squad page renders records and awards", async ({ page }) => {
-    await page.goto("/squad")
+    await page.goto("/s/squad/squad")
     await expect(page.getByRole("heading", { name: "Squad" })).toBeVisible()
     await expect(page.getByText("Most kills in a Match")).toBeVisible()
     await expect(page.getByRole("heading", { name: "Awards" })).toBeVisible()
@@ -98,20 +98,20 @@ test.describe("Profile", () => {
   })
 
   test("old Riot ID redirects to the current one, keeping tab and filters", async ({ page }) => {
-    await page.goto("/p/oldname-1234/agents?mode=unrated")
-    await expect(page).toHaveURL(/\/p\/Player0-1000\/agents\?mode=unrated/)
+    await page.goto("/s/squad/p/oldname-1234/agents?mode=unrated")
+    await expect(page).toHaveURL(/\/s\/squad\/p\/Player0-1000\/agents\?mode=unrated/)
     await expect(page.getByText("Player0#1000")).toBeVisible()
   })
 
   test("unknown Riot ID shows the not-found page", async ({ page }) => {
     // Not the HTTP status: with Partial Prerender the shell is flushed before the page runs notFound(), so production answers 200 (dev answered 404).
-    await page.goto("/p/nobody-0000/overview")
+    await page.goto("/s/squad/p/nobody-0000/overview")
     await expect(page.getByText("This page could not be found")).toBeVisible()
   })
 })
 
 test("Compare page renders", async ({ page }) => {
-  await page.goto("/compare?players=Player0-1000")
+  await page.goto("/s/squad/compare?players=Player0-1000")
   await expect(page.getByText("Player0#1000")).toBeVisible()
   await expect(page.getByText("Add a friend to compare")).toBeVisible()
 })

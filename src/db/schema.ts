@@ -230,6 +230,7 @@ export const syncJobs = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     kind: text("kind", { enum: ["sync", "backfill", "purge", "add_player", "remove_player", "set_admin"] }).notNull(),
     puuid: text("puuid"), // target of remove_player / set_admin
+    squadId: integer("squad_id"), // a sync with a Squad syncs only that Squad's active players; null = every active player
     // add_player: the Riot ID and region to resolve (ADR 005).
     payload: text("payload", { mode: "json" }).$type<{ riotId: string; region: string } | null>(),
     status: text("status", { enum: ["pending", "running", "done", "failed"] })
@@ -302,3 +303,37 @@ export const verifications = sqliteTable("verifications", {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 })
+
+// Squads (ADR-007). A Squad is a list of PUUIDs: player, Match and MMR data stays global.
+export const squads = sqliteTable("squads", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  ownerUserId: text("owner_user_id").references(() => users.id), // null until the Operator claims the migrated Squad
+  inviteToken: text("invite_token").unique(),
+  createdAt: integer("created_at").notNull(),
+})
+
+export const squadMembers = sqliteTable(
+  "squad_members",
+  {
+    squadId: integer("squad_id").notNull().references(() => squads.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["owner", "member"] }).notNull(),
+    linkedPuuid: text("linked_puuid"), // the Linked Player: which Tracked Player this User is
+    joinedAt: integer("joined_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.squadId, table.userId] }), index("squad_members_user_idx").on(table.userId)],
+)
+
+export const squadPlayers = sqliteTable(
+  "squad_players",
+  {
+    squadId: integer("squad_id").notNull().references(() => squads.id, { onDelete: "cascade" }),
+    puuid: text("puuid").notNull(), // no FK: a purged player's row may outlive the players row
+    status: text("status", { enum: ["active", "removed"] }).notNull().default("active"),
+    removedAt: integer("removed_at"),
+    addedAt: integer("added_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.squadId, table.puuid] }), index("squad_players_puuid_idx").on(table.puuid)],
+)

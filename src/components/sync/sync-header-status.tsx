@@ -11,7 +11,7 @@ async function loadStatus() {
   return { status: readSyncStatusSafely(), nowMs: Date.now() }
 }
 
-async function SyncChipLoader() {
+async function SyncChipLoader({ squadSlug }: { squadSlug: string }) {
   const loaded = await loadStatus()
   if (!loaded) return null
   const { status, nowMs } = loaded
@@ -22,6 +22,7 @@ async function SyncChipLoader() {
       recentJobs={status?.recentJobs ?? []}
       unresolvedRiotIds={readConfigStatus().unresolvedRiotIds}
       nowMs={nowMs}
+      squadSlug={squadSlug}
     />
   )
 }
@@ -34,10 +35,10 @@ async function SyncBannerLoader() {
   return messages.length ? <SyncBanner messages={messages} /> : null
 }
 
-export function SyncHeaderChip() {
+export function SyncHeaderChip({ squadSlug }: { squadSlug: string }) {
   return (
     <Suspense fallback={<span className="font-mono text-xs text-muted-foreground">…</span>}>
-      <SyncChipLoader />
+      <SyncChipLoader squadSlug={squadSlug} />
     </Suspense>
   )
 }

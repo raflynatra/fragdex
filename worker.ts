@@ -5,6 +5,7 @@ import { backfillCustomFlag } from "@/worker/normalize/normalize"
 import { backfillMatchPlayerFacts } from "@/worker/normalize/match-player-facts"
 import { createHenrikClient } from "@/lib/henrikdev/client"
 import { importTrackedPlayersIfEmpty } from "@/worker/reconcile"
+import { migrateLegacyPlayersIntoSquad } from "@/worker/squad-migration"
 import { startWorkerLoop, SYNC_INTERVAL_MS } from "@/worker/sync"
 
 async function main() {
@@ -14,6 +15,7 @@ async function main() {
   if (backfilled) console.log(`[worker] filled round facts of ${backfilled} Matches`)
   const flaggedCustom = backfillCustomFlag(db)
   if (flaggedCustom) console.log(`[worker] flagged ${flaggedCustom} custom Matches as Excluded`)
+  if (migrateLegacyPlayersIntoSquad(db)) console.log('[worker] migrated the existing players into the Squad "Squad"')
   const henrik = createHenrikClient()
   // ADR 005: the database owns the list; the file is imported once into an empty database, never watched.
   if (!(await importTrackedPlayersIfEmpty(db, henrik))) {

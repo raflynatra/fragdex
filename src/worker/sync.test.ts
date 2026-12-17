@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest"
 import { loadTrackedPlayersConfig, trackedPlayersConfigSchema } from "@/config/tracked-players"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { getTrackedPlayerCards } from "@/db/stats"
-import { matches, mmrHistory, players, rawMatches, syncJobs } from "@/db/schema"
+import { matches, mmrHistory, players, rawMatches, squadPlayers, squads, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { matchesSchema } from "@/lib/henrikdev/schemas"
 import { buildMatch } from "./normalize/test-match"
@@ -315,5 +315,41 @@ describe("config", () => {
 
   it("throws on a missing file", () => {
     expect(() => loadTrackedPlayersConfig("does-not-exist.json")).toThrow(/does-not-exist\.json.*one-time import.*Manage players/)
+  })
+})
+
+describe("Squad Sync jobs", () => {
+  async function twoPlayersOneSquad() {
+    const getMatches = vi.fn().mockResolvedValue([])
+    const { db, henrik } = setup({ getMatches, getMmrHistory: vi.fn().mockResolvedValue({ history: [] }) })
+    db.insert(players).values([{ puuid: "in-squad", riotId: "A#1", region: "eu" }, { puuid: "other", riotId: "B#1", region: "eu" }, { puuid: "removed-here", riotId: "C#1", region: "eu" }]).run()
+    db.insert(squads).values({ id: 1, name: "Squad", slug: "squad", createdAt: 0 }).run()
+    db.insert(squadPlayers).values([{ squadId: 1, puuid: "in-squad", addedAt: 0 }, { squadId: 1, puuid: "removed-here", status: "removed", addedAt: 0 }]).run()
+    return { db, henrik, getMatches }
+  }
+  const syncedPuuids = (getMatches: ReturnType<typeof vi.fn>) => getMatches.mock.calls.map((call) => call[1])
+
+  it("syncs only the Squad's active players", async () => {
+    const { db, henrik, getMatches } = await twoPlayersOneSquad()
+    expect(enqueueSyncIfIdle(db, Date.now, 1)).toBe(true)
+    await processNextJob(db, henrik)
+    expect(syncedPuuids(getMatches)).toEqual(["in-squad"])
+    expect(db.select().from(syncJobs).get()).toMatchObject({ squadId: 1, status: "done" })
+  })
+
+  it("a global Sync still syncs every active player", async () => {
+    const { db, henrik, getMatches } = await twoPlayersOneSquad()
+    enqueueSyncIfIdle(db)
+    await processNextJob(db, henrik)
+    expect(syncedPuuids(getMatches).sort()).toEqual(["in-squad", "other", "removed-here"])
+  })
+
+  it("de-duplicates open Syncs per Squad, independently of the global one", () => {
+    const { db } = setup({})
+    expect(enqueueSyncIfIdle(db, Date.now, 1)).toBe(true)
+    expect(enqueueSyncIfIdle(db, Date.now, 1)).toBe(false)
+    expect(enqueueSyncIfIdle(db, Date.now, 2)).toBe(true)
+    expect(enqueueSyncIfIdle(db)).toBe(true)
+    expect(enqueueSyncIfIdle(db)).toBe(false)
   })
 })

@@ -38,19 +38,19 @@ export function getRecentMatches(
     .map((row) => row.matchId)
   if (newestMatchIds.length === 0) return []
   const squadRows = db
-    .select({ matchId: matches.matchId, mapId: matches.mapId, startedAt: matches.startedAt, puuid: players.puuid, riotId: players.riotId, isAdmin: players.isAdmin, teamId: matchPlayers.teamId, agentId: matchPlayers.agentId })
+    .select({ matchId: matches.matchId, mapId: matches.mapId, startedAt: matches.startedAt, puuid: players.puuid, riotId: players.riotId, teamId: matchPlayers.teamId, agentId: matchPlayers.agentId })
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(players, eq(players.puuid, matchPlayers.puuid))
     .where(and(inArray(players.puuid, trackedPuuids), inArray(matches.matchId, newestMatchIds)))
-    .orderBy(desc(players.isAdmin), players.riotId)
+    .orderBy(players.riotId)
     .all()
   const rowsByMatch = Map.groupBy(squadRows, (row) => row.matchId)
   const teamRows = db.select().from(matchTeams).where(inArray(matchTeams.matchId, newestMatchIds)).all()
 
   return newestMatchIds.flatMap((matchId) => {
     const rows = rowsByMatch.get(matchId)!
-    // Squad's Team = the Team with the most Tracked Players (ties: the first listed, i.e. the Admin's).
+    // Squad's Team = the Team with the most Tracked Players (ties: the first listed by Riot ID).
     const playersPerTeam = Map.groupBy(rows, (row) => row.teamId)
     const squadTeamId = [...playersPerTeam].reduce((best, entry) => (entry[1].length > best[1].length ? entry : best))[0]
     const team = teamRows.find((teamRow) => teamRow.matchId === matchId && teamRow.teamId === squadTeamId)

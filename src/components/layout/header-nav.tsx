@@ -4,20 +4,20 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import { cn } from "cn"
-import { carryParams } from "@/lib/act-filter"
+import { carryParams, squadHref } from "@/lib/act-filter"
 
-const navItems = [
-  { href: "/", label: "Home" },
-  { href: "/squad", label: "Squad" },
-]
-
-function HeaderNavLinks({ carriedParams }: { carriedParams?: URLSearchParams }) {
+function HeaderNavLinks({ squadSlug, carriedParams }: { squadSlug: string; carriedParams?: URLSearchParams }) {
   const pathname = usePathname()
+  const homeHref = squadHref(squadSlug)
+  const navItems = [
+    { href: homeHref, label: "Home" },
+    { href: `${homeHref}/squad`, label: "Squad" },
+  ]
   return (
     <nav aria-label="Main">
       <ul className="flex items-center gap-1">
         {navItems.map((navItem) => {
-          const isCurrent = navItem.href === "/" ? pathname === "/" : pathname.startsWith(navItem.href)
+          const isCurrent = navItem.href === homeHref ? pathname === homeHref : pathname.startsWith(navItem.href)
           return (
             <li key={navItem.href}>
               <Link
@@ -38,15 +38,15 @@ function HeaderNavLinks({ carriedParams }: { carriedParams?: URLSearchParams }) 
   )
 }
 
-function HeaderNavWithParams() {
-  return <HeaderNavLinks carriedParams={useSearchParams()} />
+function HeaderNavWithParams({ squadSlug }: { squadSlug: string }) {
+  return <HeaderNavLinks squadSlug={squadSlug} carriedParams={useSearchParams()} />
 }
 
 /** Nav links carry mode/act; the plain links render while the search params resolve. */
-export function HeaderNav() {
+export function HeaderNav({ squadSlug }: { squadSlug: string }) {
   return (
-    <Suspense fallback={<HeaderNavLinks />}>
-      <HeaderNavWithParams />
+    <Suspense fallback={<HeaderNavLinks squadSlug={squadSlug} />}>
+      <HeaderNavWithParams squadSlug={squadSlug} />
     </Suspense>
   )
 }

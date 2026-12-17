@@ -7,11 +7,11 @@ import { matches, mmrHistory, players } from "./schema"
 
 const expectedTables = [
   "accounts", "content", "kills", "match_players", "match_teams", "matches", "mmr_history",
-  "player_aliases", "players", "raw_matches", "round_economy", "rounds", "sessions", "sync_jobs", "users", "verifications",
+  "player_aliases", "players", "raw_matches", "round_economy", "rounds", "sessions", "squad_members", "squad_players", "squads", "sync_jobs", "users", "verifications",
 ]
 const expectedIndexes = [
   "kills_match_round_time_idx", "match_players_match_party_idx", "match_players_puuid_match_idx",
-  "matches_queue_season_started_idx", "mmr_history_puuid_date_idx", "sync_jobs_status_created_idx",
+  "matches_queue_season_started_idx", "mmr_history_puuid_date_idx", "squad_members_user_idx", "squad_players_puuid_idx", "sync_jobs_status_created_idx",
 ]
 
 function listNames(sqlite: ReturnType<typeof openDatabase>["sqlite"], type: "table" | "index") {

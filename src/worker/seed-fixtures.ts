@@ -5,6 +5,7 @@ import { refreshContentIfStale } from "@/content/cache"
 import { mmrHistory, playerAliases, players, rawMatches } from "@/db/schema"
 import { accountSchema, matchesSchema, mmrHistorySchema } from "@/lib/henrikdev/schemas"
 import { normalizeMatch } from "@/worker/normalize/normalize"
+import { migrateLegacyPlayersIntoSquad } from "@/worker/squad-migration"
 import { storeRawMatch } from "@/worker/normalize/raw-store"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 
@@ -57,6 +58,7 @@ export async function seedFixtureDatabase(databasePath: string, fixturesDirector
     const riotId = `${account.name}#${account.tag}`
     db.insert(players).values({ puuid: account.puuid, riotId, region: account.region, isAdmin: true, backfillDoneAt: FIXTURE_NOW }).run()
     db.insert(playerAliases).values({ riotId: riotId.toLowerCase(), puuid: account.puuid, lastSeenAt: FIXTURE_NOW }).run()
+    migrateLegacyPlayersIntoSquad(db, () => FIXTURE_NOW) // what the worker does at start: the player lands in the Squad "Squad"
 
     for (const rawMatch of rawFixtureMatches) storeRawMatch(db, rawMatch.metadata.match_id, rawMatch, FIXTURE_NOW)
     let derived = 0

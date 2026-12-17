@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs"
 import { openDatabase } from "@/db/connection"
-import { playerAliases, players } from "@/db/schema"
+import { playerAliases, players, squadMembers, squads } from "@/db/schema"
 import { FIXTURE_NOW, seedFixtureDatabase } from "@/worker/seed-fixtures"
 import { seedSignedInUser } from "./auth-session"
 
@@ -14,6 +14,10 @@ export default async function globalSetup() {
   const { sqlite, db } = openDatabase(databasePath)
   const player = db.select().from(players).get()!
   db.insert(playerAliases).values({ riotId: "oldname#1234", puuid: player.puuid, lastSeenAt: FIXTURE_NOW - 1 }).run()
-  seedSignedInUser(db, { token: "e2e-signed-in-session", email: "player@example.test", name: "E2E Player" })
+  const userId = seedSignedInUser(db, { token: "e2e-signed-in-session", email: "player@example.test", name: "E2E Player" })
+  // Owner of the migrated Squad "squad" (the seed already migrated the player into it), linked to the fixture player.
+  const squad = db.select().from(squads).get()!
+  db.update(squads).set({ ownerUserId: userId }).run()
+  db.insert(squadMembers).values({ squadId: squad.id, userId, role: "owner", linkedPuuid: player.puuid, joinedAt: FIXTURE_NOW }).run()
   sqlite.close()
 }

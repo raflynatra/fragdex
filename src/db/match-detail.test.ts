@@ -3,7 +3,7 @@ import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
-import { MatchScoreboard } from "@/app/m/[matchId]/scoreboard"
+import { MatchScoreboard } from "@/app/s/[squadSlug]/m/[matchId]/scoreboard"
 import { migrateDatabase, openDatabase } from "@/db/connection"
 import { matches, mmrHistory, players } from "@/db/schema"
 import { normalizeMatch } from "@/worker/normalize/normalize"
@@ -95,10 +95,10 @@ describe("getMatchDetail", () => {
     expect(detail.squad.map((player) => player.puuid).sort()).toEqual(["p0", "p2"])
     expect(Object.fromEntries(detail.squad.map((player) => [player.puuid, player.rrChange]))).toEqual({ p0: 21, p2: null })
 
-    const html = renderToStaticMarkup(createElement(MatchScoreboard, { match: detail, tiers: new Map(), agents: new Map() }))
-    expect(html).toContain('href="/p/N0-T"')
-    expect(html).not.toContain('href="/p/N1-T"') // stranger
-    expect(html).not.toContain('href="/p/N4-T"') // removed player
+    const html = renderToStaticMarkup(createElement(MatchScoreboard, { squadSlug: "squad", match: detail, tiers: new Map(), agents: new Map() }))
+    expect(html).toContain('href="/s/squad/p/N0-T"')
+    expect(html).not.toContain('href="/s/squad/p/N1-T"') // stranger
+    expect(html).not.toContain('href="/s/squad/p/N4-T"') // removed player
     expect(html).toContain("+21 RR")
   })
 

@@ -6,7 +6,7 @@ import os from "node:os"
 import path from "node:path"
 import { and, eq, ne } from "drizzle-orm"
 import { openDatabase } from "@/db/connection"
-import { playerAliases, players, syncJobs, mmrHistory } from "@/db/schema"
+import { playerAliases, players, squadMembers, squadPlayers, syncJobs, mmrHistory } from "@/db/schema"
 import { FIXTURE_NOW } from "@/worker/seed-fixtures"
 
 // tests/fixtures holds the committed, anonymised recordings that the stub serves. No network.
@@ -130,6 +130,9 @@ export function resetPlayersToSeed() {
       transaction.delete(mmrHistory).where(ne(mmrHistory.puuid, admin.puuid)).run()
       transaction.delete(playerAliases).run()
       transaction.delete(players).where(ne(players.puuid, admin.puuid)).run()
+      transaction.delete(squadPlayers).where(ne(squadPlayers.puuid, admin.puuid)).run()
+      transaction.update(squadPlayers).set({ status: "active", removedAt: null }).run()
+      transaction.update(squadMembers).set({ linkedPuuid: admin.puuid }).run()
       transaction.update(players).set({ riotId: ADMIN_RIOT_ID, status: "active", removedAt: null, isAdmin: true, backfillCursor: null, backfillDoneAt: FIXTURE_NOW }).where(eq(players.puuid, admin.puuid)).run()
       for (const riotId of [ADMIN_RIOT_ID, "oldname#1234"]) {
         transaction.insert(playerAliases).values({ riotId, puuid: admin.puuid, lastSeenAt: FIXTURE_NOW - (riotId === ADMIN_RIOT_ID ? 0 : 1) }).run()
