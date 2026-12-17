@@ -68,7 +68,7 @@ async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ 
 
   const emptyKind = homeEmptyKind(entries)
   if (emptyKind === "no-players") {
-    return <EmptyBox message="No Tracked Player yet" hint="Use the admin menu (top right) and choose Manage players." />
+    return <EmptyBox message="No Tracked Player yet" hint="Use the account menu (top right) and choose Settings." />
   }
   if (emptyKind === "no-matches") {
     return <EmptyBox message={`No ${modeLabel} Matches in ${actLabel ?? "this Act"} yet`} hint="Play a Match or switch Act → All-time." />

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { addPlayer, makeAdmin, removePlayer, undoRemovePlayer } from "@/app/actions/players"
+import { addPlayer, removePlayer, undoRemovePlayer } from "@/app/actions/players"
 import { EmptyBox } from "@/components/layout/state-box"
 import { isTrackedRow, newlyBackfilledRiotIds, type PlayerRowData } from "@/lib/player-rows"
 import { AddPlayerForm } from "./add-player-form"
@@ -51,12 +51,12 @@ export function PlayerEditor({ rows, rowAgents, nowMs, squadSlug, carriedQuery, 
   const backfillingCount = visibleRows.filter((row) => row.status === "backfilling").length
 
   /** Runs a queued change for one row; the page refreshes so the projected row appears. */
-  function runRowAction(row: PlayerRowData, run: (puuid: string) => Promise<{ ok: boolean; error?: string }>, success: string) {
+  function runRowAction(row: PlayerRowData, run: (squadSlug: string, puuid: string) => Promise<{ ok: boolean; error?: string }>, success: string) {
     setActionError(null)
     setBusyId(row.id)
     startTransition(async () => {
       try {
-        const result = await run(row.puuid!)
+        const result = await run(squadSlug, row.puuid!)
         if (result.ok) setAnnouncement(success)
         else setActionError(result.error ?? SERVER_ERROR)
       } catch {
@@ -69,7 +69,7 @@ export function PlayerEditor({ rows, rowAgents, nowMs, squadSlug, carriedQuery, 
 
   async function handleAdd(riotId: string, region: string) {
     try {
-      const result = await addPlayer(riotId, region)
+      const result = await addPlayer(squadSlug, riotId, region)
       if (!result.ok) return result.error
       setAnnouncement(`Looking up ${riotId}.`)
       router.refresh()
@@ -81,7 +81,7 @@ export function PlayerEditor({ rows, rowAgents, nowMs, squadSlug, carriedQuery, 
 
   return (
     <>
-      <p className="mb-4 text-sm text-muted-foreground">
+      <p className="mb-4 mt-1 text-sm text-muted-foreground">
         {trackedRows.length} Tracked {trackedRows.length === 1 ? "Player" : "Players"}
         {backfillingCount > 0 && ` · ${backfillingCount} backfilling`}
       </p>
@@ -94,13 +94,13 @@ export function PlayerEditor({ rows, rowAgents, nowMs, squadSlug, carriedQuery, 
           {actionError && <p role="alert" className="mb-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{actionError}</p>}
           {visibleRows.length === 0 ? (
             <>
-              <h2 id="list-heading" className="mb-3 font-display text-lg font-semibold uppercase tracking-wider">Tracked players</h2>
-              <EmptyBox message="No Tracked Player yet" hint="Add a Riot ID on the left. The first player you add becomes the admin." />
+              <h3 id="list-heading" className="mb-3 font-display text-lg font-semibold uppercase tracking-wider">Tracked players</h3>
+              <EmptyBox message="No Tracked Player yet" hint="Add a Riot ID on the left." />
             </>
           ) : (
             <div className="overflow-hidden rounded-lg border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                <h2 id="list-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Tracked players</h2>
+                <h3 id="list-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Tracked players</h3>
                 <span className="font-mono text-xs text-muted-foreground">{trackedRows.length}</span>
               </div>
               <ul className="divide-y divide-border">
@@ -114,7 +114,6 @@ export function PlayerEditor({ rows, rowAgents, nowMs, squadSlug, carriedQuery, 
                     carriedQuery={carriedQuery}
                     otherTrackedCount={trackedRows.filter((trackedRow) => trackedRow.id !== row.id).length}
                     isBusy={isPending && busyId === row.id}
-                    onMakeAdmin={() => runRowAction(row, makeAdmin, `${row.riotId} is now admin.`)}
                     onRemove={() => { focusUndoOf.current = row.puuid; runRowAction(row, removePlayer, `${row.riotId} removed. Undo available for 24 hours.`) }}
                     onUndo={() => runRowAction(row, undoRemovePlayer, `${row.riotId} restored.`)}
                     onDismiss={() => setDismissedIds((current) => [...current, row.id])}

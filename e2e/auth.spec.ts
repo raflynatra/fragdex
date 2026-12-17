@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm"
-import { sessions } from "@/db/schema"
+import { sessions, squadMembers } from "@/db/schema"
 import { seedSignedInUser } from "./auth-session"
 import { expect, SIGNED_IN_TOKEN, signedInCookie, test } from "./fixtures"
 import { readDatabase } from "./harness"
@@ -64,6 +64,24 @@ test.describe("Squad access", () => {
     }
     await page.goto("/")
     await expect(page.getByText("Ask a friend for an Invite Link", { exact: false })).toBeVisible()
+  })
+
+  test("Settings is not-found for a non-member and for a Member; the Owner has the Settings link", async ({ page, context }) => {
+    const members = [{ token: "e2e-settings-non-member", role: null }, { token: "e2e-settings-member", role: "member" as const }]
+    for (const { token, role } of members) {
+      const userId = readDatabase((db) => seedSignedInUser(db, { token, email: `${token}@example.test`, name: token }))
+      if (role) readDatabase((db) => db.insert(squadMembers).values({ squadId: 1, userId, role, joinedAt: Date.now() }).run())
+      await context.clearCookies()
+      await context.addCookies([signedInCookie(token)])
+      await page.goto("/s/squad/settings")
+      await expect(page.getByText(notFoundText), token).toBeVisible()
+      await expect(page.getByText("Tracked players")).toHaveCount(0)
+      if (role) {
+        await page.goto("/s/squad")
+        await page.getByRole("button", { name: "Account menu" }).click()
+        await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0) // a Member is not offered it
+      }
+    }
   })
 
   test("an unknown Squad slug is not-found", async ({ page }) => {

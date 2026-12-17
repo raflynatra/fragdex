@@ -1,0 +1,31 @@
+import { Suspense } from "react"
+import { LoadingBox } from "@/components/layout/state-box"
+import { requireSquadAccess } from "@/lib/squad-access"
+import { PlayersSection } from "./players-section"
+
+/** Owner-only Squad Settings: one section component per concern, each given the Squad. Sibling sections (Members, API Key, danger zone) are listed here. */
+async function SettingsSections({ params, searchParams }: PageProps<"/s/[squadSlug]/settings">) {
+  const { squadSlug } = await params
+  const { act: rawAct, mode: rawMode } = await searchParams
+  const { squadId } = await requireSquadAccess(squadSlug, { role: "owner" }) // not-found for a Member and a non-member
+  const carriedParams = new URLSearchParams()
+  if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
+  if (typeof rawAct === "string") carriedParams.set("act", rawAct)
+  const squad = { squadId, squadSlug, carriedQuery: carriedParams.toString() }
+  return (
+    <>
+      <PlayersSection {...squad} />
+    </>
+  )
+}
+
+export default function SettingsPage(props: PageProps<"/s/[squadSlug]/settings">) {
+  return (
+    <div className="space-y-8 p-6">
+      <h1 className="font-display text-2xl font-semibold uppercase tracking-wider">Settings</h1>
+      <Suspense fallback={<LoadingBox className="h-64" />}>
+        <SettingsSections {...props} />
+      </Suspense>
+    </div>
+  )
+}

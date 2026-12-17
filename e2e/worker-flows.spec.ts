@@ -188,22 +188,21 @@ test.describe("UF-4 player removal and undo", () => {
   })
 })
 
-// The same flows driven from the Players page (header admin menu -> /players), with no file edit and no direct job insert.
+// The same flows driven from Squad Settings (account menu -> Settings), with no file edit and no direct job insert.
 test.describe("Tracked Player editor UI", () => {
   // the page also holds the route announcer and the sync banner, both role=alert
   const UI_UNKNOWN_RIOT_ID = "nobody#9999" // not UNKNOWN_RIOT_ID: an earlier test makes that one resolvable on the shared stub
   const alerts = (page: Page) => page.locator("[role=alert]:not(#__next-route-announcer__)")
   const friendRow = (page: Page) => page.getByRole("listitem").filter({ hasText: "Player4" })
-  const adminRow = (page: Page) => page.getByRole("listitem").filter({ hasText: "Player0" })
 
   /** Clicks on server-rendered HTML are lost until React hydrates (slow in dev); the Riot ID input carries React props once it has. */
   const hydrated = (page: Page) => page.waitForFunction(() => Object.keys(document.querySelector("#riotid") ?? {}).some((key) => key.startsWith("__reactProps")))
 
-  async function openPlayersFromAdminMenu(page: Page) {
+  async function openSettingsFromAccountMenu(page: Page) {
     await page.goto("/s/squad")
     await page.getByRole("button", { name: "Account menu" }).click()
-    await page.getByRole("link", { name: "Manage players" }).click()
-    await expect(page).toHaveURL(/\/players/)
+    await page.getByRole("link", { name: "Settings" }).click()
+    await expect(page).toHaveURL(/\/s\/squad\/settings/)
     await expect(page.getByRole("heading", { name: "Players", exact: true })).toBeVisible()
     await hydrated(page)
   }
@@ -219,7 +218,7 @@ test.describe("Tracked Player editor UI", () => {
     await hydrated(page)
   }
 
-  test("no admin yet: the avatar shows the User initials and its menu still offers Manage players", async ({ page }) => {
+  test("no admin yet: the avatar shows the User initials and its menu still offers Settings", async ({ page }) => {
     readDatabase((db) => db.update(squadMembers).set({ linkedPuuid: null }).run())
     await page.goto("/s/squad")
     const avatar = page.getByRole("button", { name: "Account menu" })
@@ -233,14 +232,14 @@ test.describe("Tracked Player editor UI", () => {
     await avatar.hover() // opens on hover too (click is covered by the other flows)
     await expect(page.getByText("No admin yet")).toBeVisible()
     await expect(page.getByRole("link", { name: "View profile" })).toHaveCount(0)
-    await expect(page.getByRole("link", { name: "Manage players" })).toHaveAttribute("href", "/players")
+    await expect(page.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/s/squad/settings")
   })
 
-  test("UF-1: admin menu -> add form rejects bad input, adds a friend, reports an unknown Riot ID", async ({ page }) => {
+  test("UF-1: Settings -> add form rejects bad input, adds a friend, reports an unknown Riot ID", async ({ page }) => {
     startWorker()
     await waitFor("first sync done", () => jobsAreIdle() && readDatabase((db) => db.select().from(syncJobs).all().length > 0)).toBe(true)
-    await openPlayersFromAdminMenu(page)
-    await expect(adminRow(page)).toContainText("Admin")
+    await openSettingsFromAccountMenu(page)
+    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible()
     await expect(page.getByRole("link", { name: "Players" })).toHaveCount(0) // no Players nav item
 
     await page.getByRole("button", { name: "Add player" }).click()
@@ -271,32 +270,13 @@ test.describe("Tracked Player editor UI", () => {
     await expect(page.getByRole("button", { name: `Dismiss ${UI_UNKNOWN_RIOT_ID}` })).toHaveCount(0)
   })
 
-  test("UF-4: admin guard, make admin, remove, then Undo with no API call", async ({ page }) => {
+  test("UF-4: the Owner removes a player in Settings, then Undo with no API call", async ({ page }) => {
     startWorker()
     await waitFor("first sync done", () => jobsAreIdle() && readDatabase((db) => db.select().from(syncJobs).all().length > 0)).toBe(true)
-    await openPlayersFromAdminMenu(page)
+    await openSettingsFromAccountMenu(page)
     await addFriendFromForm(page)
     await waitFor("jobs idle", jobsAreIdle).toBe(true)
 
-    // the admin cannot be removed while others remain: the Remove popover explains why and queues nothing
-    await adminRow(page).getByRole("button", { name: /^Remove/ }).click()
-    await expect(page.getByText(`${ADMIN_RIOT_ID} is the admin`)).toBeVisible()
-    await page.getByRole("button", { name: "OK" }).click()
-
-    await friendRow(page).getByRole("button", { name: /^Make admin/ }).click()
-    await waitFor("friend is admin", () => findPlayer(henrik.friendPuuid)?.isAdmin).toBe(true)
-    await reloadUntil(page, async () => {
-      await expect(friendRow(page)).toContainText("Admin", { timeout: 1_000 })
-    })
-    await hydrated(page) // the header avatar follows the Linked Player now, not the Admin flag (#164)
-
-    // hand the admin flag back, then remove the friend and undo it
-    await adminRow(page).getByRole("button", { name: /^Make admin/ }).click()
-    await waitFor("old admin is admin again", () => findPlayer(henrik.friendPuuid)?.isAdmin).toBe(false)
-    await reloadUntil(page, async () => {
-      await expect(adminRow(page)).toContainText("Admin", { timeout: 1_000 })
-    })
-    await hydrated(page)
     await friendRow(page).getByRole("button", { name: /^Remove/ }).click()
     await page.getByRole("button", { name: "Remove", exact: true }).click()
     await expect(friendRow(page)).toContainText("Removed")

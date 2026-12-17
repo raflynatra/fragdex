@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { newlyBackfilledRiotIds, type PlayerRowData } from "./player-rows"
 
-const row = (status: PlayerRowData["status"], saved?: number): PlayerRowData => ({ id: "p1", puuid: "p1", riotId: "Ann#EUW", region: "eu", isAdmin: false, status, saved })
+const row = (status: PlayerRowData["status"], saved?: number): PlayerRowData => ({ id: "p1", puuid: "p1", riotId: "Ann#EUW", region: "eu", status, saved })
 
 describe("newlyBackfilledRiotIds", () => {
   it("reports a row that went from backfilling to active", () => {

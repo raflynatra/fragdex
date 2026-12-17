@@ -6,7 +6,6 @@ export type PlayerRowData = {
   puuid: string | null
   riotId: string
   region: string
-  isAdmin: boolean
   status: PlayerRowStatus
   /** Backfilling: matches saved so far (the worker gives no total). */
   saved?: number

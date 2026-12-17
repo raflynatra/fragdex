@@ -15,13 +15,12 @@ type Props = {
   carriedQuery: string
   otherTrackedCount: number
   isBusy: boolean
-  onMakeAdmin: () => void
   onRemove: () => void
   onUndo: () => void
   onDismiss: () => void
 }
 
-export function PlayerRow({ row, agent, nowMs, squadSlug, carriedQuery, otherTrackedCount, isBusy, onMakeAdmin, onRemove, onUndo, onDismiss }: Props) {
+export function PlayerRow({ row, agent, nowMs, squadSlug, carriedQuery, otherTrackedCount, isBusy, onRemove, onUndo, onDismiss }: Props) {
   const [name, tag] = row.riotId.split("#")
   const isLinked = row.status === "active" || row.status === "backfilling" || row.status === "queued"
   const idContent = (
@@ -49,7 +48,6 @@ export function PlayerRow({ row, agent, nowMs, squadSlug, carriedQuery, otherTra
         iconUrl={agent?.iconUrl ?? null}
         name={agent?.name ?? name}
         size="lg"
-        className={cn(row.isAdmin && "ring-2 ring-primary ring-offset-2 ring-offset-card")}
       />
       {isLinked ? (
         <Link
@@ -62,7 +60,6 @@ export function PlayerRow({ row, agent, nowMs, squadSlug, carriedQuery, otherTra
         <span className="flex min-w-0 flex-1 font-display text-lg font-semibold">{idContent}</span>
       )}
       <div className="flex shrink-0 items-center gap-2 xl:w-24">
-        {row.isAdmin && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">Admin</span>}
         <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs uppercase text-muted-foreground">{row.region}</span>
       </div>
       <div className="w-full pl-[52px] sm:order-last xl:order-none xl:w-56 xl:shrink-0 xl:pl-0"><PlayerStatus row={row} nowMs={nowMs} /></div>
@@ -72,12 +69,7 @@ export function PlayerRow({ row, agent, nowMs, squadSlug, carriedQuery, otherTra
           <Button id={`undo-${row.puuid}`} variant="outline" disabled={isBusy} onClick={onUndo}>Undo<span className="sr-only"> {row.riotId}</span></Button>
         ) : (
           <>
-            {!row.isAdmin && (
-              <Button variant="outline" disabled={isBusy} onClick={onMakeAdmin}>
-                Make admin<span className="sr-only"> for {row.riotId}</span>
-              </Button>
-            )}
-            <RemovePlayerPopover riotId={row.riotId} isAdmin={row.isAdmin} otherTrackedCount={otherTrackedCount} isBusy={isBusy} onConfirm={onRemove} />
+            <RemovePlayerPopover riotId={row.riotId} otherTrackedCount={otherTrackedCount} isBusy={isBusy} onConfirm={onRemove} />
           </>
         ))}
       </div>
