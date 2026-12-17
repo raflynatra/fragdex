@@ -46,7 +46,7 @@ async function PlainAccountSlot() {
 /** Squad name, nav, Mode/Act selects, Sync chip, live refresh and the account menu for one Squad. */
 async function SquadChrome({ squadParams }: { squadParams: SquadParams }) {
   const { squadSlug } = await squadParams
-  const { user, squadId, name } = await requireSquadAccess(squadSlug) // not-found for non-members
+  const { user, squadId, name, role } = await requireSquadAccess(squadSlug) // not-found for non-members
   const { sqlite, db } = openDatabase()
   const linkedPuuid = getLinkedPlayer(db, squadId, user.id)
   const linkedPlayer = linkedPuuid ? db.select().from(players).where(eq(players.puuid, linkedPuuid)).get() : null
@@ -58,7 +58,7 @@ async function SquadChrome({ squadParams }: { squadParams: SquadParams }) {
       <ModeSelect />
       <ActSelect />
       <div className="ml-auto"><SyncHeaderChip squadSlug={squadSlug} /></div>
-      <AdminMenu admin={linkedPlayer ? { riotId: linkedPlayer.riotId } : null} squadSlug={squadSlug} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} squadAccess={readSquadAccess(user.id)} />
+      <AdminMenu admin={linkedPlayer ? { riotId: linkedPlayer.riotId } : null} squadSlug={squadSlug} isOwner={role === "owner"} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} squadAccess={readSquadAccess(user.id)} />
       <LiveRefresh squadSlug={squadSlug} />
     </>
   )
@@ -77,7 +77,7 @@ export function SiteHeader({ squadParams }: { squadParams?: SquadParams }) {
           {squadParams ? <SquadChrome squadParams={squadParams} /> : <div className="ml-auto"><PlainAccountSlot /></div>}
         </Suspense>
       </div>
-      {squadParams && <SyncHeaderBanner />}
+      {squadParams && <SyncHeaderBanner squadParams={squadParams} />}
     </header>
   )
 }

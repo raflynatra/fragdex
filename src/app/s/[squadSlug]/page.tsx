@@ -37,7 +37,7 @@ function PlayerCardsSkeleton() {
 async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
   const { squadSlug } = await params
-  const { squadId, user } = await requireSquadAccess(squadSlug)
+  const { squadId, user, role } = await requireSquadAccess(squadSlug)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
@@ -68,7 +68,7 @@ async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ 
 
   const emptyKind = homeEmptyKind(entries)
   if (emptyKind === "no-players") {
-    return <EmptyBox message="No Tracked Player yet" hint="Use the admin menu (top right) and choose Manage players." />
+    return <EmptyBox message="No Tracked Player yet" hint={role === "owner" ? "Use the account menu (top right) and choose Settings." : "Ask the Owner to add players."} />
   }
   if (emptyKind === "no-matches") {
     return <EmptyBox message={`No ${modeLabel} Matches in ${actLabel ?? "this Act"} yet`} hint="Play a Match or switch Act → All-time." />

@@ -42,8 +42,8 @@ Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · na
 - Rounds: round strip (icon per end type, coloured by winner, "Swap" divider at 13), legend, selected Round card (result, side, plant info, score after, both buys, kill feed with time, killer → weapon art → victim). The prototype's headshot marker is dropped: the API has no per-kill headshot flag (`docs/api/api-findings.md`).
 - Economy: 4 tiles (Pistol/Eco/Half/Full won of played) + grouped bar chart of both Teams' loadout per Round (faded = lost).
 
-## Players (`/players`)
-Tracked Player editor: add form (Riot ID + region) on the left, list on the right with Make admin, Remove (confirm popover) and Undo (24 h). Full design: `docs/design/players-page-design.md`.
+## Settings — Players (`/s/[squadSlug]/settings`)
+Owner-only. The Players section is this Squad's Tracked Player editor: add form (Riot ID + region) on the left, list on the right with Remove (confirm popover) and Undo (24 h). Removal hides the player from this Squad only. #166, #167 and #169 add the other sections (API Key, Members & Invite, Squad profile and danger zone). Full editor design: `docs/design/players-page-design.md` (see its superseded note).
 
 ## Squad — hall of fame
 - Hero: "Squad MVP · {Act}", Admin-style portrait of the MVP, points and Awards held as amber chips, #2 and #3 chips, the points rule as small print.

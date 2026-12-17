@@ -18,11 +18,11 @@ export async function requestSync(squadSlug: string): Promise<{ queued: boolean 
 
 /** Polled by the live-refresh client; changes whenever a job is queued, starts or finishes. */
 export async function readLatestJobMarker(squadSlug: string): Promise<string> {
-  await requireSquadAccessForAction(squadSlug)
+  const { squadId } = await requireSquadAccessForAction(squadSlug)
   try {
     const { sqlite, db } = openDatabase()
     try {
-      return getLatestJobMarker(db)
+      return getLatestJobMarker(db, squadId)
     } finally {
       sqlite.close()
     }

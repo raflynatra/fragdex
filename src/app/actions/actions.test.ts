@@ -20,7 +20,7 @@ vi.mock("@/db/connection", async (importOriginal) => {
   return { ...original, openDatabase: (path?: string) => (path ? original.openDatabase(path) : { db: harness.database, sqlite: { close() {} } }) }
 })
 
-import { addPlayer, makeAdmin, removePlayer, undoRemovePlayer } from "./players"
+import { addPlayer, removePlayer, undoRemovePlayer } from "./players"
 import { readLatestJobMarker, requestSync } from "./sync"
 import { requireSquadAccess } from "@/lib/squad-access"
 
@@ -34,21 +34,23 @@ beforeEach(() => {
   harness.userId = null
   for (const id of ["owner", "member", "outsider"]) db.insert(users).values({ id, name: id, email: `${id}@example.test`, createdAt: new Date(NOW), updatedAt: new Date(NOW) }).run()
   db.insert(players).values([
-    { puuid: "p1", riotId: "A#1", region: "eu", isAdmin: true }, { puuid: "p2", riotId: "B#1", region: "eu" },
+    { puuid: "p1", riotId: "A#1", region: "eu" }, { puuid: "p2", riotId: "B#1", region: "eu" },
     { puuid: "p3", riotId: "C#1", region: "eu", status: "removed", removedAt: Date.now() }, // inside the undo window
   ]).run()
   db.insert(squads).values({ id: 1, name: "Squad", slug: "squad", ownerUserId: "owner", createdAt: NOW }).run()
-  db.insert(squadPlayers).values({ squadId: 1, puuid: "p1", addedAt: NOW }).run()
+  db.insert(squadPlayers).values([
+    { squadId: 1, puuid: "p1", addedAt: NOW }, { squadId: 1, puuid: "p2", addedAt: NOW },
+    { squadId: 1, puuid: "p3", status: "removed", removedAt: Date.now(), addedAt: NOW }, // inside the undo window
+  ]).run()
   db.insert(squadMembers).values([{ squadId: 1, userId: "owner", role: "owner", joinedAt: NOW }, { squadId: 1, userId: "member", role: "member", joinedAt: NOW }]).run()
 })
 
 const sync = () => requestSync("squad")
 const marker = () => readLatestJobMarker("squad")
 const editorActions = {
-  addPlayer: () => addPlayer("New#EUW", "eu"),
-  removePlayer: () => removePlayer("p2"),
-  undoRemovePlayer: () => undoRemovePlayer("p3"),
-  makeAdmin: () => makeAdmin("p2"),
+  addPlayer: () => addPlayer("squad", "New#EUW", "eu"),
+  removePlayer: () => removePlayer("squad", "p2"),
+  undoRemovePlayer: () => undoRemovePlayer("squad", "p3"),
 }
 
 describe("Sync now and the live-refresh marker", () => {
@@ -73,7 +75,7 @@ describe("Sync now and the live-refresh marker", () => {
   })
 })
 
-describe("the interim Players editor actions", () => {
+describe("the Settings Players actions", () => {
   it.each(Object.keys(editorActions) as (keyof typeof editorActions)[])("%s: rejects signed out, a non-member and a Member", async (name) => {
     for (const userId of [null, "outsider", "member"]) {
       harness.userId = userId
@@ -85,7 +87,7 @@ describe("the interim Players editor actions", () => {
   it.each(Object.keys(editorActions) as (keyof typeof editorActions)[])("%s: lets the Owner queue a job", async (name) => {
     harness.userId = "owner"
     expect(await editorActions[name]()).toMatchObject({ ok: true })
-    expect(db.select().from(syncJobs).all()).toHaveLength(1)
+    expect(db.select().from(syncJobs).all()).toMatchObject([{ squadId: 1, status: "pending" }])
   })
 })
 

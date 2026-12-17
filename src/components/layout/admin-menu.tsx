@@ -23,7 +23,7 @@ function initialsOf(name: string) {
   return initials || "?"
 }
 
-function AccountMenuPopover({ admin, squadSlug, user, isOperator, squadAccess, carriedParams }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator: boolean; squadAccess: SquadAccess; carriedParams?: URLSearchParams }) {
+function AccountMenuPopover({ admin, squadSlug, isOwner, user, isOperator, squadAccess, carriedParams }: { admin: AdminMenuData | null; squadSlug: string | null; isOwner: boolean; user: SignedInUser; isOperator: boolean; squadAccess: SquadAccess; carriedParams?: URLSearchParams }) {
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [name, tag] = admin ? admin.riotId.split("#") : ["", undefined]
@@ -46,10 +46,10 @@ function AccountMenuPopover({ admin, squadSlug, user, isOperator, squadAccess, c
               {name}
               {tag !== undefined && <span className="text-muted-foreground">#{tag}</span>}
             </span>
-            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">Admin</span>
+            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">You</span>
           </div>
         ) : (
-          <p className="border-t border-border px-2 py-1.5 text-muted-foreground">No admin yet</p>
+          <p className="border-t border-border px-2 py-1.5 text-muted-foreground">No Linked Player yet</p>
         )}
         {squadSlug !== null && <nav aria-label="Admin" className="flex flex-col border-t border-border pt-1">
           {admin && (
@@ -61,9 +61,11 @@ function AccountMenuPopover({ admin, squadSlug, user, isOperator, squadAccess, c
               View profile
             </Link>
           )}
-          <Link href="/players" className={itemClassName} onClick={() => setIsOpen(false)}>
-            Manage players
-          </Link>
+          {isOwner && (
+            <Link href={`/s/${squadSlug}/settings`} className={itemClassName} onClick={() => setIsOpen(false)}>
+              Settings
+            </Link>
+          )}
         </nav>}
         <div className="flex flex-col border-t border-border pt-1">
           {squadAccess.squadCount > 1 && (
@@ -98,15 +100,15 @@ function AccountMenuPopover({ admin, squadSlug, user, isOperator, squadAccess, c
   )
 }
 
-function AccountMenuWithParams({ admin, squadSlug, user, isOperator, squadAccess }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator: boolean; squadAccess: SquadAccess }) {
-  return <AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} squadAccess={squadAccess} carriedParams={useSearchParams()} />
+function AccountMenuWithParams({ admin, squadSlug, isOwner, user, isOperator, squadAccess }: { admin: AdminMenuData | null; squadSlug: string | null; isOwner: boolean; user: SignedInUser; isOperator: boolean; squadAccess: SquadAccess }) {
+  return <AccountMenuPopover admin={admin} squadSlug={squadSlug} isOwner={isOwner} user={user} isOperator={isOperator} squadAccess={squadAccess} carriedParams={useSearchParams()} />
 }
 
 /** Header avatar menu for the signed-in User; outside a Squad (`squadSlug` null) it shows the account and Sign out only. The profile link carries mode/act once the search params resolve. */
-export function AdminMenu({ admin, squadSlug, user, isOperator = false, squadAccess }: { admin: AdminMenuData | null; squadSlug: string | null; user: SignedInUser; isOperator?: boolean; squadAccess: SquadAccess }) {
+export function AdminMenu({ admin, squadSlug, isOwner = false, user, isOperator = false, squadAccess }: { admin: AdminMenuData | null; squadSlug: string | null; isOwner?: boolean; user: SignedInUser; isOperator?: boolean; squadAccess: SquadAccess }) {
   return (
-    <Suspense fallback={<AccountMenuPopover admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} squadAccess={squadAccess} />}>
-      <AccountMenuWithParams admin={admin} squadSlug={squadSlug} user={user} isOperator={isOperator} squadAccess={squadAccess} />
+    <Suspense fallback={<AccountMenuPopover admin={admin} squadSlug={squadSlug} isOwner={isOwner} user={user} isOperator={isOperator} squadAccess={squadAccess} />}>
+      <AccountMenuWithParams admin={admin} squadSlug={squadSlug} isOwner={isOwner} user={user} isOperator={isOperator} squadAccess={squadAccess} />
     </Suspense>
   )
 }

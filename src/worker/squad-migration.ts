@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm"
+import { count } from "drizzle-orm"
 import { players, squadPlayers, squads } from "@/db/schema"
 import { LEGACY_SQUAD_SLUG } from "@/db/squads"
 import type { Database } from "./normalize/raw-store"
@@ -20,16 +20,3 @@ export function migrateLegacyPlayersIntoSquad(db: Database, now: () => number = 
   }, { behavior: "immediate" })
 }
 
-/**
- * Interim (until per-Squad editing, #165): the Players editor still writes `players`, so mirror its adds and removals into the
- * migrated Squad. No-op when that Squad does not exist.
- */
-export function mirrorPlayerIntoLegacySquad(db: Database, puuids: string[], status: "active" | "removed", now: () => number = Date.now) {
-  const squad = db.select({ id: squads.id }).from(squads).where(eq(squads.slug, LEGACY_SQUAD_SLUG)).get()
-  if (!squad) return
-  for (const puuid of puuids) {
-    const removedAt = status === "removed" ? now() : null
-    db.insert(squadPlayers).values({ squadId: squad.id, puuid, status, removedAt, addedAt: now() })
-      .onConflictDoUpdate({ target: [squadPlayers.squadId, squadPlayers.puuid], set: { status, removedAt } }).run()
-  }
-}

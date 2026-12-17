@@ -35,7 +35,7 @@ export function AddPlayerForm({ onAdd, defaultRegion }: { onAdd: (riotId: string
 
   return (
     <div className="rounded-lg border border-border bg-card p-4 lg:sticky lg:top-20">
-      <h2 id="add-heading" className="mb-3 font-display text-lg font-semibold uppercase tracking-wider">Add a player</h2>
+      <h3 id="add-heading" className="mb-3 font-display text-lg font-semibold uppercase tracking-wider">Add a player</h3>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="riotid" className={labelClassName}>Riot ID</label>

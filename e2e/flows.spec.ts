@@ -30,7 +30,7 @@ test.describe("narrow header", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(width)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       await adminButton.click()
-      await expect(page.getByRole("link", { name: "Manage players" })).toBeVisible()
+      await expect(page.getByRole("link", { name: "Settings" })).toBeVisible()
     })
   }
 })

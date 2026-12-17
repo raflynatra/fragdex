@@ -5,14 +5,16 @@ import { eq } from "drizzle-orm"
 import { describe, expect, it, vi } from "vitest"
 import { readConfigError, readConfigStatus, writeConfigStatus } from "@/config/config-status"
 import { migrateDatabase, openDatabase } from "@/db/connection"
-import { syncJobs } from "@/db/schema"
+import { squadPlayers, squads, syncJobs } from "@/db/schema"
 import { chipText, formatAgo } from "@/lib/sync-chip"
 import { enqueueSyncIfIdle } from "@/worker/sync"
-import { getLatestJobMarker, getSyncStatus, readSyncStatusSafely } from "./sync-status"
+import { getLatestJobMarker, getSquadUnresolvedRiotIds, getSyncStatus, readSyncStatusSafely } from "./sync-status"
 
 function setup() {
   const { db } = openDatabase(":memory:")
   migrateDatabase(db)
+  db.insert(squads).values([{ id: 1, name: "One", slug: "one", createdAt: 0 }, { id: 2, name: "Two", slug: "two", createdAt: 0 }]).run()
+  db.insert(squadPlayers).values([{ squadId: 1, puuid: "p", addedAt: 0 }, { squadId: 2, puuid: "other", addedAt: 0 }]).run()
   return db
 }
 
@@ -30,14 +32,14 @@ describe("Sync now enqueue", () => {
 
 describe("getSyncStatus", () => {
   it("is empty on a fresh database", () => {
-    expect(getSyncStatus(setup())).toEqual({ recentJobs: [], activeJob: null, lastSyncedAt: null, failedJob: null })
+    expect(getSyncStatus(setup(), 1)).toEqual({ recentJobs: [], activeJob: null, lastSyncedAt: null, failedJob: null })
   })
 
   it("reports the running job, last successful sync and no failure", () => {
     const db = setup()
     db.insert(syncJobs).values({ kind: "sync", status: "done", createdAt: 1, finishedAt: 100 }).run()
     db.insert(syncJobs).values({ kind: "backfill", puuid: "p", status: "running", progress: { page: 2, matchesSaved: 30 }, createdAt: 2 }).run()
-    const status = getSyncStatus(db)
+    const status = getSyncStatus(db, 1)
     expect(status.activeJob?.kind).toBe("backfill")
     expect(status.lastSyncedAt).toBe(100)
     expect(status.failedJob).toBeNull()
@@ -47,9 +49,9 @@ describe("getSyncStatus", () => {
   it("shows the failure only while the newest finished job failed", () => {
     const db = setup()
     db.insert(syncJobs).values({ kind: "sync", status: "failed", error: "API key missing or invalid", createdAt: 1, finishedAt: 2 }).run()
-    expect(getSyncStatus(db).failedJob?.error).toBe("API key missing or invalid")
+    expect(getSyncStatus(db, 1).failedJob?.error).toBe("API key missing or invalid")
     db.insert(syncJobs).values({ kind: "sync", status: "done", createdAt: 3, finishedAt: 4 }).run()
-    expect(getSyncStatus(db).failedJob).toBeNull()
+    expect(getSyncStatus(db, 1).failedJob).toBeNull()
   })
 })
 
@@ -58,7 +60,7 @@ describe("failure banner ordering", () => {
     const db = setup()
     db.insert(syncJobs).values({ kind: "backfill", puuid: "p", status: "done", createdAt: 1, finishedAt: 500 }).run()
     db.insert(syncJobs).values({ kind: "sync", status: "failed", error: "boom", createdAt: 2, finishedAt: 100 }).run()
-    expect(getSyncStatus(db).failedJob).toBeNull()
+    expect(getSyncStatus(db, 1).failedJob).toBeNull()
   })
 })
 
@@ -67,9 +69,9 @@ describe("failed add_player", () => {
     const db = setup()
     db.insert(syncJobs).values({ kind: "sync", status: "failed", error: "boom", createdAt: 1, finishedAt: 10 }).run()
     db.insert(syncJobs).values({ kind: "add_player", puuid: "p", status: "failed", error: "not found", createdAt: 2, finishedAt: 20 }).run()
-    expect(getSyncStatus(db).failedJob?.kind).toBe("sync")
+    expect(getSyncStatus(db, 1).failedJob?.kind).toBe("sync")
     db.delete(syncJobs).where(eq(syncJobs.kind, "sync")).run()
-    expect(getSyncStatus(db).failedJob).toBeNull()
+    expect(getSyncStatus(db, 1).failedJob).toBeNull()
   })
 })
 
@@ -78,8 +80,8 @@ describe("readSyncStatusSafely", () => {
     const directory = mkdtempSync(path.join(tmpdir(), "fragdex-safe-status-"))
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
     try {
-      expect(readSyncStatusSafely(path.join(directory, "empty.db"))).toBeNull()
-      expect(readSyncStatusSafely(path.join(directory, "missing", "x.db"))).toBeNull()
+      expect(readSyncStatusSafely(1, path.join(directory, "empty.db"))).toBeNull()
+      expect(readSyncStatusSafely(1, path.join(directory, "missing", "x.db"))).toBeNull()
       expect(errorSpy).toHaveBeenCalledTimes(2)
     } finally {
       errorSpy.mockRestore()
@@ -148,12 +150,64 @@ describe("readConfigStatus", () => {
 describe("getLatestJobMarker", () => {
   it("changes when a job is queued or finishes; stable otherwise", () => {
     const db = setup()
-    const empty = getLatestJobMarker(db)
-    expect(getLatestJobMarker(db)).toBe(empty)
+    const empty = getLatestJobMarker(db, 1)
+    expect(getLatestJobMarker(db, 1)).toBe(empty)
     enqueueSyncIfIdle(db)
-    const queued = getLatestJobMarker(db)
+    const queued = getLatestJobMarker(db, 1)
     db.update(syncJobs).set({ status: "done", finishedAt: 5 }).run()
-    const done = getLatestJobMarker(db)
+    const done = getLatestJobMarker(db, 1)
     expect(new Set([empty, queued, done]).size).toBe(3)
+  })
+})
+
+describe("sync status is scoped to the Squad", () => {
+  function twoSquads() {
+    const db = setup()
+    db.insert(syncJobs).values([
+      { kind: "sync", squadId: 2, status: "failed", error: "other Squad sync failed", createdAt: 1, finishedAt: 10 },
+      { kind: "backfill", puuid: "other", status: "running", progress: { page: 1, matchesSaved: 7 }, createdAt: 2 },
+      { kind: "add_player", squadId: 2, payload: { riotId: "secret#2", region: "eu" }, status: "failed", error: "could not find secret#2", createdAt: 3, finishedAt: 11 },
+    ]).run()
+    return db
+  }
+
+  it("never shows another Squad's jobs, failures or active Backfill", () => {
+    const status = getSyncStatus(twoSquads(), 1)
+    expect(status).toEqual({ recentJobs: [], activeJob: null, lastSyncedAt: null, failedJob: null })
+  })
+
+  it("shows the Squad's own jobs, its players' Backfills and the scheduled Syncs for all", () => {
+    const db = twoSquads()
+    db.insert(syncJobs).values([
+      { kind: "sync", squadId: 1, status: "done", createdAt: 4, finishedAt: 100 },
+      { kind: "backfill", puuid: "p", status: "running", createdAt: 5 },
+      { kind: "sync", status: "failed", error: "scheduled sync failed", createdAt: 6, finishedAt: 200 },
+    ]).run()
+    const status = getSyncStatus(db, 1)
+    expect(status.recentJobs.map((job) => job.kind)).toEqual(["sync", "backfill", "sync"])
+    expect(status.activeJob).toMatchObject({ kind: "backfill", puuid: "p" })
+    expect(status.failedJob?.error).toBe("scheduled sync failed")
+    expect(getSyncStatus(db, 2).failedJob?.error).toBe("scheduled sync failed")
+  })
+
+  it("moves the job marker only for the Squad's own jobs", () => {
+    const db = twoSquads()
+    const before = getLatestJobMarker(db, 1)
+    db.insert(syncJobs).values({ kind: "sync", squadId: 2, status: "pending", createdAt: 20 }).run()
+    db.insert(syncJobs).values({ kind: "backfill", puuid: "other", status: "pending", createdAt: 21 }).run()
+    expect(getLatestJobMarker(db, 1)).toBe(before)
+    expect(getLatestJobMarker(db, 2)).not.toBe(getLatestJobMarker(setup(), 2))
+    db.insert(syncJobs).values({ kind: "sync", squadId: 1, status: "pending", createdAt: 22 }).run()
+    expect(getLatestJobMarker(db, 1)).not.toBe(before)
+  })
+
+  it("lists only the unresolved Riot IDs this Squad tried to add", () => {
+    const db = twoSquads()
+    db.insert(syncJobs).values({ kind: "add_player", squadId: 1, payload: { riotId: "Mine#1", region: "eu" }, status: "failed", createdAt: 30, finishedAt: 31 }).run()
+    const unresolved = ["secret#2", "mine#1", "stray#3"]
+    expect(getSquadUnresolvedRiotIds(db, 1, unresolved)).toEqual(["mine#1"])
+    expect(getSquadUnresolvedRiotIds(db, 2, unresolved)).toEqual(["secret#2"])
+    db.insert(syncJobs).values({ kind: "add_player", squadId: 2, payload: { riotId: "mine#1", region: "eu" }, status: "pending", createdAt: 32 }).run() // Squad 2 queued the same ID, but it has not failed for them
+    expect(getSquadUnresolvedRiotIds(db, 2, unresolved)).toEqual(["secret#2"])
   })
 })

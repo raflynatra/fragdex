@@ -1,15 +1,13 @@
 import { and, eq, inArray, isNotNull, lte, ne, or, gt } from "drizzle-orm"
-import { matchPlayers, matches, mmrHistory, playerAliases, players, rawMatches, syncJobs } from "@/db/schema"
+import { matchPlayers, matches, mmrHistory, playerAliases, players, rawMatches, squadPlayers, syncJobs } from "@/db/schema"
 import type { Database } from "./normalize/raw-store"
-import { mirrorPlayerIntoLegacySquad } from "./squad-migration"
 
 export const REMOVAL_GRACE_MS = 24 * 60 * 60_000 // FR-3
 
-/** Marks active players as removed (hidden, not synced). Their data stays until a purge after the grace period. */
+/** Marks active players as removed everywhere (hidden, not synced; used by the one-time config import). Their data stays until a purge after the grace period. */
 export function markRemoved(db: Database, puuids: string[], now: () => number = Date.now) {
   if (!puuids.length) return
   db.update(players).set({ status: "removed", removedAt: now() }).where(inArray(players.puuid, puuids)).run()
-  mirrorPlayerIntoLegacySquad(db, puuids, "removed", now)
 }
 
 /**
@@ -39,6 +37,7 @@ export function purgePlayer(db: Database, puuid: string, now: () => number = Dat
     }
     tx.delete(mmrHistory).where(eq(mmrHistory.puuid, puuid)).run()
     tx.delete(playerAliases).where(eq(playerAliases.puuid, puuid)).run()
+    tx.delete(squadPlayers).where(eq(squadPlayers.puuid, puuid)).run() // purged: no Undo left in any Squad
     tx.delete(players).where(eq(players.puuid, puuid)).run()
     return true
   })

@@ -158,7 +158,8 @@ export const findJob = (kind: "backfill" | "purge", puuid: string, status: "done
   readDatabase((db) => db.select().from(syncJobs).where(and(eq(syncJobs.kind, kind), eq(syncJobs.puuid, puuid), eq(syncJobs.status, status))).get())
 
 /** Queues a player job the way the web app does (ADR 005); the running worker claims it on its next poll. */
-const insertPlayerJob = (values: { kind: "add_player" | "remove_player" | "set_admin"; puuid?: string; payload?: { riotId: string; region: string } }) =>
-  readDatabase((db) => db.insert(syncJobs).values({ ...values, status: "pending", createdAt: Date.now() }).run())
+const SQUAD_ID = 1 // the seeded, migrated Squad "squad"
+const insertPlayerJob = (values: { kind: "add_player" | "remove_player"; puuid?: string; payload?: { riotId: string; region: string } }) =>
+  readDatabase((db) => db.insert(syncJobs).values({ ...values, squadId: SQUAD_ID, status: "pending", createdAt: Date.now() }).run())
 export const queueAddPlayer = (riotId: string) => insertPlayerJob({ kind: "add_player", payload: { riotId, region: "ap" } }) // also Undo: add_player for a removed Riot ID
 export const queueRemovePlayer = (puuid: string) => insertPlayerJob({ kind: "remove_player", puuid })
