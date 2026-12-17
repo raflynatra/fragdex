@@ -1,3 +1,5 @@
+> **Superseded in part by #165 (2026-12-17, ADR-007).** The editor no longer lives at `/players`: it is the Players section of the Owner-only Squad Settings page (`/s/[squadSlug]/settings`), reached from "Settings" in the account menu. There is no Admin any more. "Make admin", the Admin pill and ring, the admin guard and the "Manage players" link are gone. Each Squad has one Owner, and Home features the viewer's Linked Player. Removal works per Squad: the 24 h purge starts only when no Squad tracks the player. The list layout, row states, add form, progress and accessibility rules below still apply.
+
 # `/players` page design brief (issue #141)
 
 Source: ui-architect brief, 2026-12-08. Follow the code's tokens and components, not the older wording in design-system.md (code uses `rounded-lg`, page padding `p-6`).
