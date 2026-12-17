@@ -3,7 +3,7 @@ import { players, squadMembers, squadPlayers, squads, users } from "@/db/schema"
 import { E2E_AUTH_ENV } from "./auth-env"
 import { seedSignedInUser } from "./auth-session"
 import { expect, signedInCookie, test } from "./fixtures"
-import { readDatabase } from "./harness"
+import { ADMIN_RIOT_ID, readDatabase } from "./harness"
 
 // Retry the click: a Squad page hydrates after first paint, and a click before that opens nothing.
 async function openAccountMenu(page: import("@playwright/test").Page) {
@@ -218,6 +218,33 @@ test("a Linked Player set on /account features them on that Squad's Home only, a
   await expect(page.getByRole("link", { name: "Account B" })).toHaveAttribute("aria-current", "page")
   await page.getByRole("link", { name: "Account A" }).click()
   await expect(page).toHaveURL(/\/s\/e2e-acct-link-a$/)
+})
+
+test("the Linked Player set on /account shows the You marker on the seeded Squad's Home", async ({ page }) => {
+  const seededOwnerWhere = eq(squadMembers.userId, "user-e2e-signed-in-session")
+  const seededLinkedPuuid = readDatabase((db) => db.select().from(squadMembers).where(seededOwnerWhere).get()!.linkedPuuid)
+  expect(seededLinkedPuuid).toBeTruthy()
+  const youMarker = page.getByRole("list").filter({ has: page.getByRole("link", { name: ADMIN_RIOT_ID }) }).getByText("You", { exact: true })
+  const squadRow = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Squad", exact: true }) })
+  async function chooseLinkedPlayer(label: string) {
+    await page.goto("/account")
+    // Retry: the select is inert until the page hydrates.
+    await expect(async () => {
+      await squadRow.getByLabel("Linked Player").selectOption({ label })
+      await expect(squadRow.getByText("Saved")).toBeVisible({ timeout: 1000 })
+    }).toPass()
+    await page.goto("/s/squad")
+    await expect(page.getByRole("link", { name: ADMIN_RIOT_ID })).toBeVisible()
+  }
+  try {
+    await chooseLinkedPlayer("None")
+    await expect(youMarker).toHaveCount(0)
+    await chooseLinkedPlayer(ADMIN_RIOT_ID)
+    await expect(youMarker).toBeVisible()
+  } finally {
+    // Leave the shared seed as found for the specs that follow.
+    readDatabase((db) => db.update(squadMembers).set({ linkedPuuid: seededLinkedPuuid }).where(seededOwnerWhere).run())
+  }
 })
 
 test("a Member leaves a Squad and it disappears from the list and the switcher; the Owner is blocked", async ({ page, context }) => {
