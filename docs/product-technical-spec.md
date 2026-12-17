@@ -146,7 +146,7 @@ All Match and rank data comes from the unofficial HenrikDev API, which wraps the
 **Limits and terms**
 
 - Free key: 30 requests per minute, per key. Respect `x-ratelimit-remaining` / `x-ratelimit-reset`; back off on 429.
-- Key lives in `.env.local` as `HENRIKDEV_API_KEY` (git-ignored); sent as the `Authorization` header.
+- Key lives in `.env.local` as `HENRIKDEV_API_KEY` (git-ignored); sent as the `Authorization` header. *Superseded by ADR-007: each Squad stores its own encrypted key in Settings; `HENRIKDEV_API_KEY` is read once by the migration.*
 - HenrikDev terms: players must consent, no large analytics projects. A private friends-only tracker fits.
 
 **Verified quirks the code must handle**
@@ -208,7 +208,7 @@ Columns added after this table was written (`match_teams`, `mode_type`, `game_ve
 
 Only the worker process calls HenrikDev, so it alone owns the rate budget and de-duplication. Jobs run one at a time from the `sync_jobs` queue.
 
-**Config reconciliation** (on worker start and on every save of `tracked-players.json`, via `fs.watch`)
+**Config reconciliation** (on worker start and on every save of `tracked-players.json`, via `fs.watch`) *(Retired by #166 / ADR-007: no config file is imported or watched; Squads manage Tracked Players in Settings.)*
 
 1. Read the list of Riot IDs, each player's region and which one is the Admin (format in docs/api/api-contracts.md §3.1).
 2. Unknown Riot ID → resolve to PUUID. Same PUUID as an existing player = a rename: update `riot_id`, add an alias. New PUUID = insert player, queue a `backfill` job.
@@ -349,7 +349,7 @@ The design is finished and prototyped; nothing of the real app is built yet. Bui
 | ADRs | `docs/a``rchitecture/adr/``001` – `00``4` |
 | API findings | `docs/``api/api-finding``s.md` |
 | Real API fixtures | `tests/fixtures/henrikdev/` (+ `scripts/record-henrikdev-fixtures.mjs` to re-record) |
-| API key | `.env.local` → `HENRIKDEV_API_KEY` (never commit, never print) |
+| API key | `.env.local` → `HENRIKDEV_API_KEY` (never commit, never print). Superseded by ADR-007: per-Squad keys in `squad_api_keys`, encrypted under `KEY_ENCRYPTION_SECRET` |
 | This spec in the repo | docs/product-technical-spec.md (Markdown export of this doc) |
 
 **Rules for whoever builds it**
