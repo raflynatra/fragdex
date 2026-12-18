@@ -1,0 +1,50 @@
+# Secrets live in .env.production (git ignores .env*); see the README "Deploy" section.
+services:
+  migrate:
+    build: .
+    image: fragdex
+    command: ["npx", "drizzle-kit", "migrate"]
+    volumes:
+      - fragdex-data:/app/data
+    restart: "no"
+
+  app:
+    build: .
+    image: fragdex
+    env_file: .env.production
+    volumes:
+      - fragdex-data:/app/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    build: .
+    image: fragdex
+    command: ["npx", "tsx", "worker.ts"]
+    env_file: .env.production
+    volumes:
+      - fragdex-data:/app/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS, e.g. in .env (the public domain)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  fragdex-data:
+  caddy-data:
