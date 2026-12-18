@@ -3,8 +3,8 @@ import { cn } from "cn"
 import { AccountMenu, Brand, Filters, PlayerSearch, SquadSwitcher, SyncPill, type NavItem } from "./parts"
 import type { ShellData } from "./shell-data"
 
-/** A: two-tier top bar. Row 1 = brand, Squad switcher, search, sync, avatar; row 2 = primary nav with an underline on the active page, Mode/Act on the right (own row below md). */
-export function ShellA({ data, nav, children }: { data: ShellData; nav: NavItem[]; children: React.ReactNode }) {
+/** A: two-tier top bar. Row 1 = brand, Squad switcher, search, sync, avatar; row 2 = primary nav with an underline on the active page, Mode/Act on the right (own row below md; `hideFilters` drops them on account-level pages such as /account). */
+export function ShellA({ data, nav, hideFilters = false, children }: { data: ShellData; nav: NavItem[]; hideFilters?: boolean; children: React.ReactNode }) {
   return (
     <>
       <header className="sticky top-7 z-30 border-b border-border bg-background/95 backdrop-blur">
@@ -27,9 +27,9 @@ export function ShellA({ data, nav, children }: { data: ShellData; nav: NavItem[
                 </Link>
               ))}
             </nav>
-            <Filters data={data} className="ml-auto hidden md:flex" />
+            {!hideFilters && <Filters data={data} className="ml-auto hidden md:flex" />}
           </div>
-          <div className="border-t border-border px-4 py-2 md:hidden"><Filters data={data} /></div>
+          {!hideFilters && <div className="border-t border-border px-4 py-2 md:hidden"><Filters data={data} /></div>}
         </div>
       </header>
       {children}
