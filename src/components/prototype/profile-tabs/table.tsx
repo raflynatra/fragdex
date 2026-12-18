@@ -76,7 +76,7 @@ function PriorityTable<Row>({ label, columns, rows, rowKey, groupOf }: DataTable
       <div role="row" className="flex items-center gap-3 px-3 py-2.5 text-xs uppercase tracking-wide text-muted-foreground">
         <span role="columnheader" className="min-w-0 flex-1">{primary.label}</span>
         {rest.map((column) => <span key={column.key} role="columnheader" className={cn("shrink-0 text-right", column.width ?? "w-16", blockVisibility[column.priority])}>{column.label}</span>)}
-        <span aria-hidden className="w-4 shrink-0" />
+        <span aria-hidden className="w-4 shrink-0 lg:hidden" />
       </div>
       {withGroups(rows, rowKey, groupOf,
         (group) => <div key={`g-${group.key}`} role="row" className="border-t border-border bg-muted/40 px-3 py-2"><GroupHeading group={group} /></div>,
@@ -84,12 +84,12 @@ function PriorityTable<Row>({ label, columns, rows, rowKey, groupOf }: DataTable
           const hidden = rest.filter((column) => column.priority > 1)
           return (
             <details key={rowKey(row)} role="row" className="group border-t border-border">
-              <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2 outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer lg:pointer-events-none lg:cursor-default list-none items-center gap-3 px-3 py-2 outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                 <span role="cell" className="min-w-0 flex-1">{primary.cell(row)}</span>
                 {rest.map((column) => <span key={column.key} role="cell" className={cn("shrink-0 text-right", column.width ?? "w-16", blockVisibility[column.priority])}>{column.cell(row)}</span>)}
-                <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90", !hidden.length && "invisible", hidden.every((column) => column.priority === 3) ? "lg:invisible" : hidden.every((column) => column.priority === 2) ? "sm:invisible" : "lg:invisible")} />
+                <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90 lg:hidden", !hidden.length && "invisible", hidden.every((column) => column.priority === 3) ? "lg:hidden" : hidden.every((column) => column.priority === 2) ? "sm:invisible" : "lg:hidden")} />
               </summary>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-dashed border-border bg-muted/20 px-3 py-2.5 sm:grid-cols-3">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-dashed border-border bg-muted/20 px-3 py-2.5 sm:grid-cols-3 lg:hidden">
                 {hidden.map((column) => (
                   <div key={column.key} className={hiddenOnlyBelow[column.priority]}>
                     <dt className="text-xs uppercase tracking-wide text-muted-foreground">{column.label}</dt>
