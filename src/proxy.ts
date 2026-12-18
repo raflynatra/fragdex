@@ -12,5 +12,5 @@ export function proxy(request: NextRequest) {
   return NextResponse.next({ request: { headers: requestHeaders } })
 }
 
-// Public: the sign-in page, the auth API (OAuth callbacks), and static assets.
-export const config = { matcher: ["/((?!sign-in/|sign-in$|api/auth/|api/auth$|_next/static|_next/image|favicon.ico).*)"] }
+// Public: /prototype (dev-only, 404 in production), the sign-in page, the auth API (OAuth callbacks), and static assets.
+export const config = { matcher: ["/((?!prototype|sign-in/|sign-in$|api/auth/|api/auth$|_next/static|_next/image|favicon.ico).*)"] }
