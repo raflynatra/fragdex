@@ -6,7 +6,7 @@ import { getSquadTrackedPuuids, getUser } from "@/db/squads"
 import { players, squads } from "@/db/schema"
 import { loadShellData, type ShellData } from "@/components/prototype/shell/shell-data"
 
-export type PublicPageKey = "landing" | "sign-in" | "invite"
+export type PublicPageKey = "welcome" | "landing" | "sign-in" | "invite"
 export type PublicState = string
 
 export type InviteSquad = { name: string; ownerName: string; memberCount: number; trackedCount: number; riotIds: string[] }

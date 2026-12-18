@@ -108,6 +108,7 @@ export function Muted({ children, className }: { children: ReactNode; className?
 /** Prototype-only strip: jump between pages and edge states (not part of any variant). */
 export function StateStrip({ current }: { current: { v: string; page: string; state: string } }) {
   const groups: { page: string; states: string[] }[] = [
+    { page: "welcome", states: ["default"] },
     { page: "landing", states: ["many", "one", "none", "creator"] },
     { page: "sign-in", states: ["default", "invite", "error", "redirecting"] },
     { page: "invite", states: ["valid", "joining", "signed-out", "member", "invalid"] },
