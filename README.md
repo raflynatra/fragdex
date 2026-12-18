@@ -31,7 +31,7 @@ Create two git-ignored files next to `compose.yaml` (`.env*` is in `.gitignore`)
 SITE_ADDRESS=fragdex.example.com
 ```
 
-`.env.production` holds the secrets (start from `.env.example`). `app` and `worker` both load it; each refuses to start, naming the missing variable, when one it needs is absent:
+`.env.production` holds the secrets (start from `.env.example`). `app` and `worker` both load it; each refuses to start, naming the missing variable, when one it needs is absent (the process exits with status 1, so `restart: unless-stopped` keeps retrying and `docker compose logs` shows the message):
 
 | Variable | Needed by | Purpose |
 | --- | --- | --- |
