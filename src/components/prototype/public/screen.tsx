@@ -24,7 +24,7 @@ export type PublicQuery = { page: PublicPageKey; state: string; v: string }
  * One content model per page and state; the variants only decide how it is laid out.
  * Landing is the signed-in Squad picker (a signed-out visitor never sees `/`: they are sent to sign-in and back).
  */
-export function buildScreen({ page, state }: PublicQuery, data: PublicData): Screen {
+export function buildScreen({ page, state, v }: PublicQuery, data: PublicData): Screen {
   const { invite, shell } = data
   const facts = [{ label: "Members", value: String(invite.memberCount) }, { label: "Tracked Players", value: String(invite.trackedCount) }, { label: "Owner", value: invite.ownerName }]
   const squads = shell.squads.map((squad) => ({ name: squad.name, href: `/s/${squad.slug}`, role: squad.role, isSample: squad.isSample }))
@@ -39,11 +39,13 @@ export function buildScreen({ page, state }: PublicQuery, data: PublicData): Scr
 
   if (page === "sign-in") {
     const base: Screen = { signedIn: false, eyebrow: "Welcome", title: "Sign in", lead: "Valorant squad stats, for your Squad only.", actions: <ProviderButtons initialPending={state === "redirecting" ? "discord" : null} />, footnote: "Discord and Google accounts with the same verified email reach the same account." }
+    if (state === "invite" && v === "d") return { ...base, eyebrow: "Invite Link", title: `Sign in to join ${invite.name}`, lead: "You will join the Squad straight after signing in." }
     if (state === "invite") return { ...base, eyebrow: "Invite Link", title: `Sign in to join ${invite.name}`, lead: "You will join the Squad straight after signing in." , chips: invite.riotIds }
     if (state === "error") return { ...base, errorCode: "email_not_verified" }
     return base
   }
 
+  if (state === "signed-out" && v === "d") return { signedIn: false, eyebrow: "Invite Link", title: `Sign in to join ${invite.name}`, lead: "Sign in first; you will be joined and land on the Squad Home.", actions: <ProviderButtons /> }
   if (state === "signed-out") return { signedIn: false, eyebrow: `${invite.ownerName} invited you`, title: `Join ${invite.name}`, lead: "Sign in first; you will be joined and land on the Squad Home.", facts, chips: invite.riotIds, actions: <ProviderButtons /> }
   if (state === "member") return { signedIn: true, eyebrow: "Invite Link", title: `You are already in ${invite.name}`, lead: "Nothing to do. The real page sends you to the Squad Home at once.", facts, actions: openSquad }
   if (state === "invalid") return { signedIn: true, eyebrow: "Invite Link", title: "This invite is no longer valid", lead: "It was revoked or never existed. Ask the Squad Owner for a new Invite Link.", isDanger: true, actions: <Link href={"/prototype/public?page=landing&state=many"} className={buttonVariants({ variant: "outline", className: "h-11 w-full text-base" })}>Go to your Squads</Link> }

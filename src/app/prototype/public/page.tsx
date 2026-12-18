@@ -8,12 +8,14 @@ import { buildScreen } from "@/components/prototype/public/screen"
 import { PublicA } from "@/components/prototype/public/variant-a"
 import { PublicB } from "@/components/prototype/public/variant-b"
 import { PublicC } from "@/components/prototype/public/variant-c"
+import { PublicD, PublicDNav } from "@/components/prototype/public/variant-d"
 import { WelcomeA, WelcomeB, WelcomeC } from "@/components/prototype/public/welcome"
 
 const variants = [
   { key: "a", label: "Centred card" },
   { key: "b", label: "Split panel" },
   { key: "c", label: "Editorial" },
+  { key: "d", label: "Matches landing A" },
 ]
 const pageKeys: PublicPageKey[] = ["welcome", "landing", "sign-in", "invite"]
 const defaultStates: Record<PublicPageKey, string> = { welcome: "default", landing: "many", "sign-in": "default", invite: "valid" }
@@ -25,14 +27,15 @@ async function PublicPrototype({ searchParams }: { searchParams: PageProps<"/pro
   const page = pickVariant(query.page, pageKeys) as PublicPageKey
   const state = typeof query.state === "string" ? query.state : defaultStates[page]
   const data = await loadPublicData()
-  const Body = { a: PublicA, b: PublicB, c: PublicC }[variantKey]!
-  const Welcome = { a: WelcomeA, b: WelcomeB, c: WelcomeC }[variantKey]!
+  const Body = { a: PublicA, b: PublicB, c: PublicC, d: PublicA }[variantKey]!
+  const Welcome = { a: WelcomeA, b: WelcomeB, c: WelcomeC, d: WelcomeA }[variantKey]!
+  const isD = variantKey === "d"
   const screen = page === "welcome" ? null : buildScreen({ page, state, v: variantKey }, data)
   return (
     <>
-      {screen && <PublicBar shell={screen.signedIn ? data.shell : null} />}
+      {screen && (isD ? <PublicDNav shell={screen.signedIn ? data.shell : null} /> : <PublicBar shell={screen.signedIn ? data.shell : null} />)}
       <StateStrip current={{ v: variantKey, page, state }} />
-      {screen ? <Body screen={screen} /> : <Welcome />}
+      {screen ? (isD ? <PublicD screen={screen} page={page} /> : <Body screen={screen} />) : <Welcome />}
     </>
   )
 }
