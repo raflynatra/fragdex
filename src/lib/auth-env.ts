@@ -23,3 +23,14 @@ export function readAuthEnv(source: Record<string, string | undefined> = process
   }
   return env
 }
+
+/** Start-up check: dev and `next build` rethrow; production start logs and exits, since a throw only makes `next start` log "Failed to prepare server" and keep answering 500. */
+export function assertAuthEnvOrExit() {
+  try {
+    readAuthEnv()
+  } catch (error) {
+    if (process.env.NODE_ENV !== "production" || process.env.NEXT_PHASE === "phase-production-build") throw error
+    console.error(error instanceof Error ? error.message : error)
+    process.exit(1)
+  }
+}
