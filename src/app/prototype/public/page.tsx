@@ -30,7 +30,7 @@ async function PublicPrototype({ searchParams }: { searchParams: PageProps<"/pro
   const screen = page === "welcome" ? null : buildScreen({ page, state, v: variantKey }, data)
   return (
     <>
-      <PublicBar shell={screen?.signedIn ? data.shell : null} />
+      {screen && <PublicBar shell={screen.signedIn ? data.shell : null} />}
       <StateStrip current={{ v: variantKey, page, state }} />
       {screen ? <Body screen={screen} /> : <Welcome />}
     </>
