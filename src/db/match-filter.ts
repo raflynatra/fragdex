@@ -23,3 +23,13 @@ export function getActSeasonIds(db: ReturnType<typeof openDatabase>["db"], queue
     .all()
     .map((row) => row.seasonId!)
 }
+
+/**
+ * Same rows as matchFilter, for queries already narrowed to a few puuids. For every Act the unary `+` keeps SQLite from driving the join from
+ * the `matches` index (it has no statistics and probes `match_players` once per Match), so it walks the player's own rows instead.
+ * One Act keeps the index: its (queue, season) prefix is selective.
+ */
+export function playerMatchFilter(queueId: string, seasonId: string | "all" | null) {
+  if (seasonId !== "all") return matchFilter(queueId, seasonId)
+  return and(sql`+${matches.queueId} = ${queueId}`, eq(matches.isCustom, false), eq(matches.isRemake, false))
+}

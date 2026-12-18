@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { matchFilter } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { matches, matchPlayers, matchTeams, players } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
@@ -38,7 +38,7 @@ export const togetherWinPercent = (row: TeammateRow) => winPercent(row.together)
 export function getProfileTeammates(db: Db, trackedPuuids: string[], puuid: string, queueId: string, seasonId: string | "all" | null): { teammates: TeammateRow[]; stacks: StackRow[] } {
   const own = db.select({ matchId: matchPlayers.matchId, teamId: matchPlayers.teamId, partyId: matchPlayers.partyId }).from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
-    .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId))).all()
+    .where(and(eq(matchPlayers.puuid, puuid), playerMatchFilter(queueId, seasonId))).all()
   if (!own.length) return { teammates: [], stacks: [] }
   const matchIds = own.map((row) => row.matchId)
   const ownByMatch = new Map(own.map((row) => [row.matchId, row]))

@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { matchFilter } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { matches, matchPlayers, matchTeams } from "./schema"
 import { resultOf, type MatchResult } from "@/lib/directory"
 
@@ -27,7 +27,7 @@ export function getPairStats(db: Db, puuids: string[], queueId: string, seasonId
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(matchTeams, and(eq(matchTeams.matchId, matchPlayers.matchId), eq(matchTeams.teamId, matchPlayers.teamId)))
-    .where(and(inArray(matchPlayers.puuid, puuids), matchFilter(queueId, seasonId)))
+    .where(and(inArray(matchPlayers.puuid, puuids), playerMatchFilter(queueId, seasonId)))
     .all()
   const rowsByMatch = Map.groupBy(rows, (row) => row.matchId)
   const pairs: PairStats[] = puuids.flatMap((a, index) => puuids.slice(index + 1).map((b) => ({

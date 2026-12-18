@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { matchFilter } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { matches, matchPlayers, mmrHistory } from "./schema"
 import type { ProgressMatch } from "@/lib/act-progress"
 
@@ -11,7 +11,7 @@ export function getActProgressMatches(db: ReturnType<typeof openDatabase>["db"],
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .leftJoin(mmrHistory, and(eq(mmrHistory.matchId, matchPlayers.matchId), eq(mmrHistory.puuid, matchPlayers.puuid)))
-    .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId)))
+    .where(and(eq(matchPlayers.puuid, puuid), playerMatchFilter(queueId, seasonId)))
     .orderBy(asc(matches.startedAt), asc(matches.matchId))
     .all()
 }

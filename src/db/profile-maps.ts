@@ -1,7 +1,7 @@
 import { getContent } from "@/content/cache"
 import { and, eq, inArray, isNotNull, ne } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { matchFilter } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { matches, matchPlayers, matchTeams, mmrHistory, players, rounds } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
@@ -40,7 +40,7 @@ export function getProfileMapStats(db: Db, puuid: string, queueId: string, seaso
   }).from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(matchTeams, and(eq(matchTeams.matchId, matchPlayers.matchId), eq(matchTeams.teamId, matchPlayers.teamId)))
-    .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId), isNotNull(matches.mapId))).all()
+    .where(and(eq(matchPlayers.puuid, puuid), playerMatchFilter(queueId, seasonId), isNotNull(matches.mapId))).all()
   const matchIds = matchRows.filter((row) => row.storedFacts === null).map((row) => row.matchId)
   const roundsByMatch = Map.groupBy(matchIds.length
     ? db.select({ matchId: rounds.matchId, winningTeam: rounds.winningTeam, winningTeamRole: rounds.winningTeamRole })
@@ -139,7 +139,7 @@ export function getProfileMapDetail(db: Db, trackedPuuids: string[], puuid: stri
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(matchTeams, and(eq(matchTeams.matchId, matchPlayers.matchId), eq(matchTeams.teamId, matchPlayers.teamId)))
     .leftJoin(mmrHistory, and(eq(mmrHistory.matchId, matchPlayers.matchId), eq(mmrHistory.puuid, matchPlayers.puuid), isNotNull(mmrHistory.rrChange)))
-    .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId), eq(matches.mapId, mapId))).all()
+    .where(and(eq(matchPlayers.puuid, puuid), playerMatchFilter(queueId, seasonId), eq(matches.mapId, mapId))).all()
   const partyRows = rows.length
     ? db.select({ matchId: matchPlayers.matchId, partyId: matchPlayers.partyId }).from(matchPlayers)
         .innerJoin(players, and(eq(players.puuid, matchPlayers.puuid), inArray(players.puuid, trackedPuuids)))

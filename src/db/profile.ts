@@ -1,7 +1,7 @@
 import { and, eq, inArray, ne, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 import type { openDatabase } from "./connection"
-import { matchFilter } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { kills, matches, matchPlayers, playerAliases, players } from "./schema"
 import { parseRiotIdSegment } from "@/lib/profile"
 
@@ -35,7 +35,7 @@ export interface ProfileHeroData {
 
 /** Hero extras and tab counts for one player in `seasonId` (or "all"), counted Competitive-style Matches only. */
 export function getProfileHeroData(db: Db, trackedPuuids: string[], puuid: string, queueId: string, seasonId: string | "all" | null): ProfileHeroData {
-  const filter = matchFilter(queueId, seasonId)
+  const filter = playerMatchFilter(queueId, seasonId)
   const own = and(eq(matchPlayers.puuid, puuid), filter)
   const summary = db.select({
     peak: sql<number | null>`max(${matchPlayers.tierId})`,

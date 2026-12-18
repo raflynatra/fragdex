@@ -1,8 +1,8 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { getMainAgentIds } from "@/content/cache"
 import { getWinPercents } from "./directory"
-import { matchFilter } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { getProfileOverviewStatsFor, getRoundImpactStatsFor } from "./profile-stats"
 import { matches, matchPlayers, mmrHistory } from "./schema"
 import { getTrackedPlayerCards } from "./stats"
@@ -71,12 +71,12 @@ export function getAwards(db: Db, trackedPuuids: string[], nowMs: number, queueI
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(mmrHistory, and(eq(mmrHistory.matchId, matchPlayers.matchId), eq(mmrHistory.puuid, matchPlayers.puuid), isNotNull(mmrHistory.rrChange)))
-    .where(matchFilter(queueId, seasonId))
+    .where(and(inArray(matchPlayers.puuid, trackedPuuids), playerMatchFilter(queueId, seasonId)))
     .groupBy(matchPlayers.puuid)
     .all()
     .map((row) => [row.puuid, row.rr]))
 
-  const mainAgentIds = getMainAgentIds(db, seasonId, queueId)
+  const mainAgentIds = getMainAgentIds(db, seasonId, queueId, cards.map((card) => card.puuid))
   const rankedPuuids = ranked.map((entry) => entry.puuid)
   const overviews = getProfileOverviewStatsFor(db, rankedPuuids, queueId, seasonId)
   const impacts = getRoundImpactStatsFor(db, rankedPuuids, queueId, seasonId)

@@ -2,7 +2,7 @@ import { inArray, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { getMainAgentIds } from "@/content/cache"
 import { players } from "./schema"
-import { countedMatches } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { resultOf } from "@/lib/directory"
 
 export interface SquadRecord {
@@ -51,10 +51,10 @@ export function getRecords(db: ReturnType<typeof openDatabase>["db"], trackedPuu
       join matches on matches.match_id = match_players.match_id
       join match_teams on match_teams.match_id = match_players.match_id and match_teams.team_id = match_players.team_id
       left join mmr_history on mmr_history.match_id = match_players.match_id and mmr_history.puuid = match_players.puuid and mmr_history.rr_change is not null
-    where ${countedMatches(queueId)}
+    where ${playerMatchFilter(queueId, "all")}
     order by matches.started_at asc, matches.match_id asc`)
 
-  const mainAgentIds = getMainAgentIds(db, "all", queueId)
+  const mainAgentIds = getMainAgentIds(db, "all", queueId, [...new Set(playerRows.map((row) => row.puuid))])
   const records: SquadRecords = { mostKills: null, highestAcs: null, mostFirstBloods: null, bestDayRr: null, longestWinStreak: null }
   const streaks = new Map<string, number>()
   const days = new Map<string, { total: number; top: SquadRecord }>()

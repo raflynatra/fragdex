@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { matchFilter } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { matches, matchPlayers, matchTeams, players } from "./schema"
 import { resultOf, type MatchResult } from "@/lib/directory"
 
@@ -31,7 +31,7 @@ export function getRecentMatches(
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(players, eq(players.puuid, matchPlayers.puuid))
-    .where(and(inArray(players.puuid, trackedPuuids), matchFilter(queueId, seasonId)))
+    .where(and(inArray(players.puuid, trackedPuuids), playerMatchFilter(queueId, seasonId)))
     .orderBy(desc(matches.startedAt), desc(matches.matchId))
     .limit(limit)
     .all()
