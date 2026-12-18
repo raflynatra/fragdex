@@ -1,6 +1,6 @@
 // OPT-IN: not part of `npm test`. Run with `npm run test:perf` (PERF_MATCH_COUNT=200 for a quick wiring check).
 // Stats sum per-Match round facts stored on match_players (#115); each page case calls the queries the real page calls.
-import { getActiveTrackedPuuids } from "./tracked-players"
+import { getSquadTrackedPuuids } from "./squads"
 import { describe, expect, it } from "vitest";
 import { getActProgressMatches } from "./act-progress";
 import { getAwards } from "./awards";
@@ -25,6 +25,7 @@ import { getProfileStandings } from "./squad-standing";
 
 // NFR-4: "Any page renders in under 1 s on the LAN with ~10 players and ~10,000 Matches".
 // Each test times the stats queries behind one page (home, squad, profile, compare) on a synthetic DB.
+const SQUAD_ID = 1; // every stats query below gets this Squad's players, as the /s/<slug> pages do
 const PLAYER_COUNT = 10;
 const MATCH_COUNT = Number(process.env.PERF_MATCH_COUNT ?? 10_000);
 const PARTICIPANTS_PER_MATCH = 10;
@@ -82,9 +83,11 @@ function buildSyntheticDatabase() {
     return [...party, ...others];
   };
   sqlite.transaction(() => {
-    puuids.forEach((puuid, index) =>
-      insertPlayer.run(puuid, `Player${index}#EU`, index === 0 ? 1 : 0),
-    );
+    sqlite.prepare("insert into squads (id, name, slug, created_at) values (?, 'Perf', 'perf', ?)").run(SQUAD_ID, NOW);
+    puuids.forEach((puuid, index) => {
+      insertPlayer.run(puuid, `Player${index}#EU`, index === 0 ? 1 : 0);
+      sqlite.prepare("insert into squad_players (squad_id, puuid, added_at) values (?, ?, ?)").run(SQUAD_ID, puuid, NOW);
+    });
     for (let matchIndex = 0; matchIndex < MATCH_COUNT; matchIndex++) {
       const matchId = `match-${matchIndex}`;
       const seasonId = `season-${Math.floor((matchIndex * SEASON_COUNT) / MATCH_COUNT)}`;
@@ -149,7 +152,7 @@ function timeInMilliseconds(label: string, run: () => void) {
   return elapsedMs;
 }
 
-describe("NFR-4: stats queries stay under 1 s with ~10 players and ~10,000 Matches", () => {
+describe("NFR-4: stats queries, scoped to a Squad, stay under 1 s with ~10 players and ~10,000 Matches", () => {
   const setupStartedAt = performance.now();
   const { db, puuids } = buildSyntheticDatabase();
   console.info(
@@ -162,16 +165,16 @@ describe("NFR-4: stats queries stay under 1 s with ~10 players and ~10,000 Match
         const elapsedMs = timeInMilliseconds(`home (${seasonId})`, () => {
           getPlayedModes(db);
           const newestSeasonId = getActSeasonIds(db, queueId)[0] ?? null;
-          getDirectory(db, getActiveTrackedPuuids(db), NOW, queueId, seasonId, newestSeasonId);
-          getRecentMatches(db, getActiveTrackedPuuids(db), queueId, seasonId);
+          getDirectory(db, getSquadTrackedPuuids(db, SQUAD_ID), NOW, queueId, seasonId, newestSeasonId);
+          getRecentMatches(db, getSquadTrackedPuuids(db, SQUAD_ID), queueId, seasonId);
         });
         expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);
       });
       it("squad page", () => {
         const elapsedMs = timeInMilliseconds(`squad (${seasonId})`, () => {
-          getRecords(db, getActiveTrackedPuuids(db), queueId);
-          getAwards(db, getActiveTrackedPuuids(db), NOW, queueId, seasonId); // the squad page calls it twice: awards table and MVP view
-          getAwards(db, getActiveTrackedPuuids(db), NOW, queueId, seasonId);
+          getRecords(db, getSquadTrackedPuuids(db, SQUAD_ID), queueId);
+          getAwards(db, getSquadTrackedPuuids(db, SQUAD_ID), NOW, queueId, seasonId); // the squad page calls it twice: awards table and MVP view
+          getAwards(db, getSquadTrackedPuuids(db, SQUAD_ID), NOW, queueId, seasonId);
         });
         expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);
       });
@@ -179,21 +182,21 @@ describe("NFR-4: stats queries stay under 1 s with ~10 players and ~10,000 Match
         const elapsedMs = timeInMilliseconds(`profile (${seasonId})`, () => {
           getDirectory(
             db,
-            getActiveTrackedPuuids(db),
+            getSquadTrackedPuuids(db, SQUAD_ID),
             NOW,
             queueId,
             seasonId,
             getActSeasonIds(db, queueId)[0] ?? null,
           );
-          getProfileHeroData(db, getActiveTrackedPuuids(db), puuids[0], queueId, seasonId);
+          getProfileHeroData(db, getSquadTrackedPuuids(db, SQUAD_ID), puuids[0], queueId, seasonId);
           getProfileOverviewStats(db, puuids[0], queueId, seasonId);
           getRoundImpactStats(db, puuids[0], queueId, seasonId);
-          getProfileStandings(db, getActiveTrackedPuuids(db), NOW, puuids[0], queueId, seasonId);
-          getProfileMatches(db, getActiveTrackedPuuids(db), puuids[0], queueId, seasonId, 5);
+          getProfileStandings(db, getSquadTrackedPuuids(db, SQUAD_ID), NOW, puuids[0], queueId, seasonId);
+          getProfileMatches(db, getSquadTrackedPuuids(db, SQUAD_ID), puuids[0], queueId, seasonId, 5);
           getActProgressMatches(db, puuids[0], queueId, seasonId);
           getProfileMaps(db, puuids[0], queueId, seasonId);
           getProfileAgents(db, puuids[0], queueId, seasonId);
-          getProfileTeammates(db, getActiveTrackedPuuids(db), puuids[0], queueId, seasonId);
+          getProfileTeammates(db, getSquadTrackedPuuids(db, SQUAD_ID), puuids[0], queueId, seasonId);
           getProfileWeapons(db, puuids[0], queueId, seasonId);
         });
         expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);

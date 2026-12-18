@@ -126,3 +126,24 @@ describe("no session or OAuth secret in the client bundle", () => {
     expect(readers).toEqual(["lib/auth-env.ts", "lib/auth.ts"])
   })
 })
+
+// No key material or invite token in logs: a console call may print an error message but never a key, secret, ciphertext or invite token.
+describe("no key material or invite token in logs", () => {
+  const SENSITIVE_IDENTIFIER = /api_?key|secret|ciphertext|authTag|inviteToken|invite_token|\btoken\b|decrypt/i
+
+  it("no console call in server code names a key, secret or token", () => {
+    const loggingLines = sourcePaths
+      .filter((filePath) => !isTestFile(filePath))
+      .flatMap((filePath) => readFileSync(filePath, "utf8").split("\n").map((line, index) => ({ line, location: `${toSrcRelativePath(filePath)}:${index + 1}` })))
+      .filter(({ line }) => /console\.(log|info|warn|error|debug)\(/.test(line) && SENSITIVE_IDENTIFIER.test(line.replace(/API Key/g, "")))
+      .map(({ location }) => location)
+    expect(loggingLines).toEqual([])
+  })
+
+  it("the worker entry and scripts do not log the key or secret either", () => {
+    const rootDirectory = join(SRC_DIR, "..")
+    const entryFiles = ["worker.ts", ...readdirSync(join(rootDirectory, "scripts")).map((fileName) => join("scripts", fileName))]
+    const offenders = entryFiles.filter((relativePath) => readFileSync(join(rootDirectory, relativePath), "utf8").split("\n").some((line) => /console\.\w+\(.*(process\.env|secret|apiKey|api_key)/i.test(line.replace(/API Key/g, ""))))
+    expect(offenders).toEqual([])
+  })
+})
