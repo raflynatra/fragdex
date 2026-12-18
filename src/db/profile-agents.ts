@@ -1,7 +1,7 @@
 import { getContent } from "@/content/cache"
 import { and, eq, isNotNull } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { matchFilter } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { matches, matchPlayers, matchTeams } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
@@ -32,7 +32,7 @@ export function getProfileAgentStats(db: Db, puuid: string, queueId: string, sea
   }).from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(matchTeams, and(eq(matchTeams.matchId, matchPlayers.matchId), eq(matchTeams.teamId, matchPlayers.teamId)))
-    .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId), isNotNull(matchPlayers.agentId))).all()
+    .where(and(eq(matchPlayers.puuid, puuid), playerMatchFilter(queueId, seasonId), isNotNull(matchPlayers.agentId))).all()
   return [...Map.groupBy(rows, (row) => row.agentId!)]
     .map(([agentId, agentRows]) => {
       const sum = (pick: (row: (typeof rows)[number]) => number) => agentRows.reduce((total, row) => total + pick(row), 0)

@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { matchFilter } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { matches, matchPlayers, matchTeams, mmrHistory } from "./schema"
 import { getTrackedPlayerCards, type TrackedPlayerCard } from "./stats"
 import { isToday, resultOf, winPercent, type MatchResult } from "@/lib/directory"
@@ -32,7 +32,7 @@ export function getWinPercents(db: ReturnType<typeof openDatabase>["db"], puuids
   }).from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(matchTeams, and(eq(matchTeams.matchId, matchPlayers.matchId), eq(matchTeams.teamId, matchPlayers.teamId)))
-    .where(and(inArray(matchPlayers.puuid, puuids), matchFilter(queueId, seasonId)))
+    .where(and(inArray(matchPlayers.puuid, puuids), playerMatchFilter(queueId, seasonId)))
     .groupBy(matchPlayers.puuid).all()
   return new Map(rows.map((row) => [row.puuid, winPercent(row.wins, row.losses)]))
 }
@@ -63,7 +63,7 @@ export function getDirectory(
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(matchTeams, and(eq(matchTeams.matchId, matchPlayers.matchId), eq(matchTeams.teamId, matchPlayers.teamId)))
     .leftJoin(mmrHistory, and(eq(mmrHistory.matchId, matchPlayers.matchId), eq(mmrHistory.puuid, matchPlayers.puuid)))
-    .where(and(inArray(matchPlayers.puuid, puuids), matchFilter(queueId, seasonId)))
+    .where(and(inArray(matchPlayers.puuid, puuids), playerMatchFilter(queueId, seasonId)))
     .orderBy(desc(matches.startedAt))
     .all()
   const isPastAct = seasonId !== "all" && seasonId !== newestSeasonId

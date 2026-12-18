@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { matchFilter } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { matches, matchPlayers, matchTeams, mmrHistory, players } from "./schema"
 import { resultOf, type MatchResult } from "@/lib/directory"
 
@@ -42,7 +42,7 @@ export function getProfileMatches(db: ReturnType<typeof openDatabase>["db"], tra
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(matchTeams, and(eq(matchTeams.matchId, matchPlayers.matchId), eq(matchTeams.teamId, matchPlayers.teamId)))
     .leftJoin(mmrHistory, and(eq(mmrHistory.matchId, matchPlayers.matchId), eq(mmrHistory.puuid, matchPlayers.puuid), isNotNull(mmrHistory.rrChange)))
-    .where(and(eq(matchPlayers.puuid, puuid), matchFilter(queueId, seasonId), mapId ? eq(matches.mapId, mapId) : undefined))
+    .where(and(eq(matchPlayers.puuid, puuid), playerMatchFilter(queueId, seasonId), mapId ? eq(matches.mapId, mapId) : undefined))
     .orderBy(desc(matches.startedAt), desc(matches.matchId))
   const rows = (limit ? query.limit(limit) : query).all()
   const partyRows = rows.length

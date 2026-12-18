@@ -1,7 +1,7 @@
 import { getContent } from "@/content/cache"
 import { and, eq, isNotNull, max, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { matchFilter } from "./match-filter"
+import { playerMatchFilter } from "./match-filter"
 import { kills, matches } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
@@ -33,10 +33,10 @@ export function getProfileWeapons(db: Db, puuid: string, queueId: string, season
   const rows = db.select({
     weaponId: kills.weaponId, weaponName: sql<string | null>`max(${kills.weaponName})`, kills: sql<number>`count(*)`, longestCm: max(kills.distanceCm),
   }).from(kills).innerJoin(matches, eq(matches.matchId, kills.matchId))
-    .where(and(eq(kills.killerPuuid, puuid), eq(kills.weaponType, "Weapon"), isNotNull(kills.weaponId), matchFilter(queueId, seasonId)))
+    .where(and(eq(kills.killerPuuid, puuid), eq(kills.weaponType, "Weapon"), isNotNull(kills.weaponId), playerMatchFilter(queueId, seasonId)))
     .groupBy(kills.weaponId).all()
   const deathRows = db.select({ weaponId: kills.weaponId, deaths: sql<number>`count(*)` }).from(kills).innerJoin(matches, eq(matches.matchId, kills.matchId))
-    .where(and(eq(kills.victimPuuid, puuid), eq(kills.weaponType, "Weapon"), isNotNull(kills.weaponId), matchFilter(queueId, seasonId)))
+    .where(and(eq(kills.victimPuuid, puuid), eq(kills.weaponType, "Weapon"), isNotNull(kills.weaponId), playerMatchFilter(queueId, seasonId)))
     .groupBy(kills.weaponId).all()
   const deathsByWeapon = new Map(deathRows.map((row) => [row.weaponId!, row.deaths]))
   const kdOf = (killCount: number, deaths: number) => (deaths === 0 ? (killCount === 0 ? null : killCount) : killCount / deaths)
