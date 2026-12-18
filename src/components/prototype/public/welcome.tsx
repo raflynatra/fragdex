@@ -3,7 +3,7 @@ import { Eye, Lock, MailCheck, ShieldCheck, Swords, Users } from "lucide-react"
 import { cn } from "cn"
 import { buttonVariants } from "@/components/ui/button"
 import { DiscordIcon, ProviderButtons } from "./parts"
-import { AwardsShot, CompareShot, HomeShot, MatchShot } from "./welcome-shots"
+import { agentUrl, AwardsShot, CompareShot, HomeShot, mapSplashUrl, MatchShot } from "./welcome-shots"
 
 /** Signed-out landing at `/`, as a marketing page. Independent of the sign-in, Squad picker and invite styles. */
 
@@ -84,10 +84,13 @@ function Faq({ className }: { className?: string }) {
   )
 }
 
-function FinalCta() {
+function FinalCta({ withArt = false }: { withArt?: boolean }) {
   return (
-    <section id="join" className="scroll-mt-20 border-t border-border bg-gradient-to-b from-primary/10 to-transparent px-4 py-16 sm:py-24">
-      <div className="mx-auto flex max-w-xl flex-col items-center gap-5 text-center">
+    <section id="join" className="relative scroll-mt-20 overflow-hidden border-t border-border bg-gradient-to-b from-primary/10 to-transparent px-4 py-16 sm:py-24">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {withArt && <img src={mapSplashUrl("Lotus")} alt="" width={1920} height={1080} loading="lazy" className="absolute inset-0 size-full object-cover opacity-25" />}
+      {withArt && <div className="absolute inset-0 bg-gradient-to-b from-background via-background/60 to-background" aria-hidden />}
+      <div className="relative mx-auto flex max-w-xl flex-col items-center gap-5 text-center">
         <h2 className="font-display text-4xl font-bold uppercase leading-tight sm:text-5xl">Ready to see who&apos;s carrying?</h2>
         <p className="text-muted-foreground">Sign in, open a friend&apos;s Invite Link, and your Squad&apos;s stats are waiting.</p>
         <ProviderButtons className="w-full max-w-sm" />
@@ -104,6 +107,11 @@ export function WelcomeA() {
       <LandingNav />
       <main className="flex-1">
         <section className="relative overflow-hidden px-4 pt-14 sm:pt-24">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={agentUrl("Jett", "fullportrait")} alt="" width={1024} height={1024} className="pointer-events-none absolute -right-24 top-0 h-[32rem] w-auto max-w-none opacity-30 [mask-image:linear-gradient(to_left,black_35%,transparent)] sm:-right-10 sm:opacity-60 lg:right-[2%]" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={agentUrl("Reyna", "fullportrait")} alt="" width={1024} height={1024} className="pointer-events-none absolute -left-24 top-0 hidden h-[32rem] w-auto max-w-none opacity-60 [mask-image:linear-gradient(to_right,black_35%,transparent)] sm:block lg:left-[2%]" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[34rem] bg-gradient-to-b from-background/50 via-background/30 to-background" aria-hidden />
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[34rem] bg-[radial-gradient(ellipse_at_top,color-mix(in_oklab,var(--primary)_28%,transparent),transparent_65%)]" aria-hidden />
           <div className="relative mx-auto flex max-w-4xl flex-col items-center gap-6 text-center">
             <p className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">Valorant stats for your friend group</p>
@@ -112,7 +120,7 @@ export function WelcomeA() {
             <HeroCtas className="justify-center" />
           </div>
           <div className="relative mx-auto mt-12 max-w-5xl [perspective:1800px] sm:mt-16">
-            <div className="origin-top md:[transform:rotateX(14deg)_rotateZ(-1.5deg)]"><HomeShot /></div>
+            <div className="origin-top md:[transform:rotateX(14deg)_rotateZ(-1.5deg)]"><HomeShot art /></div>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-background to-transparent" aria-hidden />
           </div>
         </section>
@@ -120,11 +128,11 @@ export function WelcomeA() {
           {[features.match, features.awards].map((feature, featureIndex) => (
             <div key={feature.id} className="flex flex-col items-center gap-8 text-center">
               <div className="max-w-2xl"><SectionTitle eyebrow={featureIndex === 0 ? "Match detail" : "Awards and Records"}>{feature.title}</SectionTitle><p className="mt-3 text-muted-foreground">{feature.text}</p></div>
-              {featureIndex === 0 ? <MatchShot className="w-full max-w-3xl" /> : <AwardsShot className="w-full max-w-3xl" />}
+              {featureIndex === 0 ? <MatchShot art className="w-full max-w-3xl" /> : <AwardsShot art className="w-full max-w-3xl" />}
             </div>
           ))}
           <div className="grid items-center gap-8 md:grid-cols-2">
-            <CompareShot />
+            <CompareShot art />
             <div><SectionTitle eyebrow="Compare">{features.compare.title}</SectionTitle><p className="mt-3 text-muted-foreground">{features.compare.text}</p></div>
           </div>
         </section>
@@ -135,7 +143,7 @@ export function WelcomeA() {
         </section>
         <section id="faq" className="mx-auto max-w-3xl scroll-mt-28 px-4 pb-20 sm:px-6"><SectionTitle eyebrow="FAQ" className="mb-6 text-center">Good to know</SectionTitle><Faq /></section>
       </main>
-      <FinalCta />
+      <FinalCta withArt />
     </div>
   )
 }
