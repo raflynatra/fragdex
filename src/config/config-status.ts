@@ -24,7 +24,7 @@ export function writeConfigStatus(status: ConfigStatus, filePath: string = confi
 /** Reads the worker's config status; a missing/unreadable file or malformed fields mean "no problem". */
 export function readConfigStatus(filePath: string = configStatusPath()): Pick<ConfigStatus, "error" | "unresolvedRiotIds"> {
   try {
-    const status = JSON.parse(readFileSync(filePath, "utf8")) as Partial<ConfigStatus>
+    const status = JSON.parse(readFileSync(/*turbopackIgnore: true*/ filePath, "utf8")) as Partial<ConfigStatus>
     return {
       error: typeof status.error === "string" && status.error ? status.error : null,
       unresolvedRiotIds: Array.isArray(status.unresolvedRiotIds) ? status.unresolvedRiotIds.filter((riotId) => typeof riotId === "string") : [],
