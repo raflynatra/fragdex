@@ -45,8 +45,9 @@ test.describe("signed out", () => {
 
   test("sign-in shows the error in the error style", async ({ page }) => {
     await page.goto("/sign-in?error=email_not_verified")
-    await expect(page.getByRole("alert")).toContainText("unverified")
-    await expect(page.getByRole("alert")).toHaveClass(/text-destructive/)
+    const signInError = page.getByRole("alert").filter({ hasText: "unverified" })
+    await expect(signInError).toBeVisible()
+    await expect(signInError).toHaveClass(/text-destructive/)
   })
 
   test("a valid Invite Link shows only the Squad name, in its own case, and no Join button", async ({ page }) => {
