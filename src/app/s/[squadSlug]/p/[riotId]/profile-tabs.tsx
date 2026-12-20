@@ -23,7 +23,7 @@ export function ProfileTabs({ baseHref, query, activeTab, counts }: {
             href={`${baseHref}/${tab}${query}`}
             aria-current={tab === activeTab ? "page" : undefined}
             className={cn(
-              "-mb-px inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9",
+              "-mb-px inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-9",
               tab === activeTab ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >

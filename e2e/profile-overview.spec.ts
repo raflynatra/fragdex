@@ -63,6 +63,59 @@ test.describe("Profile hero and Overview", () => {
     }
   })
 
+  test("at 390px the order is stats, Act progress, Recent Matches, Top agents, Top maps", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await page.goto(overviewPath)
+    const topOf = async (headingName: string) => (await page.getByRole("heading", { level: 2, name: headingName }).boundingBox())!.y
+    const firstStatTop = (await page.getByText("Performance Score", { exact: true }).first().boundingBox())!.y
+    expect(firstStatTop).toBeLessThan(500)
+    let previousTop = firstStatTop
+    // Plays with only renders when the Player has teammates in the Squad, which the fixture may not have.
+    for (const headingName of ["Recent matches", "Top agents", "Top maps"]) {
+      const headingTop = await topOf(headingName)
+      expect(headingTop, headingName).toBeGreaterThan(previousTop)
+      previousTop = headingTop
+    }
+    const actProgress = page.getByRole("heading", { level: 2, name: "Act progress" })
+    if (await actProgress.count()) {
+      expect((await actProgress.boundingBox())!.y).toBeLessThan(await topOf("Recent matches"))
+    }
+  })
+
+  test("at 1440px the six stat cards share one row and the sidebar sits right of Recent Matches", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(overviewPath)
+    const statTops = await Promise.all(statLabels.map(async (label) => Math.round((await page.getByText(label, { exact: true }).first().boundingBox())!.y)))
+    expect(new Set(statTops).size).toBe(1)
+    const recentMatches = (await page.getByRole("heading", { level: 2, name: "Recent matches" }).boundingBox())!
+    const topAgents = (await page.getByRole("heading", { level: 2, name: "Top agents" }).boundingBox())!
+    expect(topAgents.x).toBeGreaterThan(recentMatches.x + recentMatches.width / 2)
+    expect(topAgents.y).toBeLessThan(recentMatches.y + 200)
+  })
+
+  test("at 768px the hero portrait is hidden so it cannot overlap the Last 10 label", async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 900 })
+    await page.goto(overviewPath)
+    const portrait = page.locator("main header img[alt='']")
+    if (await portrait.count()) await expect(portrait).toBeHidden()
+  })
+
+  test("at 390px a focused tab's ring is inset so the scroll box does not clip it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await page.goto(overviewPath)
+    const tabs = page.getByRole("navigation", { name: "Profile sections" })
+    const firstTab = tabs.getByRole("link").first()
+    await firstTab.focus()
+    await page.keyboard.press("Shift+Tab")
+    await page.keyboard.press("Tab")
+    await expect(firstTab).toBeFocused()
+    expect(await firstTab.evaluate((element) => getComputedStyle(element).boxShadow)).toContain("inset")
+    const scrollBox = (await tabs.locator("xpath=..").boundingBox())!
+    const tabBox = (await firstTab.boundingBox())!
+    expect(tabBox.y).toBeGreaterThanOrEqual(scrollBox.y)
+    expect(tabBox.y + tabBox.height).toBeLessThanOrEqual(scrollBox.y + scrollBox.height)
+  })
+
   test("at 390px the tab links are at least 44px tall and the strip shows an overflow cue", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 })
     await page.goto(overviewPath)

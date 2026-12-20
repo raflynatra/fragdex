@@ -41,7 +41,7 @@ export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, map
         <img
           src={agent.portraitUrl}
           alt=""
-          className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-1/3 object-contain object-right opacity-50 [mask-image:linear-gradient(to_right,transparent,black_50%)] md:block"
+          className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-1/3 object-contain object-right opacity-50 [mask-image:linear-gradient(to_right,transparent,black_50%)] xl:block"
         />
       )}
       <div className="relative mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-5">
