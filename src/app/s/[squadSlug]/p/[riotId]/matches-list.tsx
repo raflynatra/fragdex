@@ -142,10 +142,7 @@ export function MatchesList({ squadSlug, matches, filteredMatches, query }: { sq
 export function LatestMatches({ squadSlug, matches, query, matchesHref }: { squadSlug: string; matches: MatchRowView[]; query: string; matchesHref: string }) {
   return (
     <section aria-labelledby="latest-matches-heading" className="space-y-2">
-      <div className="flex items-baseline justify-between">
-        <SectionHeading as="h2" id="latest-matches-heading">Recent matches</SectionHeading>
-        <Link href={matchesHref} className="text-sm text-muted-foreground hover:underline">All matches →</Link>
-      </div>
+      <SectionHeading as="h2" id="latest-matches-heading" action={{ label: "All matches", href: matchesHref }}>Recent matches</SectionHeading>
       <ul className="space-y-2">{matches.map((match) => <MatchRow key={match.matchId} squadSlug={squadSlug} match={match} query={query} />)}</ul>
     </section>
   )

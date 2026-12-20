@@ -157,21 +157,23 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
         peakRankName={peakRankName}
         lastTen={entry.lastTen}
         compareHref={carryParams(`${squadHref(squadSlug)}/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
-        progressChart={actProgress.length > 1 ? <ActProgressChart points={actProgress} tierNames={tierNames} /> : undefined}
         tabs={<ProfileTabs baseHref={profileHref(squadSlug, lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />}
       />
       {/* ponytail: other tab contents arrive with S21-S28. */}
       {tab === "overview" && entry.matchCount > 0 && (
-        <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
-          <aside className="space-y-4">
-            {maps.length > 0 && <TopMaps maps={maps} />}
-            <PlaysWith teammates={teammates} iconUrls={teammateIconUrls} />
-          </aside>
-          <div className="min-w-0 space-y-6">
-            {overviewStats && <OverviewStatCards stats={overviewStats} standings={standings} matchCount={entry.matchCount} />}
-            {roundImpact && <RoundImpactStrip stats={roundImpact} />}
-            {agents.length > 0 && <TopAgents agents={agents} agentsHref={`${profileHref(squadSlug, lookup.riotId)}/agents${query}`} />}
-            {matchRows.length > 0 && <LatestMatches squadSlug={squadSlug} matches={matchRows} query={query} matchesHref={`${profileHref(squadSlug, lookup.riotId)}/matches${query}`} />}
+        <div className="space-y-4 lg:space-y-6">
+          {overviewStats && <OverviewStatCards stats={overviewStats} standings={standings} matchCount={entry.matchCount} />}
+          {roundImpact && <RoundImpactStrip stats={roundImpact} />}
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6">
+            <div className="min-w-0 space-y-4 lg:space-y-6">
+              {actProgress.length > 1 && <ActProgressChart points={actProgress} tierNames={tierNames} />}
+              {matchRows.length > 0 && <LatestMatches squadSlug={squadSlug} matches={matchRows} query={query} matchesHref={`${profileHref(squadSlug, lookup.riotId)}/matches${query}`} />}
+            </div>
+            <aside className="grid min-w-0 content-start gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              {agents.length > 0 && <TopAgents agents={agents} agentsHref={`${profileHref(squadSlug, lookup.riotId)}/agents${query}`} />}
+              {maps.length > 0 && <TopMaps maps={maps} />}
+              <PlaysWith teammates={teammates} iconUrls={teammateIconUrls} />
+            </aside>
           </div>
         </div>
       )}

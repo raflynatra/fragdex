@@ -8,7 +8,7 @@ export function SectionHeading({ as: Tag = "h2", id, className, action, children
   return (
     <div className="flex items-baseline justify-between gap-4">
       {heading}
-      <Link href={action.href} className="shrink-0 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{action.label} →</Link>
+      <Link href={action.href} className="inline-flex shrink-0 items-center rounded-md text-sm max-md:min-h-11 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{action.label} →</Link>
     </div>
   )
 }
