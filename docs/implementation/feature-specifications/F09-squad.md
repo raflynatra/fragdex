@@ -5,7 +5,7 @@
 
 1. **Overview** — Bragging rights: Squad MVP, Records, Awards `[SPEC §4, §9]` `[PROTO:squad-bragging-C]`.
 2. **User stories** — As the squad, we see who leads each category this Act and the best single performances.
-3. **Functional requirements** — Hero: Squad MVP (3/2/1 points per Award placement, **A-8**), Awards held, #2 and #3 · Records shelf, each linking to its Match · Awards table: holder, value, who is chasing, 9 categories (A-8, kept 2026-11-27) `[SPEC §9]`:
+3. **Functional requirements** — Trophy cabinet (revamp #212, winner C): one card per player who holds an Award or Record or has a 2nd/3rd placement; Squad MVP card first (3/2/1 points per Award placement, **A-8**); each card shows Awards held with values, Records each linking to its Match, and a muted 2nd/3rd placements line (owner decision 2026-12-20, replaces the Awards table's "who is chasing" and the hero's #2 and #3); Records-only players under 10 Matches greyed and last; 9 Award categories (A-8, kept 2026-11-27) `[SPEC §9]`:
 
    | Award | Category |
    | --- | --- |

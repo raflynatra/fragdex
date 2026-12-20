@@ -71,9 +71,9 @@ test.describe("UF-2 checking how tonight went", () => {
 test.describe("UF-3 comparing within the squad", () => {
   test("Squad page renders records and awards", async ({ page }) => {
     await page.goto("/s/squad/squad")
-    await expect(page.getByRole("heading", { name: "Squad" })).toBeVisible()
-    await expect(page.getByText("Most kills in a Match")).toBeVisible()
-    await expect(page.getByRole("heading", { name: "Awards" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Squad", exact: true })).toBeVisible()
+    await expect(page.getByText("Most kills in a Match").first()).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Records", exact: true }).first()).toBeVisible() // one Tracked Player: Records only, Awards need 3 ranked players
   })
 
   test("Mode filter changes numbers and is carried to the profile", async ({ page }) => {

@@ -27,3 +27,6 @@ export function squadMvpPlaces(standings: MvpStanding[]): MvpStanding[][] {
   const distinctPoints = [...new Set(standings.map((standing) => standing.points))].slice(0, 3)
   return distinctPoints.map((points) => standings.filter((standing) => standing.points === points))
 }
+
+/** "1 pt" / "N pts". */
+export const formatPoints = (points: number) => `${points} ${points === 1 ? "pt" : "pts"}`
