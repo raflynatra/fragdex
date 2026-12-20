@@ -18,6 +18,7 @@ import { AgentsMaps } from "./agents-maps"
 import { ChipRow } from "./chip-row"
 import { PairList, type PairRow } from "./pair-list"
 import { StatDuel, type DuelPlayer } from "./stat-duel"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 // Reads search params per request; nothing to prerender.
 export const instant = false;
@@ -112,7 +113,7 @@ export default async function ComparePage(props: PageProps<"/s/[squadSlug]/compa
 
   return (
     <div className="space-y-4 p-6">
-      <h1 className="font-display text-2xl font-bold uppercase tracking-wider">Compare</h1>
+      <SectionHeading as="h1">Compare</SectionHeading>
       <ChipRow chips={chips} addOptions={addOptions} />
       {puuids.length < MIN_COMPARE_PLAYERS ? (
         <EmptyBox message="Add a friend to compare" hint="Pick at least two Tracked Players with + add." />

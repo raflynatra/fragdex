@@ -7,6 +7,7 @@ import { EmptyBox } from "@/components/layout/state-box"
 import { isTrackedRow, newlyBackfilledRiotIds, type PlayerRowData } from "@/lib/player-rows"
 import { AddPlayerForm } from "./add-player-form"
 import { PlayerRow } from "./player-row"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 type AgentIcon = { iconUrl: string | null; name: string }
 type Props = { rows: PlayerRowData[]; rowAgents: Record<string, AgentIcon>; nowMs: number; squadSlug: string; carriedQuery: string; defaultRegion: string }
@@ -94,13 +95,13 @@ export function PlayerEditor({ rows, rowAgents, nowMs, squadSlug, carriedQuery, 
           {actionError && <p role="alert" className="mb-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{actionError}</p>}
           {visibleRows.length === 0 ? (
             <>
-              <h3 id="list-heading" className="mb-3 font-display text-lg font-semibold uppercase tracking-wider">Tracked players</h3>
+              <SectionHeading as="h3" id="list-heading" className="mb-3">Tracked players</SectionHeading>
               <EmptyBox message="No Tracked Player yet" hint="Add a Riot ID on the left." />
             </>
           ) : (
             <div className="overflow-hidden rounded-lg border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                <h3 id="list-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Tracked players</h3>
+                <SectionHeading as="h3" id="list-heading">Tracked players</SectionHeading>
                 <span className="font-mono text-xs text-muted-foreground">{trackedRows.length}</span>
               </div>
               <ul className="divide-y divide-border">

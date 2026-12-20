@@ -5,6 +5,7 @@ import { listAccountSquads } from "@/db/account"
 import { requireUser } from "@/lib/session"
 import { DeleteAccountControl } from "./delete-account-control"
 import { SquadRow } from "./squad-row"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 async function AccountSquads() {
   const user = await requireUser()
@@ -14,7 +15,7 @@ async function AccountSquads() {
   return (
     <div className="space-y-8">
       <section aria-labelledby="account-squads-heading">
-        <h2 id="account-squads-heading" className="mb-3 font-display text-lg font-semibold">Your Squads</h2>
+        <SectionHeading as="h2" id="account-squads-heading" className="mb-3">Your Squads</SectionHeading>
         {accountSquads.length === 0 ? (
           <EmptyBox message="You are not in a Squad yet" hint="Ask a friend for an Invite Link to join theirs." />
         ) : (
@@ -24,7 +25,7 @@ async function AccountSquads() {
         )}
       </section>
       <section aria-labelledby="account-danger-heading">
-        <h2 id="account-danger-heading" className="font-display text-lg font-semibold">Danger zone</h2>
+        <SectionHeading as="h2" id="account-danger-heading">Danger zone</SectionHeading>
         <DeleteAccountControl />
       </section>
     </div>
@@ -34,7 +35,7 @@ async function AccountSquads() {
 export default function AccountPage() {
   return (
     <div className="p-6">
-      <h1 className="mb-4 font-display text-2xl font-semibold uppercase tracking-wider">Account</h1>
+      <SectionHeading as="h1" className="mb-4">Account</SectionHeading>
       <Suspense fallback={<LoadingBox className="h-24" />}>
         <AccountSquads />
       </Suspense>

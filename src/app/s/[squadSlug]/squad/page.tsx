@@ -14,6 +14,7 @@ import { resolveAgentIcons } from "@/components/squad/holder-icon"
 import { AwardsTable } from "./awards-table"
 import { MvpHero } from "./mvp-hero"
 import { RecordCard } from "./record-card"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 const SINCE_TRACKING = "since tracking began"
 
@@ -94,19 +95,19 @@ async function AwardsSection({ params, searchParams }: { params: Promise<{ squad
 export default function SquadPage({ params, searchParams }: PageProps<"/s/[squadSlug]/squad">) {
   return (
     <div className="space-y-4 p-6">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-wider">Squad</h1>
+      <SectionHeading as="h1">Squad</SectionHeading>
       <Suspense fallback={<LoadingBox className="h-40" />}>
         <MvpSection params={params} searchParams={searchParams} />
       </Suspense>
       <section aria-labelledby="records-heading" className="space-y-3">
-        <h2 id="records-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Records</h2>
+        <SectionHeading as="h2" id="records-heading">Records</SectionHeading>
         <p className="text-sm text-muted-foreground">All-time, Competitive.</p>
         <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
           <Records params={params} searchParams={searchParams} />
         </Suspense>
       </section>
       <section aria-labelledby="awards-heading" className="space-y-3">
-        <h2 id="awards-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Awards</h2>
+        <SectionHeading as="h2" id="awards-heading">Awards</SectionHeading>
         <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
           <AwardsSection params={params} searchParams={searchParams} />
         </Suspense>

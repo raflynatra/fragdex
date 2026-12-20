@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { AgentIcon } from "@/components/atoms/agent-icon"
 import { RankEmblem } from "@/components/atoms/rank-emblem"
 import { winPercentTone } from "./top-maps"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 /** Teammates tab: one row per Tracked Player met (Played Together, Head-to-Head W-L) plus the player's Stacks. */
 export function TeammatesTable({ squadSlug, teammates, stacks, query, iconUrls, ranks }: { squadSlug: string; teammates: TeammateRow[]; stacks: StackRow[]; query: string; iconUrls: Record<string, string | null>; ranks: Record<string, { name: string; iconUrl: string | null } | null> }) {
@@ -44,7 +45,7 @@ export function TeammatesTable({ squadSlug, teammates, stacks, query, iconUrls, 
       </table>
       {stacks.length > 0 && (
         <section aria-label="Stacks" className="space-y-2 rounded-lg border border-border bg-muted/30 p-4">
-          <h2 className="font-display text-xs font-medium uppercase tracking-wider text-muted-foreground">Stacks</h2>
+          <SectionHeading as="h2" className="text-xs text-muted-foreground">Stacks</SectionHeading>
           <ul className="space-y-2">
             {stacks.map((stack) => (
               <li key={stack.members.map((member) => member.puuid).join("|")} className="flex items-center justify-between text-sm tabular-nums">
@@ -65,7 +66,7 @@ export function PlaysWith({ teammates, iconUrls }: { teammates: TeammateRow[]; i
   if (!together.length) return null
   return (
     <section aria-label="Plays with" className="space-y-2 rounded-lg border border-border bg-muted/30 p-4">
-      <h2 className="font-display text-xs font-medium uppercase tracking-wider text-muted-foreground">Plays with</h2>
+      <SectionHeading as="h2" className="text-xs text-muted-foreground">Plays with</SectionHeading>
       <ul className="space-y-2">
         {together.map((row) => {
           const percent = togetherWinPercent(row)

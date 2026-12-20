@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm"
 import { openDatabase } from "@/db/connection"
 import { squads } from "@/db/schema"
 import { DeleteSquadControl } from "./delete-squad-control"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 /** Settings section, last on the page: deleting the Squad. */
 export async function DangerZoneSection({ squadId, squadSlug }: { squadId: number; squadSlug: string }) {
@@ -10,7 +11,7 @@ export async function DangerZoneSection({ squadId, squadSlug }: { squadId: numbe
   sqlite.close()
   return (
     <section aria-labelledby="danger-zone-heading">
-      <h2 id="danger-zone-heading" className="font-display text-xl font-semibold uppercase tracking-wider text-destructive">Danger zone</h2>
+      <SectionHeading as="h2" id="danger-zone-heading" className="text-destructive">Danger zone</SectionHeading>
       <DeleteSquadControl squadSlug={squadSlug} name={squad?.name ?? ""} />
     </section>
   )

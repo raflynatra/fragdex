@@ -6,6 +6,7 @@ import { isOperator, listUsersWithSquads } from "@/db/squads"
 import { readAuthEnv } from "@/lib/auth-env"
 import { requireUser } from "@/lib/session"
 import { CreatorToggle } from "./creator-toggle"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 async function UserList() {
   const currentUser = await requireUser()
@@ -37,7 +38,7 @@ async function UserList() {
 export default function AdminPage() {
   return (
     <div className="p-6">
-      <h1 className="mb-1 font-display text-2xl font-semibold uppercase tracking-wider">Users</h1>
+      <SectionHeading as="h1" className="mb-1">Users</SectionHeading>
       <p className="mb-4 text-sm text-muted-foreground">Only Creators can create Squads. The Operator is always one.</p>
       <Suspense fallback={<LoadingBox className="h-24" />}>
         <UserList />

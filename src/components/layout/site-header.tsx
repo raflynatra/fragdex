@@ -1,21 +1,35 @@
 import { Suspense } from "react"
 import Link from "next/link"
-import { eq } from "drizzle-orm"
+import { asc, eq, inArray } from "drizzle-orm"
+import { cn } from "cn"
 import { getCurrentUser, isOperatorUser } from "@/lib/session"
 import { requireSquadAccess } from "@/lib/squad-access"
+import { profileHref } from "@/lib/act-filter"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { openDatabase } from "@/db/connection"
 import { players } from "@/db/schema"
-import { canCreateSquads, getLinkedPlayer, getUser, listUserSquads } from "@/db/squads"
+import { canCreateSquads, getLinkedPlayer, getSquadTrackedPuuids, getUser, listUserSquads } from "@/db/squads"
 import { readAuthEnv } from "@/lib/auth-env"
 import { AdminMenu, type SquadAccess } from "./admin-menu"
 import { LiveRefresh } from "@/components/sync/live-refresh"
 import { SyncHeaderBanner, SyncHeaderChip } from "@/components/sync/sync-header-status"
 import { ModeSelect } from "./mode-select"
 import { ActSelect } from "./act-select"
-import { HeaderNav } from "./header-nav"
+import { OutsideSquadNav, SquadNav } from "./header-nav"
+import { PlayerSearch } from "./player-search"
+import { SquadSwitcher } from "./squad-switcher"
 
 type SquadParams = Promise<{ squadSlug: string }>
+
+const rowClassName = "mx-auto flex max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6"
+
+function Brand() {
+  return (
+    <Link href="/" className="shrink-0 rounded-md font-display text-xl font-bold tracking-wider outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      FRAGDEX
+    </Link>
+  )
+}
 
 function AccountPlaceholder() {
   return (
@@ -25,58 +39,79 @@ function AccountPlaceholder() {
   )
 }
 
-/** What the account menu offers: Create a Squad for Creators, the Squad switcher for Users in several. Fresh row: the Creator flag changes under a live session. */
+/** What the menus offer: Create a Squad for Creators, the User's Squads with roles. Fresh row: the Creator flag changes under a live session. */
 function readSquadAccess(userId: string): SquadAccess {
   const { sqlite, db } = openDatabase()
   try {
     const userRow = getUser(db, userId)
-    return { isCreator: userRow !== null && canCreateSquads(userRow, readAuthEnv().OPERATOR_EMAIL), squads: listUserSquads(db, userId).map((userSquad) => ({ slug: userSquad.slug, name: userSquad.name })) }
+    return { isCreator: userRow !== null && canCreateSquads(userRow, readAuthEnv().OPERATOR_EMAIL), squads: listUserSquads(db, userId).map((userSquad) => ({ slug: userSquad.slug, name: userSquad.name, role: userSquad.role })) }
   } finally {
     sqlite.close()
   }
 }
 
-/** Account menu outside a Squad (sign-in, the Squad picker): nothing when signed out. */
-async function PlainAccountSlot() {
+/** Squad switcher and account menu outside a Squad (Account, Admin, the Squad picker); signed out shows the brand only. Row 2 is the single nav item, no Mode or Act. */
+async function PlainChrome() {
   const user = await getCurrentUser() // request-time read; also the signed-in check
-  if (!user) return null
-  return <AdminMenu admin={null} squadSlug={null} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} squadAccess={readSquadAccess(user.id)} />
+  if (!user) return <div className={cn(rowClassName, "h-14")}><Brand /></div>
+  const squadAccess = readSquadAccess(user.id)
+  return (
+    <>
+      <div className={cn(rowClassName, "h-14")}>
+        <Brand />
+        {squadAccess.squads.length > 0 && <SquadSwitcher squads={squadAccess.squads} currentSlug={null} isCreator={squadAccess.isCreator} />}
+        <div className="ml-auto"><AdminMenu admin={null} squadSlug={null} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} squadAccess={squadAccess} /></div>
+      </div>
+      <OutsideSquadNav />
+    </>
+  )
 }
 
-/** Squad name, nav, Mode/Act selects, Sync chip, live refresh and the account menu for one Squad. */
+/** Shell A for one Squad. Row 1: brand, Squad switcher, player search, sync chip, avatar menu. Row 2: nav, then Mode and Act (their own row below md). */
 async function SquadChrome({ squadParams }: { squadParams: SquadParams }) {
   const { squadSlug } = await squadParams
-  const { user, squadId, name, role } = await requireSquadAccess(squadSlug) // not-found for non-members
+  const { user, squadId, role } = await requireSquadAccess(squadSlug) // not-found for non-members
   const { sqlite, db } = openDatabase()
   const linkedPuuid = getLinkedPlayer(db, squadId, user.id)
   const linkedPlayer = linkedPuuid ? db.select().from(players).where(eq(players.puuid, linkedPuuid)).get() : null
+  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
+  const trackedPlayers = trackedPuuids.length
+    ? db.select({ riotId: players.riotId }).from(players).where(inArray(players.puuid, trackedPuuids)).orderBy(asc(players.riotId)).all().map((player) => ({ riotId: player.riotId, href: profileHref(squadSlug, player.riotId) }))
+    : []
   sqlite.close()
+  const squadAccess = readSquadAccess(user.id)
   return (
     <>
-      <span className="font-display text-sm font-semibold uppercase tracking-wider text-muted-foreground" title="Squad">{name}</span>
-      <HeaderNav squadSlug={squadSlug} />
-      <ModeSelect />
-      <ActSelect />
-      <div className="ml-auto"><SyncHeaderChip squadSlug={squadSlug} /></div>
-      <AdminMenu admin={linkedPlayer ? { riotId: linkedPlayer.riotId } : null} squadSlug={squadSlug} isOwner={role === "owner"} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} squadAccess={readSquadAccess(user.id)} />
+      <div className={cn(rowClassName, "h-14")}>
+        <Brand />
+        <SquadSwitcher squads={squadAccess.squads} currentSlug={squadSlug} isCreator={squadAccess.isCreator} />
+        <div className="ml-auto flex items-center gap-2">
+          <PlayerSearch trackedPlayers={trackedPlayers} />
+          <SyncHeaderChip squadSlug={squadSlug} />
+          <AdminMenu admin={linkedPlayer ? { riotId: linkedPlayer.riotId } : null} squadSlug={squadSlug} isOwner={role === "owner"} user={{ name: user.name, email: user.email, avatar: user.image ?? null }} isOperator={isOperatorUser(user)} squadAccess={squadAccess} />
+        </div>
+      </div>
+      <div className="border-t border-border">
+        <div className={cn(rowClassName, "flex-wrap gap-x-4 gap-y-0")}>
+          <SquadNav squadSlug={squadSlug} />
+          <div className="flex items-center gap-4 text-xs text-muted-foreground max-md:w-full max-md:border-t max-md:border-border max-md:py-2 md:ml-auto">
+            <div className="flex items-center gap-1.5"><span>Mode</span><ModeSelect /></div>
+            <div className="flex items-center gap-1.5"><span>Act</span><ActSelect /></div>
+          </div>
+        </div>
+      </div>
       <LiveRefresh squadSlug={squadSlug} />
     </>
   )
 }
 
-/** Brand and account menu; pass `squadParams` (a Squad layout's `params`) to add the Squad chrome and the sync banner. */
+/** Shell A: brand and account menu everywhere; pass `squadParams` (a Squad layout's `params`) for the Squad chrome and the sync banner. */
 export function SiteHeader({ squadParams }: { squadParams?: SquadParams }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
-      <div className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-2">
-        <Link href="/" className="flex items-baseline gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <span className="font-display text-xl font-bold tracking-wider">FRAGDEX</span>
-          <span className="hidden text-xs text-muted-foreground sm:inline">Valorant squad stats</span>
-        </Link>
-        <Suspense fallback={<div className="ml-auto"><AccountPlaceholder /></div>}>
-          {squadParams ? <SquadChrome squadParams={squadParams} /> : <div className="ml-auto"><PlainAccountSlot /></div>}
-        </Suspense>
-      </div>
+    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+      <Suspense fallback={<div className={cn(rowClassName, "h-14")}><Brand /><div className="ml-auto"><AccountPlaceholder /></div></div>}>
+        {squadParams ? <SquadChrome squadParams={squadParams} /> : <PlainChrome />}
+      </Suspense>
       {squadParams && <SyncHeaderBanner squadParams={squadParams} />}
     </header>
   )

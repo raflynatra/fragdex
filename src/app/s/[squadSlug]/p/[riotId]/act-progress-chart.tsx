@@ -2,6 +2,7 @@
 
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { describeActProgress, tierIdOfElo, type ProgressPoint } from "@/lib/act-progress"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 /** Act progress: solid exact RR, dashed tier steps for Matches without RR. Client-only for Recharts. `tierNames` maps tier id to name for the y-axis boundaries. */
 export function ActProgressChart({ points, tierNames = {} }: { points: ProgressPoint[]; tierNames?: Record<number, string> }) {
@@ -15,7 +16,7 @@ export function ActProgressChart({ points, tierNames = {} }: { points: ProgressP
   return (
     <section className="rounded-lg border border-border bg-card/80 p-4 backdrop-blur-sm" aria-label="Act progress">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-display text-xs uppercase tracking-wider text-muted-foreground">Act progress</h2>
+        <SectionHeading as="h2" className="text-xs text-muted-foreground">Act progress</SectionHeading>
         <p className="text-right text-xs text-muted-foreground">{points.length} Matches · RR since tracking began{hasDashed ? " · dashed: tier only" : ""}</p>
       </div>
       <p className="sr-only">{describeActProgress(points)}</p>

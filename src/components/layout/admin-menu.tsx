@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { carryParams, profileHref } from "@/lib/act-filter"
 
 export type AdminMenuData = { riotId: string }
-export type SquadAccess = { isCreator: boolean; squads: { slug: string; name: string }[] }
+export type SquadAccess = { isCreator: boolean; squads: { slug: string; name: string; role: "owner" | "member" }[] }
 export type SignedInUser = { name: string; email: string; avatar: string | null }
 
 const authClient = createAuthClient()

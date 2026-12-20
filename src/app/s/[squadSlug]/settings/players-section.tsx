@@ -5,6 +5,7 @@ import { getPlayerEditorRows } from "@/db/player-editor"
 import { currentTimeMs } from "@/lib/directory"
 import { validateRegionInput } from "@/lib/tracked-player-input"
 import { PlayerEditor } from "./player-editor"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 /** Settings section: the Squad's Tracked Players (add, remove with 24 h Undo, sync status). */
 export async function PlayersSection({ squadId, squadSlug, carriedQuery }: { squadId: number; squadSlug: string; carriedQuery: string }) {
@@ -22,7 +23,7 @@ export async function PlayersSection({ squadId, squadSlug, carriedQuery }: { squ
   const defaultRegion = validateRegionInput(rows.find((row) => row.puuid !== null)?.region)
   return (
     <section aria-labelledby="players-heading">
-      <h2 id="players-heading" className="font-display text-xl font-semibold uppercase tracking-wider">Players</h2>
+      <SectionHeading as="h2" id="players-heading">Players</SectionHeading>
       <PlayerEditor rows={rows} rowAgents={rowAgents} nowMs={nowMs} squadSlug={squadSlug} carriedQuery={carriedQuery} defaultRegion={defaultRegion.ok ? defaultRegion.value : "eu"} />
     </section>
   )

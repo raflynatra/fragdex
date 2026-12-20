@@ -6,6 +6,7 @@ import { DangerZoneSection } from "./danger-zone-section"
 import { MembersSection } from "./members-section"
 import { PlayersSection } from "./players-section"
 import { SquadProfileSection } from "./squad-profile-section"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 /** Owner-only Squad Settings: one section component per concern, each given the Squad. Sibling sections (danger zone) are listed here. */
 async function SettingsSections({ params, searchParams }: PageProps<"/s/[squadSlug]/settings">) {
@@ -30,7 +31,7 @@ async function SettingsSections({ params, searchParams }: PageProps<"/s/[squadSl
 export default function SettingsPage(props: PageProps<"/s/[squadSlug]/settings">) {
   return (
     <div className="space-y-8 p-6">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-wider">Settings</h1>
+      <SectionHeading as="h1">Settings</SectionHeading>
       <Suspense fallback={<LoadingBox className="h-64" />}>
         <SettingsSections {...props} />
       </Suspense>

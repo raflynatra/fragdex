@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { REGIONS, validateRiotIdInput } from "@/lib/tracked-player-input"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 const labelClassName = "text-[11px] uppercase tracking-wider text-muted-foreground"
 
@@ -35,7 +36,7 @@ export function AddPlayerForm({ onAdd, defaultRegion }: { onAdd: (riotId: string
 
   return (
     <div className="rounded-lg border border-border bg-card p-4 lg:sticky lg:top-20">
-      <h3 id="add-heading" className="mb-3 font-display text-lg font-semibold uppercase tracking-wider">Add a player</h3>
+      <SectionHeading as="h3" id="add-heading" className="mb-3">Add a player</SectionHeading>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="riotid" className={labelClassName}>Riot ID</label>

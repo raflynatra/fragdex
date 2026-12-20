@@ -8,6 +8,7 @@ import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { carryParams, resolveAct, squadHref, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 const HIGHLIGHT_KEYS: AwardKey[] = ["topFragger", "climber", "winner"]
 
@@ -31,7 +32,7 @@ export async function Highlights({ params, searchParams }: { params: Promise<{ s
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
   return (
     <section aria-labelledby="highlights-heading" className="mt-8 lg:mt-0">
-      <h2 id="highlights-heading" className="mb-3 font-display text-lg font-semibold uppercase tracking-wider">Highlights</h2>
+      <SectionHeading as="h2" id="highlights-heading" className="mb-3">Highlights</SectionHeading>
       <ul className="space-y-2">
         {highlights.map((award) => {
           const row = AWARD_ROWS[award.key]
