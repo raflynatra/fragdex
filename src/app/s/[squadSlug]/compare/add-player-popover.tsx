@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 export function AddPlayerPopover({ options, defaultOpen = false }: { options: { riotId: string; href: string }[]; defaultOpen?: boolean }) {
   return (
     <Popover defaultOpen={defaultOpen}>
-      <PopoverTrigger className={buttonVariants({ variant: "outline", size: "sm" })}>+ add</PopoverTrigger>
+      <PopoverTrigger className={`${buttonVariants({ variant: "outline", size: "sm" })} max-md:min-h-11`}>+ add</PopoverTrigger>
       <PopoverContent align="start">
         {options.length === 0 ? (
           <p className="text-muted-foreground">No other Tracked Players</p>

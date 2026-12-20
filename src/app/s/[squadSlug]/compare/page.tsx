@@ -11,13 +11,12 @@ import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { lookupProfile } from "@/db/profile"
 import { getProfileOverviewStats, getRoundImpactStats } from "@/db/profile-stats"
-import { matchHref, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
+import { profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { compareHref, limitPlayers, MIN_COMPARE_PLAYERS, parsePlayersParam, type DuelValues } from "@/lib/compare"
 import { currentTimeMs } from "@/lib/directory"
-import { AgentsMaps } from "./agents-maps"
 import { ChipRow } from "./chip-row"
 import { PairList, type PairRow } from "./pair-list"
-import { StatDuel, type DuelPlayer } from "./stat-duel"
+import { CompareLegend, StatTable, type ComparePlayer } from "./stat-table"
 import { SectionHeading } from "@/components/atoms/section-heading"
 
 // Reads search params per request; nothing to prerender.
@@ -52,7 +51,8 @@ export default async function ComparePage(props: PageProps<"/s/[squadSlug]/compa
   const mainAgentIds = getMainAgentIds(db, seasonId, queueId)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 
-  const duelPlayers: DuelPlayer[] = puuids.length < MIN_COMPARE_PLAYERS ? [] : puuids.map((puuid) => {
+  const agentsMapsByPuuid = new Map((puuids.length < MIN_COMPARE_PLAYERS ? [] : getCompareAgentsMaps(db, puuids, queueId, seasonId)).map((entry) => [entry.puuid, entry]))
+  const comparePlayers: ComparePlayer[] = puuids.length < MIN_COMPARE_PLAYERS ? [] : puuids.map((puuid) => {
     const entry = directory.find((candidate) => candidate.puuid === puuid)!
     const hasMatches = entry.matchCount > 0
     const overview = hasMatches ? getProfileOverviewStats(db, puuid, queueId, seasonId) : null
@@ -79,27 +79,18 @@ export default async function ComparePage(props: PageProps<"/s/[squadSlug]/compa
       agent: agentRow ? { name: agentRow.name ?? "?", iconUrl: agentRow.iconUrl } : null,
       rank: entry.rank ? { name: getContentName(db, "tier", String(entry.rank.tierId)) ?? "Ranked", iconUrl: tierRow?.imageUrl ?? null } : null,
       values,
+      topAgents: agentsMapsByPuuid.get(puuid)?.topAgents ?? [],
+      maps: agentsMapsByPuuid.get(puuid)?.maps ?? [],
     }
   })
   const riotIdOf = (puuid: string) => directory.find((candidate) => candidate.puuid === puuid)!.riotId
-  const matchQuery = carriedParams.size ? `?${carriedParams}` : ""
-  const pairRows: PairRow[] = puuids.length < MIN_COMPARE_PLAYERS ? [] : getPairStats(db, puuids, queueId, seasonId).map((pair) => {
-    const toViews = (latest: typeof pair.together.latest) => latest.map((match) => ({
-      matchId: match.matchId,
-      href: `${matchHref(squadSlug, match.matchId)}${matchQuery}`,
-      mapName: (match.mapId && getContentName(db, "map", match.mapId)) || match.mapId || "Unknown map",
-      dateLabel: new Date(match.startedAt).toLocaleDateString("en-GB"),
-      result: match.result,
-    }))
-    return {
-      key: `${pair.a}:${pair.b}`,
-      aRiotId: riotIdOf(pair.a),
-      bRiotId: riotIdOf(pair.b),
-      together: { ...pair.together, latest: toViews(pair.together.latest) },
-      headToHead: { ...pair.headToHead, latest: toViews(pair.headToHead.latest) },
-    }
-  })
-  const agentsMaps = puuids.length < MIN_COMPARE_PLAYERS ? [] : getCompareAgentsMaps(db, puuids, queueId, seasonId).map((entry) => ({ ...entry, riotId: riotIdOf(entry.puuid) }))
+  const pairRows: PairRow[] = puuids.length < MIN_COMPARE_PLAYERS ? [] : getPairStats(db, puuids, queueId, seasonId).map((pair) => ({
+    key: `${pair.a}:${pair.b}`,
+    aRiotId: riotIdOf(pair.a),
+    bRiotId: riotIdOf(pair.b),
+    together: pair.together,
+    headToHead: pair.headToHead,
+  }))
   const isPeakRank = directory.some((entry) => puuids.includes(entry.puuid) && entry.rank?.isPeak)
   sqlite.close()
 
@@ -112,16 +103,16 @@ export default async function ComparePage(props: PageProps<"/s/[squadSlug]/compa
     .map((entry) => ({ riotId: entry.riotId, href: compareHref(squadSlug, [...selectedRiotIdList, entry.riotId], carriedParams) }))
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-6">
       <SectionHeading as="h1">Compare</SectionHeading>
       <ChipRow chips={chips} addOptions={addOptions} />
+      {puuids.length >= MIN_COMPARE_PLAYERS && <CompareLegend />}
       {puuids.length < MIN_COMPARE_PLAYERS ? (
         <EmptyBox message="Add a friend to compare" hint="Pick at least two Tracked Players with + add." />
       ) : (
         <>
-          <StatDuel players={duelPlayers} rankLabelPrefix={isPeakRank ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null} />
+          <StatTable players={comparePlayers} rankLabelPrefix={isPeakRank ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null} />
           <PairList pairs={pairRows} />
-          <AgentsMaps players={agentsMaps} />
         </>
       )}
     </div>

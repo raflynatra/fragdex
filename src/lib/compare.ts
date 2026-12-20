@@ -58,3 +58,22 @@ export function bestIndexes(values: (number | null)[], lowerIsBetter = false): n
   const best = lowerIsBetter ? Math.min(...present) : Math.max(...present)
   return values.flatMap((value, index) => (value === best ? [index] : []))
 }
+
+/** The stat rows in the grouped table, in order. */
+export const statGroups: { label: string; hint: string; keys: (keyof DuelValues)[] }[] = [
+  { label: "Record", hint: "Volume and results", keys: ["matches", "winPercent"] },
+  { label: "Output", hint: "Damage and kills per round or Match", keys: ["acs", "performanceScore", "kd", "adr"] },
+  { label: "Aim and survival", hint: "Accuracy and staying alive", keys: ["hsPercent", "kast"] },
+  { label: "Round impact", hint: "Opening duels and clutches", keys: ["firstBloods", "firstDeaths", "clutchesWon"] },
+]
+
+/**
+ * Indexes leading a stat. Only players with at least `minMatches` Matches compete (a small sample can't lead), and with fewer than two
+ * contenders nobody leads. Ties lead together; null never wins.
+ */
+export function leadIndexes(values: (number | null)[], matchCounts: number[], minMatches: number, lowerIsBetter = false): number[] {
+  const contenders = values.flatMap((value, index) => (matchCounts[index] >= minMatches && value !== null ? [index] : []))
+  if (contenders.length < 2) return []
+  const leaders = bestIndexes(contenders.map((index) => values[index]), lowerIsBetter)
+  return leaders.map((leaderPosition) => contenders[leaderPosition])
+}

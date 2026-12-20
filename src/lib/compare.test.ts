@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { bestIndexes, compareHref, limitPlayers, parsePlayersParam } from "./compare"
+import { bestIndexes, compareHref, leadIndexes, limitPlayers, parsePlayersParam } from "./compare"
 
 describe("bestIndexes", () => {
   it("highest wins, ties highlight all", () => {
@@ -29,5 +29,18 @@ describe("players param", () => {
   it("builds hrefs in the Profile encoding and carries mode/act", () => {
     expect(compareHref("squad", ["Ana Banana#EUW", "b#2"], new URLSearchParams("mode=unrated&act=all&x=1"))).toBe("/s/squad/compare?players=Ana%20Banana-EUW,b-2&mode=unrated&act=all")
     expect(compareHref("squad", [], new URLSearchParams())).toBe("/s/squad/compare")
+  })
+})
+
+describe("leadIndexes", () => {
+  it("a player under the minimum can't lead, even with the best value", () => {
+    expect(leadIndexes([50, 60, 99], [20, 30, 9], 10)).toEqual([1])
+  })
+  it("exactly the minimum counts; ties lead together; lower is better", () => {
+    expect(leadIndexes([5, 3, 3], [10, 12, 40], 10, true)).toEqual([1, 2])
+  })
+  it("fewer than two contenders means no lead; null never leads", () => {
+    expect(leadIndexes([50, 60, 70], [20, 5, 5], 10)).toEqual([])
+    expect(leadIndexes([null, 60, 70], [20, 30, 40], 10)).toEqual([2])
   })
 })
