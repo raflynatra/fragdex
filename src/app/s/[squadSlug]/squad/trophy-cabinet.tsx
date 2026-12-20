@@ -22,7 +22,7 @@ export type CabinetHolder = {
   records: CabinetRecord[]
 }
 
-const labelClassName = "text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+const labelClassName = "text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
 
 /** Trophy cabinet: one card per player holding anything, Awards and Records each under their own label. Players under 10 Matches are listed greyed below. */
 export function TrophyCabinet({ squadSlug, holders, unranked, query, agentIcons }: {
@@ -32,6 +32,8 @@ export function TrophyCabinet({ squadSlug, holders, unranked, query, agentIcons 
   query: string
   agentIcons: AgentIcons
 }) {
+  const carded = new Set(holders.map((holder) => holder.puuid))
+  const unrankedWithoutCard = unranked.filter((player) => !carded.has(player.puuid))
   return (
     <div className="space-y-4">
       {holders.length === 0 ? (
@@ -41,7 +43,7 @@ export function TrophyCabinet({ squadSlug, holders, unranked, query, agentIcons 
           {holders.map((holder) => (
             <li key={holder.puuid} data-muted={holder.isUnranked || undefined} className={cn("flex flex-col gap-3 rounded-lg border bg-card p-4", holder.isMvp ? "border-amber-400/40 md:col-span-2" : "border-border", holder.isUnranked && "opacity-60")}>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <Link href={carryParams(profileHref(squadSlug, holder.riotId), new URLSearchParams(query))} className="inline-flex min-w-0 items-center gap-1.5 font-display text-xl font-semibold hover:underline max-md:min-h-11">
+                <Link href={carryParams(profileHref(squadSlug, holder.riotId), new URLSearchParams(query))} className="inline-flex min-w-0 items-center gap-1.5 font-display text-xl font-semibold hover:underline max-md:min-h-11 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <HolderIcon player={holder} agentIcons={agentIcons} />
                   <span className="truncate">{holder.riotId}</span>
                 </Link>
@@ -70,9 +72,9 @@ export function TrophyCabinet({ squadSlug, holders, unranked, query, agentIcons 
                   <ul className="space-y-1.5 text-sm">
                     {holder.records.map((record) => (
                       <li key={record.key}>
-                        <Link href={record.href} className="flex flex-wrap items-baseline justify-between gap-x-3 hover:underline max-md:min-h-11 max-md:items-center">
-                          <span><span className="font-display font-semibold text-amber-400">{record.value}</span> <span className="text-muted-foreground">{record.title}</span></span>
-                          <span className="text-xs text-muted-foreground">{record.context}</span>
+                        <Link href={record.href} className="flex flex-wrap items-baseline justify-between gap-x-3 hover:underline max-md:min-h-11 max-md:items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          <span className="max-sm:basis-full"><span className="font-display font-semibold text-amber-400">{record.value}</span> <span className="text-muted-foreground">{record.title}</span></span>
+                          <span className="text-xs text-muted-foreground max-sm:basis-full">{record.context}</span>
                         </Link>
                       </li>
                     ))}
@@ -83,11 +85,11 @@ export function TrophyCabinet({ squadSlug, holders, unranked, query, agentIcons 
           ))}
         </ul>
       )}
-      {unranked.length > 0 && (
+      {unrankedWithoutCard.length > 0 && (
         <section aria-label="Not ranked yet" className="space-y-1">
           <h3 className={labelClassName}>Not ranked yet</h3>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {unranked.map((player) => <li key={player.puuid}>{player.riotId}: {player.matchCount}/{RANK_PLACEMENT_MATCHES} Matches</li>)}
+            {unrankedWithoutCard.map((player) => <li key={player.puuid}>{player.riotId}: {player.matchCount}/{RANK_PLACEMENT_MATCHES} Matches</li>)}
           </ul>
         </section>
       )}

@@ -65,9 +65,32 @@ test.describe("Squad page: trophy cabinet", () => {
     await expect(page.locator("li", { hasText: "Player29#1029" }).filter({ hasText: "Squad MVP" })).toHaveCount(0)
   })
 
+  test("ranked cards precede greyed cards, and no player is both carded and listed as not ranked", async ({ page }) => {
+    await page.goto(squadPath)
+    const cards = page.locator("main ul.grid > li")
+    const greyedFlags = await cards.evaluateAll((items) => items.map((item) => item.hasAttribute("data-muted")))
+    expect(greyedFlags.length).toBeGreaterThan(0)
+    expect(greyedFlags.join()).not.toMatch(/true.*false/) // vacuous when the fixture has no greyed card
+    const cardNames = await cards.locator(":scope > div > a").allInnerTexts()
+    const notRanked = await page.getByRole("region", { name: "Not ranked yet" }).allInnerTexts()
+    for (const name of cardNames) expect(notRanked.join(" ")).not.toContain(name.trim())
+  })
+
   test.describe("layout", () => {
     // Layout needs Tailwind, which the default local webpack dev run does not have (see flows.spec.ts); CI and E2E_PRODUCTION=1 do.
     test.beforeEach(() => test.skip(!process.env.E2E_PRODUCTION, "layout assertions need real Tailwind"))
+
+    test("section labels are 11px", async ({ page }) => {
+      await page.goto(squadPath)
+      for (const name of ["Awards", "Records"]) expect(await page.getByRole("heading", { name, exact: true }).first().evaluate((heading) => getComputedStyle(heading).fontSize)).toBe("11px")
+    })
+
+    test("a Record link shows a focus ring when focused by keyboard", async ({ page }) => {
+      await page.goto(squadPath)
+      const recordLink = page.getByRole("region", { name: /^Records held by/ }).first().getByRole("link").first()
+      for (let presses = 0; presses < 80 && !(await recordLink.evaluate((link) => link === document.activeElement)); presses++) await page.keyboard.press("Tab")
+      expect(await recordLink.evaluate((link) => getComputedStyle(link).boxShadow)).not.toBe("none")
+    })
 
     test("the page uses the shared max-w-7xl width", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })

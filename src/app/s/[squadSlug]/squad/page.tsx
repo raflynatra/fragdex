@@ -75,7 +75,7 @@ async function Cabinet({ params, searchParams }: { params: Promise<{ squadSlug: 
     }
     const holders = [...byPuuid.values()]
       .filter((holder) => holder.awards.length > 0 || holder.records.length > 0)
-      .sort((first, second) => second.awards.length + second.records.length - first.awards.length - first.records.length || second.points - first.points)
+      .sort((first, second) => Number(first.isUnranked) - Number(second.isUnranked) || second.awards.length + second.records.length - first.awards.length - first.records.length || second.points - first.points)
     const actLabel = seasonId !== "all" && seasonId !== null ? (getActLabel(db, seasonId) ?? "this Act") : "All-time"
     return (
       <>
