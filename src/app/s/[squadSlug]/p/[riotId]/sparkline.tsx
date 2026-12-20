@@ -2,7 +2,7 @@ const WIDTH = 120
 const HEIGHT = 32
 const PADDING = 3
 
-/** Per-Match trend line with area and end dot: green if the last point is at or above the first, else red. Needs 2+ points. */
+/** Per-Match trend line with area and end dot, in the teal accent. Green or red is reserved for a real RR trend, which these per-Match stats are not. Needs 2+ points. */
 export function Sparkline({ points, label }: { points: number[]; label: string }) {
   if (points.length < 2) return <div className="h-8" aria-hidden />
   const min = Math.min(...points)
@@ -13,9 +13,8 @@ export function Sparkline({ points, label }: { points: number[]; label: string }
   ])
   const line = coordinates.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")
   const [endX, endY] = coordinates[coordinates.length - 1]
-  const colour = points[points.length - 1] >= points[0] ? "text-win" : "text-loss"
   return (
-    <div className={`relative h-8 w-full ${colour}`}>
+    <div className={"relative h-8 w-full text-primary"}>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-8 w-full" role="img" aria-label={label} preserveAspectRatio="none">
         <polygon points={`${PADDING},${HEIGHT} ${line} ${WIDTH - PADDING},${HEIGHT}`} fill="currentColor" opacity={0.15} />
         <polyline points={line} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />

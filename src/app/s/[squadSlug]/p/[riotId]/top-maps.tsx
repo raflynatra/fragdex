@@ -12,7 +12,7 @@ export const winPercentTone = rateTone
 export function TopMaps({ maps }: { maps: ProfileMap[] }) {
   return (
     <section aria-label="Top maps" className="space-y-2 rounded-lg border border-border bg-muted/30 p-4">
-      <SectionHeading as="h2" className="text-xs text-muted-foreground">Top maps</SectionHeading>
+      <SectionHeading as="h2">Top maps</SectionHeading>
       <ul className="space-y-2">
         {maps.slice(0, 5).map((map) => (
           <li key={map.mapId} className="flex items-center gap-3 text-sm tabular-nums">

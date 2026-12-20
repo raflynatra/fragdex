@@ -7,6 +7,7 @@ import { RrProgress } from "@/components/atoms/rr-progress"
 import { buttonVariants } from "@/components/ui/button"
 import type { MatchResult } from "@/lib/directory"
 import { isUnderRankThreshold, RANK_PLACEMENT_MATCHES } from "@/lib/directory"
+import { rankColour } from "@/lib/rank-colour"
 
 export interface ProfileHeroProps {
   riotId: string
@@ -23,13 +24,12 @@ export interface ProfileHeroProps {
   peakRankName: string | null
   lastTen: MatchResult[]
   compareHref: string
-  /** Act progress card, shown on the right (stacks below on narrow screens). */
-  progressChart?: ReactNode
   /** Tab row, rendered inside the band so the splash and portrait extend behind it. */
   tabs?: ReactNode
 }
 
-export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, mapSplashUrl, agent, rank, rankLabelPrefix, peakRankName, lastTen, compareHref, progressChart, tabs }: ProfileHeroProps) {
+/** Winner A, compact band: full-width, no radius, two short rows (identity, then rank + RR + Last 10) and the tab row. */
+export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, mapSplashUrl, agent, rank, rankLabelPrefix, peakRankName, lastTen, compareHref, tabs }: ProfileHeroProps) {
   const isUnderThreshold = isUnderRankThreshold(matchCount)
   return (
     <header
@@ -41,52 +41,45 @@ export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, map
         <img
           src={agent.portraitUrl}
           alt=""
-          className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 object-contain object-right opacity-60 [mask-image:linear-gradient(to_right,transparent,black_60%)]"
+          className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-1/3 object-contain object-right opacity-50 [mask-image:linear-gradient(to_right,transparent,black_50%)] md:block"
         />
       )}
-      <div className="relative mx-auto max-w-7xl">
-      <div className="grid gap-4 p-6 lg:grid-cols-[1fr_24rem]">
-      <div className="min-w-0">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="relative mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-5">
         <div className="flex items-center gap-3">
-          {agent && <AgentIcon iconUrl={agent.iconUrl} name={agent.name} className="size-16 ring-2 ring-primary ring-offset-2 ring-offset-card" />}
-          <div>
+          {agent && <AgentIcon iconUrl={agent.iconUrl} name={agent.name} className="size-12 ring-2 ring-primary ring-offset-2 ring-offset-card sm:size-16" />}
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-display text-2xl font-bold sm:text-4xl">{riotId}</h1>
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
               {isLinkedPlayer ? "Your profile" : "Tracked Player"} · {matchCount} Matches {isAllTime ? "all-time" : "this Act"}
             </p>
-            <h1 className="font-display text-3xl font-bold">{riotId}</h1>
           </div>
+          <Link href={compareHref} className={buttonVariants({ variant: "outline" })}>Compare</Link>
         </div>
-        <Link href={compareHref} className={buttonVariants({ variant: "outline" })}>Compare</Link>
-      </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-64 items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 pb-3 sm:mt-4">
           {rank ? (
-            <>
-              <RankEmblem iconUrl={rank.iconUrl} name={rank.name} size={56} />
+            <div className="flex min-w-64 flex-1 items-center gap-3 md:max-w-xl">
+              <RankEmblem iconUrl={rank.iconUrl} name={rank.name} size={44} />
               <div className="min-w-0 flex-1">
-                <p className="font-display text-xl font-semibold">{rankLabelPrefix ? `${rankLabelPrefix} · ${rank.name}` : rank.name}</p>
+                <p className="font-display text-lg font-semibold sm:text-xl" style={{ color: rankColour(rank.colour) }}>
+                  {rankLabelPrefix ? `${rankLabelPrefix} · ${rank.name}` : rank.name}
+                  {!rank.isPeak && peakRankName && <span className="ml-2 text-xs font-normal text-muted-foreground">Peak · {peakRankName}</span>}
+                </p>
                 {rank.rr !== null && <RrProgress rr={rank.rr} tierColour={rank.colour} />}
-                {!rank.isPeak && peakRankName && <p className="mt-1 text-xs text-muted-foreground">Peak · {peakRankName}</p>}
               </div>
-            </>
+            </div>
           ) : (
             <p className="text-sm text-muted-foreground">not ranked yet</p>
           )}
+          {isUnderThreshold ? (
+            <span className="font-mono text-xs text-muted-foreground">{matchCount}/{RANK_PLACEMENT_MATCHES} to rank</span>
+          ) : (
+            <div>
+              <p className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">Last 10</p>
+              <ResultPips results={lastTen} />
+            </div>
+          )}
         </div>
-        {isUnderThreshold ? (
-          <span className="font-mono text-xs text-muted-foreground">{matchCount}/{RANK_PLACEMENT_MATCHES} to rank</span>
-        ) : (
-          <div>
-            <p className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">Last 10</p>
-            <ResultPips results={lastTen} />
-          </div>
-        )}
-      </div>
-      </div>
-      {progressChart}
-      </div>
-      {tabs && <div className="px-6">{tabs}</div>}
+        {tabs}
       </div>
     </header>
   )

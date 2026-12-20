@@ -157,7 +157,6 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
         peakRankName={peakRankName}
         lastTen={entry.lastTen}
         compareHref={carryParams(`${squadHref(squadSlug)}/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
-        progressChart={actProgress.length > 1 ? <ActProgressChart points={actProgress} tierNames={tierNames} /> : undefined}
         tabs={<ProfileTabs baseHref={profileHref(squadSlug, lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />}
       />
       {/* ponytail: other tab contents arrive with S21-S28. */}
@@ -170,6 +169,7 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
           <div className="min-w-0 space-y-6">
             {overviewStats && <OverviewStatCards stats={overviewStats} standings={standings} matchCount={entry.matchCount} />}
             {roundImpact && <RoundImpactStrip stats={roundImpact} />}
+            {actProgress.length > 1 && <ActProgressChart points={actProgress} tierNames={tierNames} />}
             {agents.length > 0 && <TopAgents agents={agents} agentsHref={`${profileHref(squadSlug, lookup.riotId)}/agents${query}`} />}
             {matchRows.length > 0 && <LatestMatches squadSlug={squadSlug} matches={matchRows} query={query} matchesHref={`${profileHref(squadSlug, lookup.riotId)}/matches${query}`} />}
           </div>

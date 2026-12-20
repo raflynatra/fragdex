@@ -1,4 +1,3 @@
-import Link from "next/link"
 import type { ProfileAgent } from "@/db/profile-agents"
 import { formatPercent, formatStat } from "@/lib/format-stat"
 import { cn } from "@/lib/utils"
@@ -10,10 +9,7 @@ import { SectionHeading } from "@/components/atoms/section-heading"
 export function TopAgents({ agents, agentsHref }: { agents: ProfileAgent[]; agentsHref: string }) {
   return (
     <section aria-labelledby="top-agents-heading" className="space-y-2">
-      <div className="flex items-baseline justify-between">
-        <SectionHeading as="h2" id="top-agents-heading">Top agents</SectionHeading>
-        <Link href={agentsHref} className="text-sm text-muted-foreground hover:underline">All agents →</Link>
-      </div>
+      <SectionHeading as="h2" id="top-agents-heading" action={{ label: "All agents", href: agentsHref }}>Top agents</SectionHeading>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {agents.slice(0, 3).map((agent) => (
           <li key={agent.agentId} className="relative flex h-52 flex-col justify-end overflow-hidden rounded-lg border border-border bg-muted/30 p-4">

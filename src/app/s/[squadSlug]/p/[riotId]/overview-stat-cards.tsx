@@ -20,7 +20,7 @@ export function OverviewStatCards({ stats, standings, matchCount }: { stats: Pro
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
       {cards.map(({ key, label, format }) => (
         <div key={key} className={cn("rounded-lg border border-border bg-muted/30 p-4", !standings && "opacity-60")}>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
           <p className="mt-1 font-display text-3xl font-semibold tabular-nums">{format(stats[key].value)}</p>
           <p className={cn("mt-1 text-xs", standings?.[key]?.isBest ? "text-primary" : "text-muted-foreground")}>
             {!standings ? `${matchCount}/${RANK_PLACEMENT_MATCHES} to rank` : standings[key]

@@ -72,7 +72,7 @@ export function PlaysWith({ teammates, iconUrls }: { teammates: TeammateRow[]; i
   if (!together.length) return null
   return (
     <section aria-label="Plays with" className="space-y-2 rounded-lg border border-border bg-muted/30 p-4">
-      <SectionHeading as="h2" className="text-xs text-muted-foreground">Plays with</SectionHeading>
+      <SectionHeading as="h2">Plays with</SectionHeading>
       <ul className="space-y-2">
         {together.map((row) => {
           const percent = togetherWinPercent(row)
