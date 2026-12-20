@@ -12,7 +12,7 @@ export function RoundImpactStrip({ stats }: { stats: RoundImpactStats }) {
     <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-muted/30 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
       {items.map(({ label, value, detail }) => (
         <div key={label} className="p-4">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
           <p className="mt-1 font-display text-3xl font-semibold tabular-nums">{value}</p>
           {detail && <p className="mt-1 text-xs tabular-nums text-muted-foreground">{detail}</p>}
         </div>
