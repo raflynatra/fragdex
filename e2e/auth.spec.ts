@@ -45,7 +45,7 @@ test("sign out deletes the session and locks the pages again", async ({ page, co
 test("/ redirects the one-Squad User to their Squad", async ({ page }) => {
   await page.goto("/")
   await expect(page).toHaveURL(/\/s\/squad$/)
-  await expect(page.getByRole("heading", { name: "The squad" })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
 })
 
 test.describe("Squad access", () => {

@@ -27,7 +27,7 @@ test("a second User joins by link, is no Owner, and a regenerated link kills the
   await signInAs("e2e-joiner")
   await page.goto(oldPath)
   await expect(page).toHaveURL(/\/s\/squad$/)
-  await expect(page.getByRole("heading", { name: "The squad" })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
   await page.goto("/s/squad/settings")
   await expect(page.getByText(notFoundText)).toBeVisible()
   await page.goto(oldPath) // already a Member: just lands on Home

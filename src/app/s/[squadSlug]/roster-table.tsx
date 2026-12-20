@@ -34,7 +34,7 @@ function Activity({ entry, nowMs }: { entry: DirectoryEntry; nowMs: number }) {
 }
 
 /** Home roster board: every Tracked Player on the shared table pattern (all columns from lg; Player and Rank below, the rest in the row's expander). */
-export function RosterTable({ rows, nowMs, isAllTime }: { rows: RosterRow[]; nowMs: number; isAllTime: boolean }) {
+export function RosterTable({ rows, nowMs }: { rows: RosterRow[]; nowMs: number }) {
   const columns: Column<RosterRow>[] = [
     {
       key: "player",
@@ -45,11 +45,13 @@ export function RosterTable({ rows, nowMs, isAllTime }: { rows: RosterRow[]; now
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {mainAgent?.portraitUrl ? <img src={mainAgent.portraitUrl} alt="" className="size-9 shrink-0 rounded-full bg-muted object-cover object-top" /> : <span aria-hidden className="size-9 shrink-0 rounded-full bg-muted" />}
           <span className="min-w-0">
-            <span className="flex items-center gap-2">
-              <Link href={href} title={entry.riotId} className="truncate rounded-sm font-display text-base font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:flex max-md:min-h-11 max-md:items-center">{entry.riotId}</Link>
-              {isLinkedPlayer && <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-primary">You</span>}
+            <span className="block min-w-0">
+              <Link href={href} title={entry.riotId} className="block truncate rounded-sm font-display text-base font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:flex max-md:min-h-11 max-md:items-center">{entry.riotId}</Link>
             </span>
-            <span className="block truncate text-xs text-muted-foreground">{mainAgent && `${mainAgent.name} · `}{entry.matchCount} Matches {isAllTime ? "all-time" : "this Act"}</span>
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              {isLinkedPlayer && <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-primary">You</span>}
+              <span className="truncate">{mainAgent && `${mainAgent.name} · `}{entry.matchCount} Matches</span>
+            </span>
           </span>
         </span>
       ),
@@ -58,7 +60,7 @@ export function RosterTable({ rows, nowMs, isAllTime }: { rows: RosterRow[]; now
       key: "rank",
       label: "Rank",
       priority: 1,
-      width: "w-28 lg:w-36",
+      width: "w-36",
       cell: ({ entry, rank, rankLabelPrefix }) =>
         rank ? (
           <span className="flex min-w-0 items-center gap-2" title={rankLabelPrefix ? `${rankLabelPrefix} · ${rank.name}` : undefined}>
@@ -91,6 +93,7 @@ export function RosterTable({ rows, nowMs, isAllTime }: { rows: RosterRow[]; now
       rows={rows}
       rowKey={({ entry }) => entry.puuid}
       rowLabel={({ entry }) => entry.riotId}
+      panelHeading={({ entry }) => entry.riotId}
       isRowMuted={({ entry }) => isUnderRankThreshold(entry.matchCount)}
       selectedRowKey={rows.find((row) => row.isLinkedPlayer)?.entry.puuid}
     />

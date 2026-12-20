@@ -27,6 +27,32 @@ function RosterSkeleton() {
   return <LoadingBox className="h-96" />
 }
 
+/** Page title: the Squad's name, with its player count, Mode, Act and how many played today. */
+async function HomeTitle({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { act: rawAct, mode: rawMode } = await searchParams
+  const { squadSlug } = await params
+  const { squadId, name } = await requireSquadAccess(squadSlug)
+  const { sqlite, db } = openDatabase()
+  const playedModes = getPlayedModes(db)
+  const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
+  const modeLabel = playedModes.find((mode) => mode.value === queueId)?.label ?? queueId
+  const actSeasonIds = getActSeasonIds(db, queueId)
+  const seasonId = resolveAct(rawAct, actSeasonIds)
+  const entries = getDirectory(db, getSquadTrackedPuuids(db, squadId), currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null)
+  const actLabel = seasonId === "all" || seasonId === null ? "All-time" : (getActLabel(db, seasonId) ?? "this Act")
+  sqlite.close()
+  const playedTodayCount = entries.filter((entry) => entry.today).length
+  return (
+    <div className="mb-5">
+      <SectionHeading as="h1">{name}</SectionHeading>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {entries.length} Tracked {entries.length === 1 ? "Player" : "Players"} · {modeLabel} · {actLabel}
+        {playedTodayCount > 0 && <> · <span className="text-primary">{playedTodayCount} played today</span></>}
+      </p>
+    </div>
+  )
+}
+
 async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
   const { squadSlug } = await params
@@ -67,7 +93,6 @@ async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ 
     return <EmptyBox message={`No ${modeLabel} Matches in ${actLabel ?? "this Act"} yet`} hint="Play a Match or switch Act → All-time." />
   }
 
-  const playedTodayCount = entries.filter((entry) => entry.today).length
   const rows = entries.map((entry) => ({
     entry,
     isLinkedPlayer: entry.puuid === linkedPuuid,
@@ -78,11 +103,8 @@ async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ 
   }))
   return (
     <section aria-labelledby="players-heading">
-      <SectionHeading as="h2" id="players-heading" className="mb-1">Players</SectionHeading>
-      <p className="mb-3 text-sm text-muted-foreground">
-        {entries.length} Tracked {entries.length === 1 ? "Player" : "Players"} · {playedTodayCount} played today
-      </p>
-      <RosterTable rows={rows} nowMs={nowMs} isAllTime={seasonId === "all"} />
+      <SectionHeading as="h2" id="players-heading" className="mb-3">Players</SectionHeading>
+      <RosterTable rows={rows} nowMs={nowMs} />
     </section>
   )
 }
@@ -90,7 +112,9 @@ async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ 
 export default function Home({ params, searchParams }: PageProps<"/s/[squadSlug]">) {
   return (
     <div className="p-6">
-      <SectionHeading as="h1" className="mb-4">The squad</SectionHeading>
+      <Suspense fallback={<LoadingBox className="mb-5 h-14" />}>
+        <HomeTitle params={params} searchParams={searchParams} />
+      </Suspense>
       <Suspense fallback={<LoadingBox className="mb-6 h-24" />}>
         <Highlights params={params} searchParams={searchParams} />
       </Suspense>

@@ -1,7 +1,9 @@
 import { inArray } from "drizzle-orm"
 import { openDatabase } from "@/db/connection"
 import { players, squadPlayers } from "@/db/schema"
+import { squads } from "@/db/schema"
 import { expect, test } from "./fixtures"
+import { readDatabase } from "./harness"
 
 const homePath = "/s/squad"
 const widths = [390, 768, 1440]
@@ -65,6 +67,13 @@ test.describe("Squad Home roster board", () => {
   test.beforeAll(trackExtraPlayers)
   test.afterAll(untrackExtraPlayers)
 
+  test("the title is the Squad's name, with the player count, Mode and Act under it", async ({ page }) => {
+    const squadName = readDatabase((db) => db.select().from(squads).get()!.name)
+    await page.goto(homePath)
+    await expect(page.getByRole("heading", { level: 1, name: squadName })).toBeVisible()
+    await expect(page.getByText(/^\d+ Tracked Players? · .+ · .+/).first()).toBeVisible()
+  })
+
   test("a Home row links to the player's Profile", async ({ page }) => {
     await page.goto(homePath)
     await page.getByRole("table", { name: "Tracked Players" }).getByRole("link", { name: "Player0#1000" }).click()
@@ -95,6 +104,25 @@ test.describe("Squad Home roster board", () => {
       await expect(expander).toHaveAttribute("aria-expanded", "true")
       const panel = page.locator(`#${await expander.getAttribute("aria-controls")}`)
       for (const label of ["Win%", "Active", "Last 10", "ACS", "K/D"]) await expect(panel.getByText(label, { exact: true })).toBeVisible()
+    })
+
+    for (const width of [390, 768]) {
+      test(`at ${width}px the Rank cell shows the full tier name`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(homePath)
+        const tierNames = page.getByRole("table", { name: "Tracked Players" }).locator('[role="cell"] span.truncate.text-sm.font-medium')
+        await expect(tierNames.first()).toBeVisible()
+        for (const tierName of await tierNames.all()) expect(await tierName.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      })
+    }
+
+    test("at 390px the expander shows the full Riot ID of the row", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.goto(homePath)
+      const expander = page.getByRole("table", { name: "Tracked Players" }).getByRole("button", { name: /Show more stats for/ }).first()
+      const riotId = (await expander.getAttribute("aria-label"))!.replace("Show more stats for ", "")
+      await expander.click()
+      await expect(page.locator(`#${await expander.getAttribute("aria-controls")}`).getByText(riotId, { exact: true })).toBeVisible()
     })
 
     test("a Win% under 5 Matches is muted and marked n<5", async ({ page }) => {
