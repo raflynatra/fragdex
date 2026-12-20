@@ -1,34 +1,130 @@
-# UI prototype
+# UI prototype: page revamp winners
 
-Screenshots of the **chosen** prototype variant of every page, captured 2026-11-27 at 1440 px wide from branch `prototype/ui-variants` (commit `6df95be`). All data is fake; numbers and names are not specs. Layout and behaviour specs: `docs/design/ui-specifications.md`.
+These screenshots show the **chosen** variant of every page from the revamp prototype pass (#189), captured 2026-12-18 at 1440, 768 and 390 px.
+- Pages were captured on real local DB data, except the landing mock-ups and rows tagged "sample".
+- Numbers and names are not specs. The layout and the owner decisions below are.
+- These screenshots replace the November `prototype/ui-variants` set.
 
-| Screen | File | Variant in code |
-| --- | --- | --- |
-| Home — player directory | [01-home.png](01-home.png) | `home-directory-variants.tsx` → D |
-| Profile — Overview | [02-profile-overview.png](02-profile-overview.png) | `profile-variants.tsx` → D |
-| Profile — Matches | [03-profile-matches.png](03-profile-matches.png) | D, `?tab=matches` |
-| Profile — Agents | [04-profile-agents.png](04-profile-agents.png) | D, `?tab=agents` |
-| Profile — Maps | [05-profile-maps.png](05-profile-maps.png) | D, `?tab=maps` |
-| Profile — Weapons | [06-profile-weapons.png](06-profile-weapons.png) | D, `?tab=weapons` |
-| Profile — Teammates | [07-profile-teammates.png](07-profile-teammates.png) | D, `?tab=teammates` |
-| Match — Scoreboard | [08-match-scoreboard.png](08-match-scoreboard.png) | `match-variants.tsx` → D |
-| Match — Rounds | [09-match-rounds.png](09-match-rounds.png) | D, `?tab=rounds&round=14` |
-| Match — Economy | [10-match-economy.png](10-match-economy.png) | D, `?tab=economy` |
-| Squad — hall of fame | [11-squad.png](11-squad.png) | `squad-bragging-variants.tsx` → C |
+Read with:
+- `docs/design/design-system.md` (style rules);
+- [design-review-2026-12-18.md](design-review-2026-12-18.md) (where the winners deviate from it);
+- `docs/implementation/reviews/ui-audit-2026-12-16.md` (the audit that drove the pass).
+
+Ignore the dev-only chrome in the screenshots:
+- the yellow variant bar;
+- the black "N" badge;
+- the page/state link strip on 19–27.
+
+## Winners
+
+Every screen has `-1440.png`, `-768.png` and `-390.png`.
+
+| Screen | Files | Branch @ commit | Variant |
+| --- | --- | --- | --- |
+| App shell | `00-shell` | `prototype/200-harness-shell` @ `f9fe612` | A · Two-tier top bar |
+| Squad Home | `01-squad-home` | `prototype/190-squad-home` @ `c977212` | A · Roster board |
+| Profile hero + Overview | `02-profile-overview` | `prototype/191-profile-overview` @ `b130aea` | A · Compact band |
+| Profile tabs (table pattern) | `03-profile-matches` … `07-profile-teammates` | `prototype/192-profile-tabs` @ `70a6823` | B · Priority columns + expand, no expand at lg |
+| Match | `08-match-scoreboard`, `09-match-rounds`, `10-match-economy` | `prototype/193-match` @ `911be0e` | A · Tidy tabs |
+| Squad | `11-squad` | `prototype/194-squad` @ `661b64a` | C · Trophy cabinet |
+| Compare | `12-compare` | `prototype/195-compare` @ `1657663` | A · Grouped table |
+| Settings | `13-settings-players` … `16-settings-squad` | `prototype/196-settings` @ `beb831c` | B · Tabs |
+| Account | `17-account` | `prototype/197-account` @ `27ec697` | C · Squad master-detail |
+| Admin | `18-admin` | `prototype/198-admin` @ `4b7dfc1` | B · Tabs |
+| Landing (signed-out `/`) | `19-landing` | `prototype/199-public-pages` @ `5ce3e8a` | A · Bold hero with valorant-api art (`?page=welcome&v=a`) |
+| Sign-in, Squad picker, invite | `20-sign-in-default` … `27-invite-invalid` | same | D · Matches landing A |
+
+The out-of-Squad screens:
+- `20` sign-in
+- `21` sign-in from an Invite Link
+- `22` sign-in error
+- `23` picker with several Squads
+- `24` picker with no Squads
+- `25` picker for a Creator
+- `26` invite (signed in, joining)
+- `27` invalid invite
+
+## Owner decisions from the pass
+
+These are binding for the revamp spec. Sources are #189 and the comments on #190–#200.
+
+**Table pattern** (#192)
+- Below lg (1024 px), tables show 2–4 priority columns and expand for the rest.
+- At lg and up, every column shows as a plain row with no expand control.
+- Production renders plain rows at lg, not an inert `<details>`.
+
+**Head-to-Head** (#192, #195)
+- When no row has data, hide the column and show one explanatory note.
+- The column returns once any Head-to-Head Match exists.
+- The empty column is not a data bug: no two Tracked Players have met on opposing teams.
+
+**Compare threshold** (#195): a player under **10** Matches (spec rule 5) is greyed and can't lead a stat. The prototype's 30 is wrong.
+
+**Admin scope** (#198, extends #161)
+- Admin gains a read-only Squads tab, API Key status and sync health. There is no quota view.
+- Revoking a Creator asks for confirmation.
+- The "Needs attention" rule is still to be defined in the spec.
+
+**Signed-out `/` is a product landing page** (#199, extends #161 story 3). Every other URL still sends signed-out visitors to sign-in and back.
+
+**Invite** (#199): a signed-out visitor sees **only the Squad name** ("Sign in to join <Squad>"). Otherwise the #161 rules stand:
+- a signed-in visitor is joined automatically;
+- a Member goes straight to Home;
+- "invalid" covers revoked or unknown links only.
+
+**Style rules** (#189, from the design review)
+- Error and destructive states use `--loss` red.
+- On Match, your team is teal and the enemy is slate. Green and red are only for the result and round outcomes.
+- Award names and Record values are amber everywhere.
+- Page and section headings are uppercase. Player and Squad names keep their own case.
+- Role pills: Owner teal, Member grey.
 
 ## Known differences from the spec
-- Profile tabs use `?tab=` in the prototype; the real app gives each tab its own path (`/p/[riotId]/[tab]`).
-- The Weapons tab shows HS% and the kill feed shows a headshot marker; the API has no per-kill headshot data, so both are dropped (`docs/api/api-findings.md`).
-- Match/Team MVP badges are computed from score in the prototype; the real app uses the API's `metadata.mvp` and `teams[].mvp`.
-- "Matches" and "Agents" nav items are removed for v1 (C-5). The Compare / Head-to-Head buttons become one "Compare" button opening the new Compare page (F11, no prototype) (M-3).
 
-## Rejected variants (kept on the branch for reference)
-Home: me-first variants A–D (`home-variants.tsx`) and directory A–C · Profile: A hero+tabs, B sidebar, C mosaic · Match: A tabs, B one-page report, C squad recap · Squad: pair matrix, duo lists, network graph (`squad-variants.tsx`), bragging A award wall, B category leaderboards.
+- Every deviation from `design-system.md` and the decisions above is listed in [design-review-2026-12-18.md](design-review-2026-12-18.md). They are fixed in production code, not in the prototypes (#189). The most visible:
+  - Compare still says 30 Matches;
+  - Squad Award names are teal;
+  - Match teams are green and red;
+  - the Profile sparklines are red;
+  - the scoreboard and Economy chart are cut off at 390 px.
+- The `00-shell` body and the Profile tab hero are placeholders, not page designs.
+- The A variant of the invite screens has a "Join" button, which contradicts #161 story 27. Variant D, the winner, follows the spec.
+- The streak start date (only the end Match is stored) and Biggest Clutch (no data yet) are not shown on Squad.
+- The `1440` Match scoreboard shows empty agent circles. It looks like an image-load race in the capture, because 768 and 390 render the icons.
 
-## Run the prototype
+## Rejected variants
+
+The rejected variants stay on their branches.
+
+| Page | Rejected |
+| --- | --- |
+| Shell | B · Sidebar, C · Slim bar + bottom tabs |
+| Squad Home | B · Uniform cards, C · Activity first |
+| Profile hero | B · Standing board, C · Summary first |
+| Table pattern | A · Scroll + sticky first column, C · Table, cards on mobile |
+| Match | B · Mobile-first versus, C · One-page report |
+| Squad | A · Medal table, B · Awards ledger |
+| Compare | B · Player cards + bars, C · Baseline + deltas |
+| Settings | A · One page, C · Overview + rail |
+| Account | A · Stacked sections, B · Squads table + side panel |
+| Admin | A · One page stacked, C · User master-detail |
+| Landing | B · Alternating rows, C · Bento grid |
+| Sign-in / picker / invite | A · Centred card, B · Split panel, C · Editorial |
+
+The November pass (`prototype/ui-variants` @ `6df95be`) is kept for history only.
+
+## Run a prototype
+
+The prototypes are dev-only routes under `/prototype`. Each one has an index page and a variant switcher: the yellow bar, or ← →.
+
 ```
-git switch prototype/ui-variants
-npm install
-npm run dev -- -p 3123
+git worktree add ../fragdex-wt/proto prototype/<branch>
+# junction node_modules from the main checkout and copy .env.local, then:
+cd ../fragdex-wt/proto
+TURBOPACK_ROOT=D:/Personal/Apps npx next dev -p 3200
 ```
-Open `/`, `/p/ana-4040`, `/m/a1`, `/squad`; flip variants with the yellow bar or ← →. Switch back with `git switch main` (main has no commits yet; your files are untracked and stay in place).
+
+Open `http://localhost:3200/prototype`. `TURBOPACK_ROOT` is needed because `node_modules` is a junction. When you're done:
+1. Remove the junction with `rmdir`, never a recursive delete.
+2. Remove any junction under `.next/dev/node_modules` the same way.
+3. Run `git worktree remove`.
