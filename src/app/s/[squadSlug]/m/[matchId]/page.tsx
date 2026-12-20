@@ -12,7 +12,6 @@ import { getMatchRounds, parseRoundParam } from "@/db/match-rounds"
 import { MODE_LABELS } from "@/db/modes"
 import { RankEmblem } from "@/components/atoms/rank-emblem"
 import { currentTimeMs, isToday } from "@/lib/directory"
-import { formatAgo } from "@/lib/sync-chip"
 import { MatchEconomyTab } from "./economy"
 import { MatchRoundsTab } from "./rounds"
 import { MatchScoreboard, type AgentInfo, type RankInfo } from "./scoreboard"
@@ -74,7 +73,7 @@ export default async function MatchPage(props: PageProps<"/s/[squadSlug]/m/[matc
         style={mapRow?.imageUrl ? { backgroundImage: `linear-gradient(to right, rgb(10 14 20 / 0.95), rgb(10 14 20 / 0.62)), url(${mapRow.imageUrl})` } : undefined}
       >
         <p className="text-xs font-medium uppercase tracking-wider text-primary">
-          {MODE_LABELS[match.queueId] ?? match.queueId} · {relativeDay(match.startedAt, nowMs)} {clock} · {formatAgo(match.startedAt, nowMs)} · {formatMinutes(match.lengthMs)}
+          {MODE_LABELS[match.queueId] ?? match.queueId} · {relativeDay(match.startedAt, nowMs)} {clock} · <span className="whitespace-nowrap">{formatMinutes(match.lengthMs)}</span>
         </p>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-5">
           <h1 className="whitespace-nowrap font-display text-4xl font-bold uppercase leading-tight sm:text-6xl">

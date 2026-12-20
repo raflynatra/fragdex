@@ -111,23 +111,23 @@ export function MatchRoundsTab({ matchBase, rounds, agents }: { matchBase: strin
         ) : (
           <ol className="space-y-1.5 text-sm">
             {selected.kills.map((kill, index) => (
-              <li key={index} className={cn("grid grid-cols-[3rem_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 rounded-md border-l-2 bg-muted/40 px-3 py-2", kill.killerIsSquadTeam ? "border-primary" : "border-slate-400")}>
-                <span className="font-mono text-xs text-muted-foreground">{formatClock(kill.timeMs)}</span>
-                <span className="flex min-w-0 items-center justify-end gap-2">
+              <li key={index} className={cn("grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:grid-cols-[3rem_minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3 rounded-md border-l-2 bg-muted/40 px-3 py-2", kill.killerIsSquadTeam ? "border-primary" : "border-slate-400")}>
+                <span className="row-span-2 font-mono text-xs text-muted-foreground sm:row-span-1">{formatClock(kill.timeMs)}</span>
+                <span className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 sm:col-auto sm:row-auto sm:justify-end">
                   <KillName name={kill.killer} isTracked={kill.killerIsTracked} />
                   {agentIcon(kill.killerAgentId)}
                 </span>
-                <span className="flex min-w-12 max-w-28 justify-center">
+                <span className="col-start-3 row-span-2 row-start-1 flex min-w-12 max-w-28 justify-center sm:col-auto sm:row-auto sm:row-span-1">
                   {kill.weaponImageUrl
                     ? <img src={kill.weaponImageUrl} alt={kill.weaponName ?? "Weapon"} className="h-6 max-w-full object-contain" />
                     : <span className="text-xs text-muted-foreground">[{kill.weaponName ?? "Unknown weapon"}]</span>}
                 </span>
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-2 sm:col-auto sm:row-auto">
                   {agentIcon(kill.victimAgentId)}
                   <KillName name={kill.victim} isTracked={kill.victimIsTracked} />
                 </span>
                 {kill.assistants.length > 0 && (
-                  <span className="col-start-2 col-end-5 truncate text-xs text-muted-foreground">Assists: {kill.assistants.join(", ")}</span>
+                  <span className="col-start-2 col-end-4 truncate sm:col-end-5 text-xs text-muted-foreground">Assists: {kill.assistants.join(", ")}</span>
                 )}
               </li>
             ))}

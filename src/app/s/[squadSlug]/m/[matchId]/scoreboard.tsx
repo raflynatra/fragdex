@@ -17,9 +17,11 @@ interface Lookups { tiers: Map<number, RankInfo>; agents: Map<string, AgentInfo>
 const formatOptional = (value: number | null) => (value === null ? "—" : value.toFixed(0))
 const formatHs = (hsPercent: number | null) => (hsPercent === null ? "—" : `${Math.round(hsPercent)}%`)
 
+const COLUMN_GUIDE = "ACS average combat score · +/- kills minus deaths · ADR average damage per round · HS% headshot rate · PS Performance Score · FB first bloods · FD first deaths · MK rounds with 3+ kills"
+
 const withSign = (value: number) => `${value > 0 ? "+" : ""}${value}`
 
-/** Table pattern B: ACS and K/D/A stay in the row at every width, +/-, K/D and ADR join from sm, the rest from lg (below, the row's expander). */
+/** Table pattern B: Player, ACS and K/D/A stay in the row at every width, the rest show from lg (below, the row's expander). */
 function scoreboardColumns(squadSlug: string, lookups: Lookups): Column<MatchDetailPlayer>[] {
   const numeric = (key: string, label: string, priority: 1 | 2 | 3, cell: (player: MatchDetailPlayer) => ReactNode, width: string): Column<MatchDetailPlayer> =>
     ({ key, label, priority, align: "right", width, cell })
@@ -57,9 +59,9 @@ function scoreboardColumns(squadSlug: string, lookups: Lookups): Column<MatchDet
     },
     numeric("acs", "ACS", 1, (player) => formatAcs(player.acs), "w-12"),
     numeric("kda", "K/D/A", 1, (player) => <span className="whitespace-nowrap">{player.kills}/{player.deaths}/{player.assists}</span>, "w-20"),
-    numeric("plusMinus", "+/-", 2, (player) => withSign(player.plusMinus), "w-12"),
-    numeric("kd", "K/D", 2, (player) => formatKd(player.kd), "w-12"),
-    numeric("adr", "ADR", 2, (player) => formatOptional(player.adr), "w-12"),
+    numeric("plusMinus", "+/-", 3, (player) => withSign(player.plusMinus), "w-12"),
+    numeric("kd", "K/D", 3, (player) => formatKd(player.kd), "w-12"),
+    numeric("adr", "ADR", 3, (player) => formatOptional(player.adr), "w-12"),
     numeric("ps", "PS", 3, (player) => formatOptional(player.performanceScore), "w-12"),
     numeric("hs", "HS%", 3, (player) => formatHs(player.hsPercent), "w-12"),
     numeric("fb", "FB", 3, (player) => player.firstBloods, "w-10"),
@@ -126,7 +128,7 @@ export function MatchScoreboard({ squadSlug, match, tiers, agents }: { squadSlug
                 <li key={player.puuid} className="relative overflow-hidden rounded-lg border border-border bg-card p-4">
                   {agent?.portraitUrl && (
                     // eslint-disable-next-line @next/next/no-img-element -- hot-linked valorant-api art
-                    <img src={agent.portraitUrl} alt="" aria-hidden loading="lazy" className="pointer-events-none absolute -right-2 bottom-0 h-full max-w-[45%] object-contain object-bottom" />
+                    <img src={agent.portraitUrl} alt="" aria-hidden loading="lazy" className="pointer-events-none absolute -right-2 max-sm:hidden bottom-0 h-full max-w-[45%] object-contain object-bottom" />
                   )}
                   <div className="relative">
                     <p className="flex items-center gap-2 font-display text-xl font-semibold">
@@ -153,6 +155,7 @@ export function MatchScoreboard({ squadSlug, match, tiers, agents }: { squadSlug
       )}
       <TeamTable squadSlug={squadSlug} team={squadTeam} label="Your team" labelColour="text-primary" tiers={tiers} agents={agents} />
       <TeamTable squadSlug={squadSlug} team={enemyTeam} label="Enemy team" labelColour="text-slate-400" tiers={tiers} agents={agents} />
+      <p className="text-xs text-muted-foreground">{COLUMN_GUIDE}</p>
     </>
   )
 }

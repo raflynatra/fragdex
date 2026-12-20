@@ -74,6 +74,50 @@ test.describe("Match: tidy tabs", () => {
       }
     })
 
+    test("at 768px the Scoreboard shows only Player, ACS and K/D/A plus the expander", async ({ page }) => {
+      await page.setViewportSize({ width: 768, height: 900 })
+      await page.goto(matchPath)
+      for (const label of teams) {
+        expect(await headersOf(page, label), label).toEqual(priorityColumns.map((column) => column.toLowerCase()))
+        await expect(page.getByRole("region", { name: label }).getByRole("button", { name: /Show more stats/ }).first()).toBeVisible()
+      }
+    })
+
+    test("at 390px no squad-card stat is covered by the agent portrait", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.goto(matchPath)
+      const cards = page.getByRole("region", { name: "Your squad in this match" }).locator("li")
+      expect(await cards.count()).toBeGreaterThan(0)
+      for (const card of await cards.all()) {
+        const portrait = card.locator("img[aria-hidden]")
+        if (!(await portrait.count()) || !(await portrait.first().isVisible())) continue
+        const portraitBox = (await portrait.first().boundingBox())!
+        for (const value of await card.locator("dd").all()) {
+          const box = (await value.boundingBox())!
+          const overlaps = box.x < portraitBox.x + portraitBox.width && portraitBox.x < box.x + box.width && box.y < portraitBox.y + portraitBox.height && portraitBox.y < box.y + box.height
+          expect(overlaps, await value.innerText()).toBe(false)
+        }
+      }
+    })
+
+    test("the header shows one time reference, not a date and a relative age", async ({ page }) => {
+      await page.goto(matchPath)
+      const meta = await page.locator("header p").first().innerText()
+      expect(meta).not.toMatch(/\bago\b/i)
+    })
+
+    test("at 390px a kill-feed name is not cut down to a single character", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.goto(`${matchPath}?tab=rounds`)
+      const names = page.getByRole("heading", { name: "Kill feed" }).locator("xpath=following-sibling::ol[1]").locator("span[title]")
+      expect(await names.count()).toBeGreaterThan(0)
+      for (const name of await names.all()) {
+        const shown = await name.evaluate((element) => ({ text: element.textContent!, clipped: element.scrollWidth > element.clientWidth, width: element.clientWidth }))
+        if (shown.text.length <= 12) expect(shown.clipped, shown.text).toBe(false)
+        else expect(shown.width, shown.text).toBeGreaterThanOrEqual(100)
+      }
+    })
+
     test("the Economy chart scrolls inside a cue container at 390px and fills its card at 1440px", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 900 })
       await page.goto(`${matchPath}?tab=economy`)
