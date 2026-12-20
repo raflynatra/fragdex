@@ -25,7 +25,7 @@ const rowClassName = "mx-auto flex max-w-7xl items-center gap-2 px-4 sm:gap-3 sm
 
 function Brand() {
   return (
-    <Link href="/" className="shrink-0 rounded-md font-display text-xl font-bold tracking-wider outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Link href="/" className="flex shrink-0 items-center rounded-md font-display max-md:min-h-11 text-xl font-bold tracking-wider outline-none focus-visible:ring-2 focus-visible:ring-ring">
       FRAGDEX
     </Link>
   )

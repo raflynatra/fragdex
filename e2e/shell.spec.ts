@@ -53,6 +53,15 @@ test.describe("shell A", () => {
     expect(narrowModeBox.y).toBeGreaterThanOrEqual(narrowNavBox.y + narrowNavBox.height) // own row below the nav
   })
 
+  test("Mode, Act and the brand link are at least 44px tall at 390px", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await page.goto("/s/squad")
+    const header = page.locator("header").first()
+    for (const control of [header.getByRole("combobox", { name: "Mode" }), header.getByRole("combobox", { name: "Act" }), header.getByRole("link", { name: "FRAGDEX" })]) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+  })
+
   test("Account and Admin hide Mode and Act, show one nav item and keep the Squad switcher", async ({ page, context }) => {
     readDatabase((db) => seedSignedInUser(db, { token: "e2e-shell-operator", email: "operator@example.test", name: "Shell Operator" }))
     await context.clearCookies()
