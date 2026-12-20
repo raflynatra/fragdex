@@ -1,6 +1,6 @@
 import { SiteHeader } from "@/components/layout/site-header"
 
-/** Pages outside a Squad (Squad picker, sign-in): brand and account menu only. */
+/** Pages outside a Squad (Account, Admin): brand and account menu only. */
 export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
     <>
