@@ -64,49 +64,50 @@ export default async function MatchPage(props: PageProps<"/s/[squadSlug]/m/[matc
   const nowMs = currentTimeMs()
   const matchBase = `${squadHref(squadSlug)}/m/${matchId}`
 
+  const clock = new Date(match.startedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+  const teamRanks = [{ label: "Your team", team: squadTeam, colour: "text-primary" }, { label: "Enemy", team: enemyTeam, colour: "text-slate-400" }]
+
   return (
-    <div className="space-y-4 p-6">
+    <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-6">
       <header
-        className="flex flex-wrap items-end justify-between gap-6 rounded-lg border border-border bg-cover bg-center p-6"
-        style={mapRow?.imageUrl ? { backgroundImage: `linear-gradient(to right, rgb(10 14 20 / 0.95), rgb(10 14 20 / 0.6)), url(${mapRow.imageUrl})` } : undefined}
+        className="rounded-lg border border-border bg-cover bg-center p-4 sm:p-6"
+        style={mapRow?.imageUrl ? { backgroundImage: `linear-gradient(to right, rgb(10 14 20 / 0.95), rgb(10 14 20 / 0.62)), url(${mapRow.imageUrl})` } : undefined}
       >
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-primary">
-            {MODE_LABELS[match.queueId] ?? match.queueId} · {relativeDay(match.startedAt, nowMs)} · {formatAgo(match.startedAt, nowMs)} · {formatMinutes(match.lengthMs)}
-          </p>
-          <h1 className="font-display text-6xl font-bold uppercase leading-tight">
+        <p className="text-xs font-medium uppercase tracking-wider text-primary">
+          {MODE_LABELS[match.queueId] ?? match.queueId} · {relativeDay(match.startedAt, nowMs)} {clock} · {formatAgo(match.startedAt, nowMs)} · {formatMinutes(match.lengthMs)}
+        </p>
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-5">
+          <h1 className="whitespace-nowrap font-display text-4xl font-bold uppercase leading-tight sm:text-6xl">
             <span className={resultColour}>{result}</span>{" "}
             <span className="font-mono">
-              <span className="text-win">{squadTeam.roundsWon}</span> : <span className="text-loss">{squadTeam.roundsLost}</span>
+              <span className="text-primary">{squadTeam.roundsWon}</span> : <span className="text-slate-400">{squadTeam.roundsLost}</span>
             </span>
           </h1>
-          <p className="font-display text-xl font-semibold uppercase tracking-wider">{mapRow?.name ?? match.mapId ?? "Unknown map"}</p>
-          {match.isExcluded && (
-            <p role="note" className="mt-2 inline-block rounded border border-border px-2 py-0.5 text-xs">{EXCLUDED_MATCH_LABEL}</p>
-          )}
+          <p className="font-display text-lg font-semibold uppercase tracking-wider sm:text-xl">{mapRow?.name ?? match.mapId ?? "Unknown map"}</p>
         </div>
-        <div className="flex gap-8">
-          {[{ label: "Your team", team: squadTeam, colour: "text-win" }, { label: "Enemy team", team: enemyTeam, colour: "text-loss" }].map(({ label, team, colour }) => {
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+          {teamRanks.map(({ label, team, colour }) => {
             const tier = team.averageTierId === null ? null : tiers.get(team.averageTierId)
             return (
-              <div key={label} className="flex items-center gap-3">
-                {tier && <RankEmblem iconUrl={tier.iconUrl} name={tier.name ?? "Rank"} size={40} />}
-                <div>
-                  <p className={cn("text-xs font-medium uppercase tracking-wider", colour)}>{label}</p>
-                  <p className="text-sm text-muted-foreground">{tier?.name ? `avg ${tier.name}` : "Unranked"}</p>
-                </div>
-              </div>
+              <span key={label} className="inline-flex items-center gap-2 whitespace-nowrap">
+                <span className={cn("text-xs font-medium uppercase tracking-wider", colour)}>{label}</span>
+                {tier && <RankEmblem iconUrl={tier.iconUrl} name={tier.name ?? "Rank"} size={24} />}
+                <span className="text-sm text-muted-foreground">{tier?.name ? `avg ${tier.name}` : "Unranked"}</span>
+              </span>
             )
           })}
         </div>
+        {match.isExcluded && (
+          <p role="note" className="mt-2 inline-block rounded border border-border px-2 py-0.5 text-xs">{EXCLUDED_MATCH_LABEL}</p>
+        )}
       </header>
-      <nav aria-label="Match sections" className="flex gap-6 border-b border-border">
+      <nav aria-label="Match sections" className="flex gap-4 border-b border-border">
         {[{ label: "Scoreboard", href: `${matchBase}`, isActive: !isEconomyTab && !isRoundsTab }, { label: "Rounds", href: `${matchBase}?tab=rounds`, isActive: isRoundsTab }, { label: "Economy", href: `${matchBase}?tab=economy`, isActive: isEconomyTab }].map((tabLink) => (
           <Link
             key={tabLink.label}
             href={tabLink.href}
             aria-current={tabLink.isActive ? "page" : undefined}
-            className={cn("-mb-px border-b-2 px-1 py-2 text-sm", tabLink.isActive ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
+            className={cn("-mb-px flex min-h-11 items-center border-b-2 px-2 text-sm", tabLink.isActive ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
           >
             {tabLink.label}
           </Link>

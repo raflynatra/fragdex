@@ -6,6 +6,7 @@ import { RankEmblem } from "@/components/atoms/rank-emblem"
 import type { MatchDetail, MatchDetailPlayer, MatchDetailTeam } from "@/db/match-detail"
 import { profileHref } from "@/lib/act-filter"
 import { formatAcs, formatKd } from "@/lib/format-stat"
+import { ScrollCue } from "@/components/atoms/scroll-cue"
 import { SectionHeading } from "@/components/atoms/section-heading"
 
 export interface RankInfo { name: string | null; iconUrl: string | null }
@@ -36,15 +37,17 @@ function PlayerName({ squadSlug, player, agentName }: { squadSlug: string; playe
   )
 }
 
+const TRACKED_BACKGROUND = "bg-[color-mix(in_srgb,var(--primary)_12%,var(--card))]"
 const columns = ["ACS", "PS", "K", "D", "A", "+/-", "K/D", "ADR", "HS%", "FB", "FD", "MK"]
 
 function TeamTable({ squadSlug, team, label, labelColour, tiers, agents }: { squadSlug: string; team: MatchDetailTeam; label: string; labelColour: string } & Lookups) {
   return (
-    <section className="overflow-x-auto rounded-lg border border-border bg-card">
-      <table className="w-full text-sm">
+    <section aria-label={label} className="rounded-lg border border-border bg-card py-1">
+      <ScrollCue>
+      <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
         <thead>
           <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground">
-            <th scope="col" className="px-3 py-2 font-normal">
+            <th scope="col" className="sticky left-0 z-10 w-40 bg-card px-3 py-2 font-normal sm:w-56">
               <h2 className={cn("font-display text-sm font-semibold uppercase tracking-wider", labelColour)}>{label} · {team.roundsWon}</h2>
             </th>
             {columns.map((column) => <th key={column} scope="col" className="px-2 py-2 text-right font-normal">{column}</th>)}
@@ -55,10 +58,10 @@ function TeamTable({ squadSlug, team, label, labelColour, tiers, agents }: { squ
             const agent = player.agentId ? agents.get(player.agentId) : undefined
             const tier = player.tierId ? tiers.get(player.tierId) : undefined
             return (
-              <tr key={player.puuid} data-tracked={player.isTracked} className={cn("border-t border-border", player.isTracked && "bg-primary/10")}>
-                <td className="px-3 py-1.5">
+              <tr key={player.puuid} data-tracked={player.isTracked}>
+                <td className={cn("sticky left-0 z-10 border-t border-border px-3 py-1.5", player.isTracked ? TRACKED_BACKGROUND : "bg-card")}>
                   <span className="flex items-center gap-3">
-                    <AgentIcon iconUrl={agent?.iconUrl ?? null} name={agent?.name ?? "Unknown agent"} />
+                    <AgentIcon iconUrl={agent?.iconUrl ?? null} name={agent?.name ?? "Unknown agent"} className="shrink-0" />
                     <PlayerName squadSlug={squadSlug} player={player} agentName={agent?.name ?? null} />
                     {tier && <RankEmblem iconUrl={tier.iconUrl} name={tier.name ?? "Rank"} size={24} />}
                   </span>
@@ -67,12 +70,13 @@ function TeamTable({ squadSlug, team, label, labelColour, tiers, agents }: { squ
                   formatAcs(player.acs), formatOptional(player.performanceScore), player.kills, player.deaths, player.assists,
                   `${player.plusMinus > 0 ? "+" : ""}${player.plusMinus}`, formatKd(player.kd), formatOptional(player.adr),
                   formatHs(player.hsPercent), player.firstBloods, player.firstDeaths, player.multiKills,
-                ].map((cell, cellIndex) => <td key={columns[cellIndex]} className="px-2 py-1.5 text-right font-mono">{cell}</td>)}
+                ].map((cell, cellIndex) => <td key={columns[cellIndex]} className={cn("whitespace-nowrap border-t border-border px-2 py-1.5 text-right font-mono", player.isTracked && TRACKED_BACKGROUND)}>{cell}</td>)}
               </tr>
             )
           })}
         </tbody>
       </table>
+      </ScrollCue>
     </section>
   )
 }
@@ -137,8 +141,8 @@ export function MatchScoreboard({ squadSlug, match, tiers, agents }: { squadSlug
           </ul>
         </section>
       )}
-      <TeamTable squadSlug={squadSlug} team={squadTeam} label="Your team" labelColour="text-win" tiers={tiers} agents={agents} />
-      <TeamTable squadSlug={squadSlug} team={enemyTeam} label="Enemy team" labelColour="text-loss" tiers={tiers} agents={agents} />
+      <TeamTable squadSlug={squadSlug} team={squadTeam} label="Your team" labelColour="text-primary" tiers={tiers} agents={agents} />
+      <TeamTable squadSlug={squadSlug} team={enemyTeam} label="Enemy team" labelColour="text-slate-400" tiers={tiers} agents={agents} />
     </>
   )
 }
