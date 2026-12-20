@@ -116,6 +116,15 @@ test.describe("Squad Home roster board", () => {
       })
     }
 
+    test("at 390px the Player name and its sub-line are not truncated", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.goto(homePath)
+      const roster = page.getByRole("table", { name: "Tracked Players" })
+      await expect(roster.getByRole("link", { name: "Player0#1000" })).toBeVisible()
+      const texts = roster.locator('[role="cell"]').first().locator("a, span.whitespace-nowrap")
+      for (const text of await texts.all()) expect(await text.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+    })
+
     test("at 390px the expander shows the full Riot ID of the row", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 900 })
       await page.goto(homePath)

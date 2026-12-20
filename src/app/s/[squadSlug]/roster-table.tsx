@@ -48,9 +48,9 @@ export function RosterTable({ rows, nowMs }: { rows: RosterRow[]; nowMs: number 
             <span className="block min-w-0">
               <Link href={href} title={entry.riotId} className="block truncate rounded-sm font-display text-base font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:flex max-md:min-h-11 max-md:items-center">{entry.riotId}</Link>
             </span>
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
               {isLinkedPlayer && <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-primary">You</span>}
-              <span className="truncate">{mainAgent && `${mainAgent.name} · `}{entry.matchCount} Matches</span>
+              <span className="whitespace-nowrap">{mainAgent && `${mainAgent.name} · `}{entry.matchCount} Matches</span>
             </span>
           </span>
         </span>
@@ -60,13 +60,13 @@ export function RosterTable({ rows, nowMs }: { rows: RosterRow[]; nowMs: number 
       key: "rank",
       label: "Rank",
       priority: 1,
-      width: "w-36",
+      width: "w-auto sm:w-36",
       cell: ({ entry, rank, rankLabelPrefix }) =>
         rank ? (
-          <span className="flex min-w-0 items-center gap-2" title={rankLabelPrefix ? `${rankLabelPrefix} · ${rank.name}` : undefined}>
+          <span className="flex min-w-0 flex-col items-start gap-0.5 whitespace-nowrap sm:flex-row sm:items-center sm:gap-2" title={rankLabelPrefix ? `${rankLabelPrefix} · ${rank.name}` : undefined}>
             <RankEmblem iconUrl={rank.iconUrl} name={rank.name} size={28} />
             <span className="min-w-0 leading-tight">
-              <span className="block truncate text-sm font-medium" style={{ color: rankColour(rank.colour) }}>{rank.name}</span>
+              <span className="block truncate text-sm font-medium max-sm:text-xs" style={{ color: rankColour(rank.colour) }}>{rank.name}</span>
               {entry.rank && entry.rank.rr !== null && <span className="block truncate font-mono text-xs text-muted-foreground">{entry.rank.rr} RR{entry.rank.isPeak && " peak"}</span>}
             </span>
           </span>
