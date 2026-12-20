@@ -92,13 +92,18 @@ Removing the `-wal` and `-shm` files matters: stale ones would be replayed on to
 npm install
 ```
 
-Create `.env.local` in the repo root:
+Copy `.env.example` to `.env.local` in the repo root and fill in every value:
 
 ```bash
-KEY_ENCRYPTION_SECRET=a-long-random-string # encrypts the Squads' API Keys (e.g. `openssl rand -base64 48`); the web app and the worker share it and the worker refuses to start without it
+cp .env.example .env.local
 ```
 
-The web app also needs the sign-in variables from `.env.example` (session secret, public base URL, Discord and Google OAuth credentials, `OPERATOR_EMAIL`). It refuses to start, naming the missing variable, without them. Register `<PUBLIC_BASE_URL>/api/auth/callback/discord` and `<PUBLIC_BASE_URL>/api/auth/callback/google` as the OAuth redirect URIs.
+- `SESSION_SECRET` and `KEY_ENCRYPTION_SECRET`: long random strings (e.g. `openssl rand -base64 48`). The web app and the worker share `KEY_ENCRYPTION_SECRET`, which encrypts the Squads' API Keys.
+- `PUBLIC_BASE_URL`: `http://localhost:3000` for a local run. If you run on another port via `PORT`, change the port here too.
+- Discord and Google OAuth credentials. In both OAuth apps, register the redirect URI for your `PUBLIC_BASE_URL`: `<PUBLIC_BASE_URL>/api/auth/callback/discord` in Discord and `<PUBLIC_BASE_URL>/api/auth/callback/google` in Google (e.g. `http://localhost:3000/api/auth/callback/discord`). The port must match the one the app runs on.
+- `OPERATOR_EMAIL`: the email of the sign-in account you will use; its first sign-in claims the first Squad (see [Local first start](#local-first-start)).
+
+The web app and the worker each refuse to start, naming the missing variable, when one they need is absent.
 
 Optional environment variables (defaults shown):
 
@@ -111,7 +116,7 @@ Optional environment variables (defaults shown):
 
 ### Tracked Players
 
-Manage them in the app: open the avatar menu in the top right and choose **Manage players**. There you can add a player (Riot ID as `Name#Tag` plus region), remove one, undo a removal within 24 hours, and change the admin. Adding starts a Backfill; progress shows in the sync chip. The first player you add becomes the admin. There is no login: the app is meant for your own network only.
+Sign-in is required. Each Squad has its own Tracked Players, managed by the Squad's Owner on the Squad's Settings page (`/s/<squadSlug>/settings`). There the Owner can add a player (Riot ID as `Name#Tag` plus region), remove one and undo a removal within 24 hours. Adding starts a Backfill; progress shows in the sync chip. Each member can link themselves to one of the Squad's players (their Linked Player) on the Account page.
 
 There is no `tracked-players.json` import any more: a fresh instance starts empty and Squads are created in the app.
 
@@ -127,6 +132,8 @@ The worker also migrates the database when it starts, so this step is only neede
 
 ## Run
 
+The web app does not sync anything itself; the worker does. Without the worker running, no Matches are synced and the one-time legacy migration (see [Local first start](#local-first-start)) never runs.
+
 Build once, then start the web app and the worker together:
 
 ```bash
@@ -136,11 +143,23 @@ npm start
 
 Open <http://localhost:3000>. The worker syncs at start, every 30 minutes and whenever a sync is queued from the app. Stopping either process stops both.
 
-For development, run the web app with `npm run dev` and the worker in a second terminal:
+For development, `npm run dev` starts only the web app, not the worker. Run the worker in a second terminal:
 
 ```bash
-npx tsx --env-file-if-exists=.env.local worker.ts
+npm run dev                                         # terminal 1: web app
+npx tsx --env-file-if-exists=.env.local worker.ts   # terminal 2: worker
 ```
+
+### Local first start
+
+A fresh database starts empty: sign in with the `OPERATOR_EMAIL` account and create a Squad in the app.
+
+On an existing database from before Squads (one that already has players), follow this order:
+
+1. Start the worker first (`npm start`, or the worker command above). It migrates the database and runs the one-time legacy migration, which creates the Squad "Squad" from the old player list.
+2. Then sign in with the account whose email is `OPERATOR_EMAIL`. That first sign-in claims the Squad as Owner and links you to the old admin player.
+
+Do not create a Squad in the app before the worker has run once. The legacy migration only runs while no Squad exists, so creating one first means the old players are never migrated.
 
 ## Try it with demo data
 
