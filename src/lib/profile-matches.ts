@@ -28,3 +28,15 @@ export function groupMatchesByDay<T extends ProfileMatch>(matches: T[]): MatchDa
     }
   })
 }
+
+export interface MatchFilter {
+  /** "W", "L" or "D"; anything else means all results. */
+  result?: string
+  mapId?: string
+  agentId?: string
+}
+
+/** Matches passing the Matches tab filters (an empty filter keeps everything). */
+export function filterMatches<T extends ProfileMatch>(matches: T[], filter: MatchFilter): T[] {
+  return matches.filter((match) => (!filter.result || match.result === filter.result) && (!filter.mapId || match.mapId === filter.mapId) && (!filter.agentId || match.agentId === filter.agentId))
+}

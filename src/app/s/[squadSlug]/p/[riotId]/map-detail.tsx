@@ -28,7 +28,7 @@ function MapStatsRow({ detail }: { detail: MapDetailView }) {
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {cells.map((cell) => (
         <div key={cell.label} className="rounded-md border border-border bg-card p-3" title={cell.title}>
-          <dt className="text-xs uppercase tracking-wide text-muted-foreground">{cell.label}</dt>
+          <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{cell.label}</dt>
           <dd className={cn("mt-1 font-display text-2xl font-bold tabular-nums", cell.tone)}>{cell.value}</dd>
         </div>
       ))}
@@ -42,7 +42,7 @@ function MapAgentBreakdown({ mapName, agents }: { mapName: string; agents: Agent
       <h3 className={subheadingClass}>Agents</h3>
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table aria-label={`Agents on ${mapName}`} className="w-full text-sm tabular-nums">
-          <thead className="text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className="text-[11px] uppercase tracking-wider text-muted-foreground">
             <tr className="text-right">
               <th scope="col" className="p-3 text-left font-medium">Agent</th>
               <th scope="col" className="p-3 font-medium">Matches</th>

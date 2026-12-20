@@ -1,54 +1,33 @@
 import { AgentIcon } from "@/components/atoms/agent-icon"
-import { cn } from "cn"
-import { winPercentTone } from "./top-maps"
+import { DataTable, type Column } from "@/components/data-table/data-table"
+import { ShareBar, WinPercent } from "@/components/data-table/win-percent"
 import type { ProfileAgent } from "@/db/profile-agents"
 import { formatPercent, formatStat } from "@/lib/format-stat"
+
+const columns: Column<ProfileAgent>[] = [
+  { key: "agent", label: "Agent", priority: 1, cell: (agent) => (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <AgentIcon iconUrl={agent.iconUrl} name={agent.name} />
+      <span className="min-w-0">
+        <span className="block truncate font-medium" title={agent.name}>{agent.name}</span>
+        {agent.role && <span className="block truncate text-xs text-muted-foreground">{agent.role}</span>}
+      </span>
+    </span>
+  ) },
+  { key: "matches", label: "Matches", priority: 1, align: "right", width: "w-10 sm:w-28", cell: (agent) => <ShareBar count={agent.matches} percent={agent.share} label="Share of Matches" /> },
+  { key: "win", label: "Win%", priority: 1, align: "right", width: "w-[4.5rem] sm:w-24", cell: (agent) => <WinPercent percent={agent.winPercent} sample={agent.matches} /> },
+  { key: "kd", label: "K/D", priority: 2, align: "right", cell: (agent) => formatStat(agent.kd, 2) },
+  { key: "acs", label: "ACS", priority: 2, align: "right", cell: (agent) => formatStat(agent.acs) },
+  { key: "adr", label: "ADR", priority: 3, align: "right", cell: (agent) => formatStat(agent.adr) },
+  { key: "hs", label: "HS%", priority: 3, align: "right", cell: (agent) => formatPercent(agent.hsPercent) },
+]
 
 /** Agents tab: one row per agent played, most played first, with a share bar of the player's Matches. */
 export function AgentsTable({ agents }: { agents: ProfileAgent[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table aria-label="Agents" className="w-full text-sm tabular-nums">
-        <thead className="text-xs uppercase tracking-wide text-muted-foreground">
-          <tr className="text-right">
-            <th scope="col" className="p-3 text-left font-medium">Agent</th>
-            <th scope="col" className="p-3 text-left font-medium">Matches</th>
-            <th scope="col" className="p-3 font-medium">Win%</th>
-            <th scope="col" className="p-3 font-medium">K/D</th>
-            <th scope="col" className="p-3 font-medium">ACS</th>
-            <th scope="col" className="p-3 font-medium">ADR</th>
-            <th scope="col" className="p-3 font-medium">HS%</th>
-          </tr>
-        </thead>
-        <tbody>
-          {agents.map((agent) => (
-            <tr key={agent.agentId} className="border-t border-border text-right">
-              <td className="p-3 text-left">
-                <span className="flex items-center gap-3">
-                  <AgentIcon iconUrl={agent.iconUrl} name={agent.name} />
-                  <span>
-                    <span className="block font-medium">{agent.name}</span>
-                    {agent.role && <span className="block text-xs text-muted-foreground">{agent.role}</span>}
-                  </span>
-                </span>
-              </td>
-              <td className="p-3 text-left">
-                <span className="flex items-center gap-2">
-                  <span className="w-6 text-right">{agent.matches}</span>
-                  <span className="h-2 w-32 overflow-hidden rounded-full bg-muted" role="meter" aria-label="Share of Matches" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(agent.share)} aria-valuetext={`${agent.share.toFixed(0)}%`}>
-                    <span className="block h-full bg-primary" style={{ width: `${agent.share}%` }} />
-                  </span>
-                </span>
-              </td>
-              <td className={cn("p-3 font-semibold", winPercentTone(agent.winPercent))}>{formatPercent(agent.winPercent)}</td>
-              <td className="p-3">{formatStat(agent.kd, 2)}</td>
-              <td className="p-3">{formatStat(agent.acs)}</td>
-              <td className="p-3">{formatStat(agent.adr)}</td>
-              <td className="p-3">{formatPercent(agent.hsPercent)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="space-y-2">
+      <DataTable label="Agents" columns={columns} rows={agents} rowKey={(agent) => agent.agentId} rowLabel={(agent) => agent.name} />
+      <p className="text-xs text-muted-foreground">Win% is muted below 5 Matches (marked n&lt;5).</p>
     </div>
   )
 }
