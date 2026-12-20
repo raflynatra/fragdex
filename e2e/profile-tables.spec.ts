@@ -99,6 +99,19 @@ test.describe("Profile tabs: table pattern", () => {
       }
     })
 
+    test("at 390px a Matches row shows its map name and full score, and the Teammates Win% header stays on one line", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.goto(`${profilePath}/matches`)
+      const firstRow = page.getByRole("main").getByRole("listitem").filter({ has: page.getByRole("button", { name: /Show more stats for/ }) }).first()
+      await expect(firstRow.getByText(/^\d+ : \d+$/)).toBeVisible()
+      const mapName = firstRow.locator("p.sm\\:hidden")
+      await expect(mapName).toBeVisible()
+      expect(await mapName.evaluate((element) => element.scrollWidth <= element.clientWidth), "map name is not truncated").toBe(true)
+      await page.goto(`${profilePath}/teammates`)
+      const header = page.getByRole("table", { name: "Teammates" }).getByRole("columnheader", { name: "Win% together", exact: true })
+      expect((await header.boundingBox())!.height).toBeLessThan(20)
+    })
+
     test.describe("no horizontal page overflow", () => {
       for (const width of widths) {
         test(`at ${width}px on every Profile tab`, async ({ page }) => {

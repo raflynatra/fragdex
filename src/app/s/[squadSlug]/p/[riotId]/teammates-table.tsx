@@ -25,7 +25,7 @@ function teammateColumns({ squadSlug, query, iconUrls, ranks }: Teammates, showH
       </span>
     ) },
     { key: "together", label: "Together", priority: 1, align: "right", width: "w-16", cell: (row) => row.matchesTogether },
-    { key: "win", label: "Win% together", priority: 1, align: "right", width: "w-[4.5rem] sm:w-36", cell: (row) => {
+    { key: "win", label: "Win% together", priority: 1, align: "right", width: "w-28 whitespace-nowrap sm:w-36", cell: (row) => {
       const percent = togetherWinPercent(row)
       const sample = row.together.wins + row.together.losses
       return (

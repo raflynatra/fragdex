@@ -83,7 +83,8 @@ export function MatchRow({ squadSlug, match, query, hideMap = false }: { squadSl
                 </span>
               )}
             </div>
-            <p className="truncate whitespace-nowrap font-mono text-xs font-normal text-muted-foreground">{!hideMap && <span className="font-sans sm:hidden">{match.mapName} · </span>}{match.roundsWon} : {match.roundsLost}</p>
+            {!hideMap && <p className="truncate font-sans text-xs font-normal text-muted-foreground sm:hidden">{match.mapName}</p>}
+            <p className="whitespace-nowrap font-mono text-xs font-normal text-muted-foreground">{match.roundsWon} : {match.roundsLost}</p>
           </div>
           <div role="cell" className="w-24 shrink-0 text-center sm:w-32" aria-label="Kills, deaths, assists">
             <p className="whitespace-nowrap font-mono text-xs font-semibold sm:text-sm">{match.kills} / <span className="text-loss">{match.deaths}</span> / {match.assists}</p>
