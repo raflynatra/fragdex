@@ -8,7 +8,7 @@ import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { carryParams, resolveAct, squadHref, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
-import { SectionHeading } from "@/components/atoms/section-heading"
+import { ScrollCue } from "@/components/atoms/scroll-cue"
 
 const HIGHLIGHT_KEYS: AwardKey[] = ["topFragger", "climber", "winner"]
 
@@ -31,22 +31,23 @@ export async function Highlights({ params, searchParams }: { params: Promise<{ s
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
   return (
-    <section aria-labelledby="highlights-heading" className="mt-8 lg:mt-0">
-      <SectionHeading as="h2" id="highlights-heading" className="mb-3">Highlights</SectionHeading>
-      <ul className="space-y-2">
-        {highlights.map((award) => {
-          const row = AWARD_ROWS[award.key]
-          return (
-            <li key={award.key}>
-              <Link href={carryParams(`${squadHref(squadSlug)}/squad`, carriedParams)} className="block rounded-lg border border-border bg-muted/30 p-4 hover:bg-muted/50">
-                <span className="flex items-center gap-1.5 text-sm font-semibold text-amber-400"><row.icon aria-hidden className="size-4" />{row.name}</span>
-                <span className="mt-1 block font-semibold">{award.holders.map((holder) => holder.riotId).join(", ")}</span>
-                <span className="block text-sm text-muted-foreground">{award.value === null ? "" : row.format(award.value)} · {row.stat}</span>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
+    <section aria-label="Highlights" className="mb-6">
+      <ScrollCue snap className="sm:overflow-visible sm:pr-0 sm:[mask-image:none]">
+        <ul className="flex gap-3">
+          {highlights.map((award) => {
+            const row = AWARD_ROWS[award.key]
+            return (
+              <li key={award.key} className="min-w-64 flex-1 sm:min-w-0">
+                <Link href={carryParams(`${squadHref(squadSlug)}/squad`, carriedParams)} className="block h-full rounded-lg border border-border bg-card p-4 hover:bg-muted/40">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-400"><row.icon aria-hidden className="size-4" />{row.name}</span>
+                  <span className="mt-1 block truncate font-display text-xl font-semibold">{award.holders.map((holder) => holder.riotId).join(", ")}</span>
+                  <span className="block text-sm text-muted-foreground">{award.value === null ? "" : row.format(award.value)} · {row.stat}</span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </ScrollCue>
     </section>
   )
 }

@@ -50,35 +50,32 @@ export async function RecentMatches({ params, searchParams }: { params: Promise<
   if (rows.length === 0) return null
 
   return (
-    <section aria-labelledby="recent-matches-heading" className="mt-8 lg:mt-0">
+    <section aria-labelledby="recent-matches-heading">
       <SectionHeading as="h2" id="recent-matches-heading" className="mb-3">Recent Matches</SectionHeading>
         <ul className="space-y-2">
           {rows.map(({ match, map, agents }) => {
             const style = resultStyle[match.result]
             return (
-              <li key={match.matchId} className="relative flex items-center gap-3 overflow-hidden rounded-lg border border-border bg-card p-3 pl-4">
+              <li key={match.matchId} className="relative flex items-center gap-3 overflow-hidden rounded-lg border border-border bg-card p-2.5 pl-4">
                 <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", style.stripe)} />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {map?.imageUrl ? <img src={map.imageUrl} alt="" className="h-12 w-20 shrink-0 rounded-md object-cover" /> : <span className="h-12 w-20 shrink-0 rounded-md bg-muted" />}
+                {map?.imageUrl ? <img src={map.imageUrl} alt="" className="h-11 w-16 shrink-0 rounded-md object-cover" /> : <span className="h-11 w-16 shrink-0 rounded-md bg-muted" />}
                 <div className="min-w-0 flex-1">
-                  <p className="font-display font-semibold">
+                  <p className="truncate font-display font-semibold">
                     <Link
                       href={carryParams(matchHref(squadSlug, match.matchId), carriedParams)}
                       className="rounded-md outline-none before:absolute before:inset-0 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <span className={style.text}>{style.label}</span>{" "}
-                      <span className="font-mono">{match.roundsWon}-{match.roundsLost}</span>
-                      <span className="font-normal text-muted-foreground"> · {map?.name ?? "Unknown map"}</span>
+                      <span className={`${style.text} sr-only`}>{style.label} </span>
+                      <span className={cn("whitespace-nowrap font-mono", style.text)}>{match.roundsWon}-{match.roundsLost}</span>
+                      <span className="font-normal text-muted-foreground"> {map?.name ?? "Unknown map"}</span>
                     </Link>
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">{agents.map((agent) => agent.riotId.split("#")[0]).join(", ")}</p>
+                  <time dateTime={new Date(match.startedAt).toISOString()} className="block text-xs text-muted-foreground">{formatAgo(match.startedAt, nowMs)}</time>
                 </div>
-                <div className="flex gap-1">
-                  {agents.map((agent) => <AgentIcon key={agent.puuid} iconUrl={agent.iconUrl} name={`${agent.riotId}: ${agent.name}`} />)}
+                <div className="flex -space-x-2">
+                  {agents.map((agent) => <AgentIcon key={agent.puuid} iconUrl={agent.iconUrl} name={`${agent.riotId}: ${agent.name}`} size="sm" className="ring-2 ring-card" />)}
                 </div>
-                <time dateTime={new Date(match.startedAt).toISOString()} className="w-24 shrink-0 text-right text-xs text-muted-foreground">
-                  {formatAgo(match.startedAt, nowMs)}
-                </time>
               </li>
             )
           })}

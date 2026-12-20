@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
-import { PlayerCard } from "./player-card"
+import { RosterTable } from "./roster-table"
 import { Highlights } from "./highlights"
 import { RecentMatches } from "./recent-matches"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
@@ -22,17 +22,9 @@ function agentPortraitUrl(db: ReturnType<typeof openDatabase>["db"], agentId: st
   return (isFeatured ? agentRow.imageUrl : bustPortrait) ?? agentRow.iconUrl ?? null
 }
 
-/** Loading state shaped like the card grid: a wide featured card, then 4-up cards. */
-function PlayerCardsSkeleton() {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <LoadingBox className="h-48 sm:col-span-2" />
-      <LoadingBox className="h-48" />
-      <LoadingBox className="h-48" />
-      <LoadingBox className="h-48" />
-      <LoadingBox className="h-48" />
-    </div>
-  )
+/** Loading state shaped like the roster table. */
+function RosterSkeleton() {
+  return <LoadingBox className="h-96" />
 }
 
 async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -76,27 +68,22 @@ async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ 
   }
 
   const playedTodayCount = entries.filter((entry) => entry.today).length
+  const rows = entries.map((entry) => ({
+    entry,
+    isLinkedPlayer: entry.puuid === linkedPuuid,
+    href: carryParams(profileHref(squadSlug, entry.riotId), carriedParams),
+    mainAgent: cardProps.get(entry.puuid)!.mainAgent,
+    rank: cardProps.get(entry.puuid)!.rank,
+    rankLabelPrefix: entry.rank?.isPeak ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null,
+  }))
   return (
-    <>
-      <p className="-mt-3 mb-4 text-sm text-muted-foreground">
+    <section aria-labelledby="players-heading">
+      <SectionHeading as="h2" id="players-heading" className="mb-1">Players</SectionHeading>
+      <p className="mb-3 text-sm text-muted-foreground">
         {entries.length} Tracked {entries.length === 1 ? "Player" : "Players"} · {playedTodayCount} played today
       </p>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {entries.map((entry) => (
-          <PlayerCard
-            key={entry.puuid}
-            entry={entry}
-            isLinkedPlayer={entry.puuid === linkedPuuid}
-            href={carryParams(profileHref(squadSlug, entry.riotId), carriedParams)}
-            nowMs={nowMs}
-            isAllTime={seasonId === "all"}
-            mainAgent={cardProps.get(entry.puuid)!.mainAgent}
-            rank={cardProps.get(entry.puuid)!.rank}
-            rankLabelPrefix={entry.rank?.isPeak ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null}
-          />
-        ))}
-      </ul>
-    </>
+      <RosterTable rows={rows} nowMs={nowMs} isAllTime={seasonId === "all"} />
+    </section>
   )
 }
 
@@ -104,15 +91,15 @@ export default function Home({ params, searchParams }: PageProps<"/s/[squadSlug]
   return (
     <div className="p-6">
       <SectionHeading as="h1" className="mb-4">The squad</SectionHeading>
-      <Suspense fallback={<PlayerCardsSkeleton />}>
-        <TrackedPlayerCards params={params} searchParams={searchParams} />
+      <Suspense fallback={<LoadingBox className="mb-6 h-24" />}>
+        <Highlights params={params} searchParams={searchParams} />
       </Suspense>
-      <div className="lg:mt-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
-        <Suspense fallback={<LoadingBox className="mt-8 h-32 lg:mt-0" />}>
-          <RecentMatches params={params} searchParams={searchParams} />
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <Suspense fallback={<RosterSkeleton />}>
+          <TrackedPlayerCards params={params} searchParams={searchParams} />
         </Suspense>
-        <Suspense fallback={<LoadingBox className="mt-8 h-24 lg:mt-0" />}>
-          <Highlights params={params} searchParams={searchParams} />
+        <Suspense fallback={<LoadingBox className="h-32" />}>
+          <RecentMatches params={params} searchParams={searchParams} />
         </Suspense>
       </div>
     </div>
