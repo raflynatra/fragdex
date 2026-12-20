@@ -1,5 +1,6 @@
 import type { MatchEconomy } from "@/db/match-economy"
 import { BUY_TYPES } from "@/db/match-economy"
+import { ScrollCue } from "@/components/atoms/scroll-cue"
 import { SectionHeading } from "@/components/atoms/section-heading"
 
 const CHART_HEIGHT = 160
@@ -10,7 +11,7 @@ const GROUP_WIDTH = 24
 const REGULATION_HALF = 12
 const GRIDLINE_COUNT = 4
 
-/** Grouped bars per Round: squad Team (win colour) and enemy (loss colour); faded when that Team lost the Round. */
+/** Grouped bars per Round: squad Team (teal) and enemy (slate); faded when that Team lost the Round. */
 function LoadoutChart({ rounds }: Pick<MatchEconomy, "rounds">) {
   const maxLoadout = Math.max(1, ...rounds.flatMap((round) => [round.squadLoadout ?? 0, round.enemyLoadout ?? 0]))
   const gridStep = Math.max(1000, Math.ceil(maxLoadout / GRIDLINE_COUNT / 1000) * 1000)
@@ -33,7 +34,7 @@ function LoadoutChart({ rounds }: Pick<MatchEconomy, "rounds">) {
       </rect>
     )
   return (
-    <div>
+    <div className="relative overflow-hidden">
       <table className="sr-only">
         <caption>Average loadout value per player in each Round</caption>
         <thead>
@@ -51,7 +52,7 @@ function LoadoutChart({ rounds }: Pick<MatchEconomy, "rounds">) {
           ))}
         </tbody>
       </table>
-      <div className="overflow-x-auto">
+      <ScrollCue tabIndex={0} role="group" aria-label="Economy chart, scrolls sideways" className="outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <svg
           viewBox={`0 0 ${chartWidth} ${baseline + 30}`}
           style={{ minWidth: chartWidth * 1.5 }}
@@ -75,8 +76,8 @@ function LoadoutChart({ rounds }: Pick<MatchEconomy, "rounds">) {
             const x = AXIS_WIDTH + index * GROUP_WIDTH + 3
             return (
               <g key={round.roundNo}>
-                {bar(round.squadLoadout, x, `Round ${round.roundNo} squad`, "fill-win", !round.squadWon)}
-                {bar(round.enemyLoadout, x + BAR_WIDTH + 1, `Round ${round.roundNo} enemy`, "fill-loss", round.squadWon)}
+                {bar(round.squadLoadout, x, `Round ${round.roundNo} squad`, "fill-primary", !round.squadWon)}
+                {bar(round.enemyLoadout, x + BAR_WIDTH + 1, `Round ${round.roundNo} enemy`, "fill-slate-400", round.squadWon)}
                 <text x={x + BAR_WIDTH} y={baseline + 13} textAnchor="middle" fontSize={8} className="fill-muted-foreground">{round.roundNo}</text>
                 <circle cx={x + BAR_WIDTH} cy={baseline + 23} r={2} fill="currentColor" className={round.squadWon ? "text-win" : "text-loss"}>
                   <title>{`Round ${round.roundNo} won by ${round.squadWon ? "your squad" : "the enemy"}`}</title>
@@ -85,10 +86,10 @@ function LoadoutChart({ rounds }: Pick<MatchEconomy, "rounds">) {
             )
           })}
         </svg>
-      </div>
+      </ScrollCue>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-win" />Your team loadout</li>
-        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-loss" />Enemy loadout</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-primary" />Your team loadout</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-slate-400" />Enemy loadout</li>
         <li>Faded bar = lost that round · dot = round winner{halftimeIndex > 0 && " · dashed line = halftime"}</li>
       </ul>
     </div>

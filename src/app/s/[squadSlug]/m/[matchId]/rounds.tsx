@@ -37,7 +37,7 @@ function BuyTile({ label, labelColour, buy }: { label: string; labelColour: stri
 }
 
 function KillName({ name, isTracked }: { name: string | null; isTracked: boolean }) {
-  return <span className={cn("truncate font-medium", isTracked && "text-primary")}>{name ?? "Unknown"}</span>
+  return <span title={name ?? undefined} className={cn("truncate font-medium", isTracked && "text-primary")}>{name ?? "Unknown"}</span>
 }
 
 export function MatchRoundsTab({ matchBase, rounds, agents }: { matchBase: string; rounds: MatchRounds; agents: Map<string, AgentInfo> }) {
@@ -98,12 +98,12 @@ export function MatchRoundsTab({ matchBase, rounds, agents }: { matchBase: strin
             </p>
           </div>
           <p className="font-display text-2xl font-bold" aria-label={`Score after Round ${selected.roundNo}: ${selected.scoreAfter[0]} to ${selected.scoreAfter[1]}`}>
-            <span className="text-win">{selected.scoreAfter[0]}</span> : <span className="text-loss">{selected.scoreAfter[1]}</span>
+            <span className="text-primary">{selected.scoreAfter[0]}</span> : <span className="text-slate-400">{selected.scoreAfter[1]}</span>
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <BuyTile label="Your team" labelColour="text-win" buy={selected.squadBuy} />
-          <BuyTile label="Enemy" labelColour="text-loss" buy={selected.enemyBuy} />
+          <BuyTile label="Your team" labelColour="text-primary" buy={selected.squadBuy} />
+          <BuyTile label="Enemy" labelColour="text-slate-400" buy={selected.enemyBuy} />
         </div>
         <SectionHeading as="h3" className="text-sm">Kill feed</SectionHeading>
         {selected.kills.length === 0 ? (
@@ -111,23 +111,23 @@ export function MatchRoundsTab({ matchBase, rounds, agents }: { matchBase: strin
         ) : (
           <ol className="space-y-1.5 text-sm">
             {selected.kills.map((kill, index) => (
-              <li key={index} className={cn("grid grid-cols-[3rem_1fr_auto_1fr] items-center gap-3 rounded-md border-l-2 bg-muted/40 px-3 py-2", kill.killerIsSquadTeam ? "border-win" : "border-loss")}>
-                <span className="font-mono text-xs text-muted-foreground">{formatClock(kill.timeMs)}</span>
-                <span className="flex items-center justify-end gap-2">
+              <li key={index} className={cn("grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:grid-cols-[3rem_minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3 rounded-md border-l-2 bg-muted/40 px-3 py-2", kill.killerIsSquadTeam ? "border-primary" : "border-slate-400")}>
+                <span className="row-span-2 font-mono text-xs text-muted-foreground sm:row-span-1">{formatClock(kill.timeMs)}</span>
+                <span className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 sm:col-auto sm:row-auto sm:justify-end">
                   <KillName name={kill.killer} isTracked={kill.killerIsTracked} />
                   {agentIcon(kill.killerAgentId)}
                 </span>
-                <span className="flex min-w-24 justify-center">
+                <span className="col-start-3 row-span-2 row-start-1 flex min-w-12 max-w-28 justify-center sm:col-auto sm:row-auto sm:row-span-1">
                   {kill.weaponImageUrl
-                    ? <img src={kill.weaponImageUrl} alt={kill.weaponName ?? "Weapon"} className="h-6" />
+                    ? <img src={kill.weaponImageUrl} alt={kill.weaponName ?? "Weapon"} className="h-6 max-w-full object-contain" />
                     : <span className="text-xs text-muted-foreground">[{kill.weaponName ?? "Unknown weapon"}]</span>}
                 </span>
-                <span className="flex items-center gap-2">
+                <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-2 sm:col-auto sm:row-auto">
                   {agentIcon(kill.victimAgentId)}
                   <KillName name={kill.victim} isTracked={kill.victimIsTracked} />
                 </span>
                 {kill.assistants.length > 0 && (
-                  <span className="col-start-2 col-end-5 truncate text-xs text-muted-foreground">Assists: {kill.assistants.join(", ")}</span>
+                  <span className="col-start-2 col-end-4 truncate sm:col-end-5 text-xs text-muted-foreground">Assists: {kill.assistants.join(", ")}</span>
                 )}
               </li>
             ))}

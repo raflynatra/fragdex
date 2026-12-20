@@ -9,18 +9,20 @@ import { cn } from "cn"
  * reveals `panel`, the labelled list of the columns that don't fit. `expandVisibility` (e.g. "lg:hidden") hides the button and the panel
  * from the width where every column shows, so wide screens get plain rows. With no `panel` the row has no expander at all.
  */
-export function ExpandRow({ label, summary, panel, expandVisibility, className, summaryClassName }: {
+export function ExpandRow({ label, summary, panel, expandVisibility, className, summaryClassName, isTracked }: {
   label: string
   summary: ReactNode
   panel: ReactNode | null
   expandVisibility: string
   className?: string
   summaryClassName?: string
+  /** Marks a tracked player's row (`data-tracked`). */
+  isTracked?: boolean
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const panelId = useId()
   return (
-    <div role="row" className={className}>
+    <div role="row" className={className} data-tracked={isTracked}>
       <div className={cn("flex items-center gap-2 sm:gap-3", summaryClassName ?? "px-3 py-2")}>
         {summary}
         {panel && (
