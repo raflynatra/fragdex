@@ -1,136 +1,107 @@
 import { Suspense } from "react"
 import { requireSquadAccess } from "@/lib/squad-access"
-import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
+import { LoadingBox } from "@/components/layout/state-box"
+import { SectionHeading } from "@/components/atoms/section-heading"
+import { AWARD_ROWS } from "@/components/squad/award-rows"
+import { resolveAgentIcons } from "@/components/squad/holder-icon"
 import { getActLabel, getContent } from "@/content/cache"
+import { getAwards, type AwardKey } from "@/db/awards"
 import { openDatabase } from "@/db/connection"
-import { getSquadTrackedPuuids } from "@/db/squads"
-import { getRecords, type SquadRecord } from "@/db/records"
-import { getAwards } from "@/db/awards"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
+import { getRecords, type SquadRecord, type SquadRecords } from "@/db/records"
+import { getSquadTrackedPuuids } from "@/db/squads"
 import { matchHref, resolveAct, resolveMode } from "@/lib/act-filter"
-import { currentTimeMs } from "@/lib/directory"
-import { resolveAgentIcons } from "@/components/squad/holder-icon"
-import { AwardsTable } from "./awards-table"
-import { MvpHero } from "./mvp-hero"
-import { RecordCard } from "./record-card"
-import { SectionHeading } from "@/components/atoms/section-heading"
+import { currentTimeMs, RANK_PLACEMENT_MATCHES } from "@/lib/directory"
+import { computeSquadMvp, MVP_POINTS, squadMvpPlaces } from "@/lib/squad-mvp"
+import { TrophyCabinet, type CabinetHolder, type CabinetRecord } from "./trophy-cabinet"
 
-const SINCE_TRACKING = "since tracking began"
+type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
-async function Records({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { act: rawAct, mode: rawMode } = await searchParams
-  const { squadSlug } = await params
-  const { squadId } = await requireSquadAccess(squadSlug)
-  const { sqlite, db } = openDatabase()
-  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
-  const records = getRecords(db, trackedPuuids)
-  const maps = new Map<string, { name: string | null; imageUrl: string | null }>()
-  for (const record of Object.values(records)) {
-    if (!record?.mapId) continue
-    const mapRow = getContent(db, "map", record.mapId)
-    maps.set(record.mapId, { name: mapRow?.name ?? null, imageUrl: mapRow?.imageUrl ?? null })
-  }
-  const agentIcons = resolveAgentIcons(db, Object.values(records).map((record) => record?.agentId ?? null))
-  sqlite.close()
+const RECORD_DEFS: { key: keyof SquadRecords; title: string; format: (value: number) => string; detail?: "ending" | "since tracking began" }[] = [
+  { key: "mostKills", title: "Most kills in a Match", format: (value) => `${value} kills` },
+  { key: "highestAcs", title: "Highest ACS in a Match", format: (value) => `${Math.round(value)} ACS` },
+  { key: "mostFirstBloods", title: "Most First Bloods in a Match", format: (value) => `${value} First Bloods` },
+  { key: "bestDayRr", title: "Best day by net RR", format: (value) => `+${value} RR`, detail: "since tracking began" },
+  { key: "longestWinStreak", title: "Longest win streak", format: (value) => `${value} wins`, detail: "ending" },
+]
 
-  const carriedParams = new URLSearchParams()
-  if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
-  if (typeof rawAct === "string") carriedParams.set("act", rawAct)
-  const query = carriedParams.toString()
-  const hrefOf = (record: SquadRecord) => `${matchHref(squadSlug, record.matchId)}${query ? `?${query}` : ""}`
+const shortDate = (timestampMs: number) => new Date(timestampMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
-  const cards = [
-    { key: "mostKills", title: "Most kills in a Match", format: (value: number) => String(value) },
-    { key: "highestAcs", title: "Highest ACS in a Match", format: (value: number) => String(Math.round(value)) },
-    { key: "bestDayRr", title: "Best day by net RR", format: (value: number) => `+${value} RR`, note: SINCE_TRACKING },
-    { key: "longestWinStreak", title: "Longest win streak", format: (value: number) => `${value} wins` },
-    { key: "mostFirstBloods", title: "Most First Bloods in a Match", format: (value: number) => String(value) },
-  ] as const
-  const shown = cards.filter((card) => records[card.key])
-  if (shown.length === 0) {
-    return <EmptyBox message="No Records yet" hint="They appear once the squad has a Competitive Match." />
-  }
-  return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {shown.map((card) => {
-        const record = records[card.key]!
-        return (
-          <RecordCard
-            key={card.key}
-            title={card.title}
-            value={card.format(record.value)}
-            note={"note" in card ? card.note : undefined}
-            record={record}
-            mapName={record.mapId ? (maps.get(record.mapId)?.name ?? null) : null}
-            mapImageUrl={record.mapId ? (maps.get(record.mapId)?.imageUrl ?? null) : null}
-            href={hrefOf(record)}
-            agentIcons={agentIcons}
-          />
-        )
-      })}
-    </ul>
-  )
-}
-
-async function AwardsSection({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function Cabinet({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: SearchParams }) {
   const { act: rawAct, mode: rawMode } = await searchParams
   const { squadSlug } = await params
   const { squadId } = await requireSquadAccess(squadSlug)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
-  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
-  const playedModes = getPlayedModes(db)
-  const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
-  const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
-  const awards = getAwards(db, trackedPuuids, nowMs, queueId, seasonId)
-  const agentIcons = resolveAgentIcons(db, awards.awards.flatMap((award) => [...award.holders, ...award.chasing]).map((player) => player.agentId))
-  sqlite.close()
-  const carriedParams = new URLSearchParams()
-  if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
-  if (typeof rawAct === "string") carriedParams.set("act", rawAct)
-  return <AwardsTable squadSlug={squadSlug} awards={awards} query={carriedParams.toString()} agentIcons={agentIcons} />
+  try {
+    const trackedPuuids = getSquadTrackedPuuids(db, squadId)
+    const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
+    const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
+    const awards = getAwards(db, trackedPuuids, nowMs, queueId, seasonId)
+    const records = getRecords(db, trackedPuuids)
+    const recordList = RECORD_DEFS.flatMap((definition) => (records[definition.key] ? [{ definition, record: records[definition.key] as SquadRecord }] : []))
+    const mapNames = new Map(recordList.flatMap(({ record }) => (record.mapId ? [[record.mapId, getContent(db, "map", record.mapId)?.name ?? null] as const] : [])))
+    const agentIcons = resolveAgentIcons(db, [...awards.awards.flatMap((award) => [...award.holders, ...award.chasing, ...award.third]).map((player) => player.agentId), ...recordList.map(({ record }) => record.agentId)])
+
+    const carriedParams = new URLSearchParams()
+    if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
+    if (typeof rawAct === "string") carriedParams.set("act", rawAct)
+    const query = carriedParams.toString()
+
+    const standings = computeSquadMvp(awards)
+    const leaderPoints = squadMvpPlaces(standings)[0]?.[0]?.points
+    const unrankedPuuids = new Set(awards.unranked.map((player) => player.puuid))
+    const awardValue = (awardKey: AwardKey) => {
+      const value = awards.awards.find((award) => award.key === awardKey)?.value
+      return value === null || value === undefined ? "—" : AWARD_ROWS[awardKey].format(value)
+    }
+    const byPuuid = new Map<string, CabinetHolder>()
+    for (const standing of standings) {
+      byPuuid.set(standing.puuid, { ...standing, isMvp: standing.points > 0 && standing.points === leaderPoints, isUnranked: false, awards: standing.awardsHeld.map((key) => ({ key, value: awardValue(key) })), records: [] })
+    }
+    for (const { definition, record } of recordList) {
+      const holder = byPuuid.get(record.puuid) ?? { puuid: record.puuid, riotId: record.riotId, agentId: record.agentId, points: 0, isMvp: false, isUnranked: unrankedPuuids.has(record.puuid), awards: [], records: [] }
+      const mapName = record.mapId ? (mapNames.get(record.mapId) ?? record.mapId) : null
+      const cabinetRecord: CabinetRecord = {
+        key: definition.key,
+        title: definition.title,
+        value: definition.format(record.value),
+        href: `${matchHref(squadSlug, record.matchId)}${query ? `?${query}` : ""}`,
+        context: [mapName, `${definition.detail === "ending" ? "ending " : ""}${shortDate(record.startedAt)}`, definition.detail === "since tracking began" ? definition.detail : null].filter(Boolean).join(" · "),
+      }
+      holder.records.push(cabinetRecord)
+      byPuuid.set(record.puuid, holder)
+    }
+    const holders = [...byPuuid.values()]
+      .filter((holder) => holder.awards.length > 0 || holder.records.length > 0)
+      .sort((first, second) => second.awards.length + second.records.length - first.awards.length - first.records.length || second.points - first.points)
+    const actLabel = seasonId !== "all" && seasonId !== null ? (getActLabel(db, seasonId) ?? "this Act") : "All-time"
+    return (
+      <>
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>Awards: {actLabel}, {awards.rankedCount} ranked {awards.rankedCount === 1 ? "player" : "players"}. Records: all-time, Competitive.</p>
+          <p>
+            <span className="font-semibold text-foreground">Points rule.</span> Each Award gives {MVP_POINTS.first} pts for 1st, {MVP_POINTS.second} for 2nd and {MVP_POINTS.third} for 3rd; players sharing a placement each get its points.
+            Only players with {RANK_PLACEMENT_MATCHES}+ Matches in this Mode and Act are ranked, so under that a player can&apos;t lead an Award or the standing.
+          </p>
+        </div>
+        <SectionHeading as="h2">Trophy cabinet</SectionHeading>
+        <TrophyCabinet squadSlug={squadSlug} holders={holders} unranked={awards.unranked} query={query} agentIcons={agentIcons} />
+      </>
+    )
+  } finally {
+    sqlite.close()
+  }
 }
 
 export default function SquadPage({ params, searchParams }: PageProps<"/s/[squadSlug]/squad">) {
   return (
-    <div className="space-y-4 p-6">
+    <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-6">
       <SectionHeading as="h1">Squad</SectionHeading>
       <Suspense fallback={<LoadingBox className="h-40" />}>
-        <MvpSection params={params} searchParams={searchParams} />
+        <Cabinet params={params} searchParams={searchParams} />
       </Suspense>
-      <section aria-labelledby="records-heading" className="space-y-3">
-        <SectionHeading as="h2" id="records-heading">Records</SectionHeading>
-        <p className="text-sm text-muted-foreground">All-time, Competitive.</p>
-        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
-          <Records params={params} searchParams={searchParams} />
-        </Suspense>
-      </section>
-      <section aria-labelledby="awards-heading" className="space-y-3">
-        <SectionHeading as="h2" id="awards-heading">Awards</SectionHeading>
-        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
-          <AwardsSection params={params} searchParams={searchParams} />
-        </Suspense>
-      </section>
     </div>
   )
-}
-
-async function MvpSection({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { act: rawAct, mode: rawMode } = await searchParams
-  const { squadSlug } = await params
-  const { squadId } = await requireSquadAccess(squadSlug)
-  const nowMs = currentTimeMs()
-  const { sqlite, db } = openDatabase()
-  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
-  const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
-  const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
-  const awards = getAwards(db, trackedPuuids, nowMs, queueId, seasonId)
-  const actLabel = seasonId !== "all" && seasonId !== null ? (getActLabel(db, seasonId) ?? "this Act") : "All-time"
-  const agentIcons = resolveAgentIcons(db, awards.awards.flatMap((award) => [...award.holders, ...award.chasing, ...award.third]).map((player) => player.agentId))
-  sqlite.close()
-  const carriedParams = new URLSearchParams()
-  if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
-  if (typeof rawAct === "string") carriedParams.set("act", rawAct)
-  return <MvpHero squadSlug={squadSlug} awards={awards} actLabel={actLabel} query={carriedParams.toString()} agentIcons={agentIcons} />
 }

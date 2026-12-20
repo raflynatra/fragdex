@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Award, Awards } from "@/db/awards"
-import { computeSquadMvp, squadMvpPlaces } from "./squad-mvp"
+import { computeSquadMvp, squadMvpPlaces, formatPoints } from "./squad-mvp"
 
 const player = (name: string) => ({ puuid: name, riotId: name, agentId: null })
 const award = (key: Award["key"], holders: string[], chasing: string[] = [], third: string[] = []): Award => ({
@@ -24,5 +24,11 @@ describe("computeSquadMvp", () => {
   })
   it("is empty without Awards", () => {
     expect(squadMvpPlaces(computeSquadMvp(wrap([])))).toEqual([])
+  })
+})
+
+describe("formatPoints", () => {
+  it("is singular only for 1", () => {
+    expect([0, 1, 2, 17].map(formatPoints)).toEqual(["0 pts", "1 pt", "2 pts", "17 pts"])
   })
 })
