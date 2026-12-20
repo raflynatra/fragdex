@@ -53,7 +53,7 @@ export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, map
               {isLinkedPlayer ? "Your profile" : "Tracked Player"} · {matchCount} Matches {isAllTime ? "all-time" : "this Act"}
             </p>
           </div>
-          <Link href={compareHref} className={buttonVariants({ variant: "outline" })}>Compare</Link>
+          <Link href={compareHref} className={buttonVariants({ variant: "outline", className: "bg-background/80 max-md:h-11 max-md:px-4 dark:bg-background/80" })}>Compare</Link>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 pb-3 sm:mt-4">
           {rank ? (

@@ -127,4 +127,13 @@ test.describe("Profile hero and Overview", () => {
     expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
     expect(await scroller.evaluate((element) => getComputedStyle(element).maskImage)).not.toBe("none")
   })
+
+  test("at 390px the Compare button and the All matches link are at least 44px tall", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await page.goto(overviewPath)
+    for (const name of ["Compare", "All matches"]) {
+      const link = page.getByRole("link", { name }).first()
+      expect((await link.boundingBox())!.height, name).toBeGreaterThanOrEqual(44)
+    }
+  })
 })
