@@ -8,7 +8,8 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set("x-fragdex-next", pathname + search) // lets requireUser() send a stale-cookie visitor back here too
-  if (!getSessionCookie(request)) return NextResponse.redirect(new URL(signInHref(pathname + search), request.url))
+  // "/" is the signed-out landing; the page itself sends a signed-in User on, and shows a visitor no data.
+  if (pathname !== "/" && !getSessionCookie(request)) return NextResponse.redirect(new URL(signInHref(pathname + search), request.url))
   return NextResponse.next({ request: { headers: requestHeaders } })
 }
 
