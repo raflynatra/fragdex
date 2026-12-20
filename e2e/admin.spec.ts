@@ -36,6 +36,7 @@ test("Admin shows Users, Squads and Sync health tabs with counts", async ({ page
 })
 
 const creatorSwitch = (page: Page) => page.getByRole("switch", { name: "Can create Squads: Grace Admin" })
+const creatorLabel = (page: Page) => page.getByRole("row", { name: /Grace Admin/ }).getByTestId("creator-label")
 
 test("switching off then Keep changes nothing", async ({ page }) => {
   await page.goto("/admin")
@@ -54,6 +55,7 @@ test("switching off then Revoke applies", async ({ page }) => {
   await creatorSwitch(page).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Revoke", exact: true }).click()
   await expect(creatorSwitch(page)).toHaveAttribute("aria-checked", "false")
+  await expect(creatorLabel(page)).toHaveText("Not a Creator")
   expect(canCreate()).toBe(false)
 })
 
@@ -62,6 +64,7 @@ test("switching on applies at once, with no confirm", async ({ page }) => {
   await page.goto("/admin")
   await creatorSwitch(page).click()
   await expect(creatorSwitch(page)).toHaveAttribute("aria-checked", "true")
+  await expect(creatorLabel(page)).toHaveText("Creator")
   await expect(page.getByRole("alertdialog")).toHaveCount(0)
   expect(canCreate()).toBe(true)
 })
@@ -99,6 +102,14 @@ test.describe("layout", () => {
         const switchBox = (await creatorSwitch(page).boundingBox())!
         const isHitAboveTrack = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="switch"]') !== null, { x: switchBox.x + switchBox.width / 2, y: switchBox.y + switchBox.height / 2 - 20 })
         expect(isHitAboveTrack).toBe(true)
+      }
+      {
+        // The label stays inside its column cell.
+        const labelBox = (await creatorLabel(page).boundingBox())!
+        const cellBox = (await creatorLabel(page).locator("xpath=ancestor::*[@role='cell'][1]").boundingBox())!
+        expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(cellBox.x + cellBox.width)
+        expect(await creatorLabel(page).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+        if (process.env.E2E_SHOT_DIR) await page.screenshot({ path: `${process.env.E2E_SHOT_DIR}/label-${width}.png` })
       }
       const email = page.getByRole("table", { name: "Users" }).getByText(graceEmail)
       expect(await email.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)

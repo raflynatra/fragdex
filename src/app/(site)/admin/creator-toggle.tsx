@@ -24,12 +24,15 @@ export function CreatorToggle({ userId, userName, canCreateSquads }: { userId: s
   })
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Switch
-        checked={canCreateSquads}
-        disabled={isPending}
-        aria-label={`Can create Squads: ${userName}`}
-        onCheckedChange={(nextChecked) => (nextChecked ? change(true) : setIsConfirmOpen(true))}
-      />
+      <div className="flex min-w-0 items-center gap-2">
+        <Switch
+          checked={canCreateSquads}
+          disabled={isPending}
+          aria-label={`Can create Squads: ${userName}`}
+          onCheckedChange={(nextChecked) => (nextChecked ? change(true) : setIsConfirmOpen(true))}
+        />
+        <span aria-hidden="true" data-testid="creator-label" className={`min-w-0 text-xs leading-tight ${canCreateSquads ? "" : "text-muted-foreground"}`}>{canCreateSquads ? "Creator" : "Not a Creator"}</span>
+      </div>
       <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogTitle>Revoke Squad creation?</AlertDialogTitle>
