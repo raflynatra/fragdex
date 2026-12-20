@@ -11,6 +11,7 @@ const trackedPlayers = [
   { puuid: "1696c909-3ea1-574e-8ca2-52329ec69778", riotId: "Player4#1004" },
   { puuid: "3b32e641-6c09-56fe-88dd-7a4c2d212bda", riotId: "Player1#1001" },
   { puuid: "616d171e-1e8b-5852-bccd-c5a498bcf98b", riotId: "Player29#1029" },
+  { puuid: "c91fc827-17d5-5be1-b0f5-779ef6ad5503", riotId: "Player7#1007" },
 ]
 const comparePath = "/s/squad/compare?players=Player0-1000,Player4-1004,Player1-1001,Player29-1029"
 const statTable = (page: import("@playwright/test").Page) => page.getByRole("table", { name: "Stat comparison" })
@@ -82,6 +83,32 @@ test.describe("Compare: grouped table", () => {
     await expect(pairs.getByRole("columnheader", { name: "Head-to-Head" })).toHaveCount(0)
   })
 
+  test("a pair row expands to its latest Matches and a Match link opens the Match page", async ({ page }) => {
+    await page.goto("/s/squad/compare?players=Player0-1000,Player4-1004&mode=competitive")
+    const pairs = page.getByRole("table", { name: "Pairs" })
+    await pairs.getByRole("button", { name: /^Show more stats for/ }).click()
+    const matchLinks = pairs.getByRole("link", { name: /^[WLD] · / })
+    await expect(matchLinks.first()).toBeVisible()
+    expect(await matchLinks.count()).toBeLessThanOrEqual(5)
+    await matchLinks.first().click()
+    await expect(page).toHaveURL(/\/s\/squad\/m\/.+mode=competitive/)
+  })
+
+  test("the Matches row can lead", async ({ page }) => {
+    // Player0 and Player4 have 21 Matches, Player1 15: the two with 21 lead together.
+    await page.goto("/s/squad/compare?players=Player0-1000,Player4-1004,Player1-1001")
+    const matchesRow = statTable(page).locator("tbody tr", { has: page.getByRole("rowheader", { name: "Matches" }) })
+    await expect(matchesRow.locator("td[data-lead]")).toHaveCount(2)
+  })
+
+  test("a row where every eligible player has the same value has no lead", async ({ page }) => {
+    // Player0 and Player4 both have 21 Matches: tied, so the Matches row has no teal.
+    await page.goto("/s/squad/compare?players=Player0-1000,Player4-1004")
+    const matchesRow = statTable(page).locator("tbody tr", { has: page.getByRole("rowheader", { name: "Matches" }) })
+    await expect(matchesRow.locator("td")).toHaveCount(2)
+    await expect(matchesRow.locator("td[data-lead]")).toHaveCount(0)
+  })
+
   test.describe("layout", () => {
     // Layout needs Tailwind, which the default local webpack dev run does not have (see flows.spec.ts); CI and E2E_PRODUCTION=1 do.
     test.beforeEach(() => test.skip(!process.env.E2E_PRODUCTION, "layout assertions need real Tailwind"))
@@ -139,13 +166,51 @@ test.describe("Compare: grouped table", () => {
       })
     }
 
-    test("the pair table shows an expander below lg and plain rows from lg", async ({ page }) => {
+    test("the pair table has an expander at every width and shows the W–L column from lg", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 900 })
       await page.goto(comparePath)
       await expect(page.getByRole("button", { name: /^Show more stats for/ }).first()).toBeVisible()
       await page.setViewportSize({ width: 1440, height: 900 })
-      await expect(page.getByRole("button", { name: /^Show more stats for/ }).first()).toBeHidden()
+      await expect(page.getByRole("button", { name: /^Show more stats for/ }).first()).toBeVisible()
       await expect(page.getByRole("table", { name: "Pairs" }).getByRole("columnheader", { name: "W–L" })).toBeVisible()
+    })
+
+    test("at 390px with five players values stay in their cells and labels break only between words", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.goto(`${comparePath},Player7-1007`)
+      await expect(statTable(page).locator("thead th")).toHaveCount(6)
+      const overflowing = await statTable(page).locator("tbody td, tbody th[scope=row]").evaluateAll((cells) => cells.filter((cell) => cell.scrollWidth > cell.clientWidth).map((cell) => `${cell.textContent}`))
+      expect(overflowing).toEqual([])
+      // A word split across lines has more than one client rect.
+      const brokenWords = await statTable(page).locator("th[scope=row]").evaluateAll((labels) => labels.flatMap((label) => {
+        const textNode = label.firstChild!
+        const text = textNode.textContent ?? ""
+        return [...text.matchAll(/\S+/g)].flatMap((word) => {
+          const range = document.createRange()
+          range.setStart(textNode, word.index!)
+          range.setEnd(textNode, word.index! + word[0].length)
+          return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1 ? [word[0]] : []
+        })
+      }))
+      expect(brokenWords).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+    })
+
+    test("at 390px the + add options and header names are at least 44px tall", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.goto("/s/squad/compare?players=Player0-1000,Player4-1004")
+      expect((await statTable(page).locator("thead th a").first().boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await page.getByRole("button", { name: "+ add" }).click()
+      const option = page.getByRole("dialog").getByRole("link").first()
+      // The popover zooms in on open, so poll until it settles at full size.
+      await expect.poll(async () => (await option.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    })
+
+    test("header cells are top-aligned with and without the under-10 note", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto(comparePath)
+      const nameTops = await statTable(page).locator("thead th a").evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top)))
+      expect(new Set(nameTops).size).toBe(1)
     })
 
     test("at 390px the chip remove links and + add are at least 44px tall", async ({ page }) => {

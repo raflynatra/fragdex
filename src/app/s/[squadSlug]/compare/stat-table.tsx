@@ -18,8 +18,8 @@ export interface ComparePlayer {
   maps: CompareAgentsMaps["maps"]
 }
 
-const rowLabelClassName = "w-24 break-words px-2 py-2 text-left align-middle text-[11px] font-normal uppercase tracking-wider text-muted-foreground sm:w-44 sm:px-3"
-const cellClassName = "px-1.5 py-2 align-middle sm:px-3"
+const rowLabelClassName = "w-28 px-1.5 py-2 text-left align-middle text-[11px] font-normal uppercase tracking-wider text-muted-foreground sm:w-44 sm:px-3"
+const cellClassName = "px-0.5 py-2 align-middle text-[11px] sm:px-3 sm:text-sm"
 const matchesOf = (player: ComparePlayer) => player.values.matches ?? 0
 const isGreyed = (player: ComparePlayer) => matchesOf(player) < MIN_LEAD_MATCHES
 
@@ -58,7 +58,7 @@ export function StatTable({ players, rankLabelPrefix }: { players: ComparePlayer
           <tr className="align-top">
             <th scope="col" className={cn(rowLabelClassName, "py-3")}>Stat</th>
             {players.map((player) => (
-              <th key={player.riotId} scope="col" data-muted={isGreyed(player) || undefined} className={cn(cellClassName, "py-3 text-left font-normal", isGreyed(player) && "text-muted-foreground")}>
+              <th key={player.riotId} scope="col" data-muted={isGreyed(player) || undefined} className={cn(cellClassName, "py-3 text-left align-top font-normal", isGreyed(player) && "text-muted-foreground")}>
                 <Link href={player.profileHref} title={player.riotId} aria-label={player.riotId} className="flex min-w-0 items-center gap-1.5 rounded text-sm font-semibold text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
                   {player.agent && <AgentIcon iconUrl={player.agent.iconUrl} name={player.agent.name} size="sm" className="max-sm:hidden" showTitle={false} />}
                   <span className={cn("min-w-0 truncate", isGreyed(player) && "text-muted-foreground")}>{player.riotId.split("#")[0]}</span>
@@ -71,7 +71,7 @@ export function StatTable({ players, rankLabelPrefix }: { players: ComparePlayer
                     </>
                   ) : <span className="min-w-0 truncate">not ranked yet</span>}
                 </p>
-                {isGreyed(player) && <p className="mt-1 text-[11px] leading-tight text-muted-foreground">under {MIN_LEAD_MATCHES} Matches</p>}
+                {isGreyed(player) && <p className="mt-1 text-[11px] leading-tight text-muted-foreground"><span className="max-sm:sr-only">under {MIN_LEAD_MATCHES} Matches</span><span aria-hidden className="sm:hidden">&lt;{MIN_LEAD_MATCHES}</span></p>}
               </th>
             ))}
           </tr>
@@ -81,8 +81,7 @@ export function StatTable({ players, rankLabelPrefix }: { players: ComparePlayer
             <GroupRow key={group.label} label={group.label} hint={group.hint} columnCount={columnCount} />,
             ...group.keys.map((key) => {
               const row = duelRows.find((candidate) => candidate.key === key)!
-              // Matches is volume, not quality: it never has a leader.
-              const leaders = key === "matches" ? [] : leadIndexes(players.map((player) => player.values[key]), matchCounts, MIN_LEAD_MATCHES, row.lowerIsBetter)
+              const leaders = leadIndexes(players.map((player) => player.values[key]), matchCounts, MIN_LEAD_MATCHES, row.lowerIsBetter)
               return (
                 <tr key={key} className="border-t border-border">
                   <th scope="row" className={rowLabelClassName}>{row.label}{row.lowerIsBetter && <span title="Lower is better" className="ml-1">↓</span>}</th>

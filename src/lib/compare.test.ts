@@ -39,6 +39,17 @@ describe("leadIndexes", () => {
   it("exactly the minimum counts; ties lead together; lower is better", () => {
     expect(leadIndexes([5, 3, 3], [10, 12, 40], 10, true)).toEqual([1, 2])
   })
+  it("a partial tie leads together", () => {
+    expect(leadIndexes([7, 7, 3], [20, 20, 20], 10)).toEqual([0, 1])
+  })
+  it("every contender tied means no lead, zeros included", () => {
+    expect(leadIndexes([100, 100, 100], [20, 20, 20], 10)).toEqual([])
+    expect(leadIndexes([0, 0, 0], [20, 20, 20], 10, true)).toEqual([])
+  })
+  it("a greyed player is left out of the all-tied check", () => {
+    expect(leadIndexes([5, 5, 9], [20, 20, 3], 10)).toEqual([])
+    expect(leadIndexes([5, 6, 5], [20, 20, 3], 10)).toEqual([1])
+  })
   it("fewer than two contenders means no lead; null never leads", () => {
     expect(leadIndexes([50, 60, 70], [20, 5, 5], 10)).toEqual([])
     expect(leadIndexes([null, 60, 70], [20, 30, 40], 10)).toEqual([2])

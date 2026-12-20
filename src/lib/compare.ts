@@ -69,11 +69,13 @@ export const statGroups: { label: string; hint: string; keys: (keyof DuelValues)
 
 /**
  * Indexes leading a stat. Only players with at least `minMatches` Matches compete (a small sample can't lead), and with fewer than two
- * contenders nobody leads. Ties lead together; null never wins.
+ * contenders nobody leads. Partial ties lead together, but when every contender has the same value nobody does; null never wins.
  */
 export function leadIndexes(values: (number | null)[], matchCounts: number[], minMatches: number, lowerIsBetter = false): number[] {
   const contenders = values.flatMap((value, index) => (matchCounts[index] >= minMatches && value !== null ? [index] : []))
   if (contenders.length < 2) return []
+  // Everyone eligible on the same value: nothing to lead (owner decision, F11).
+  if (contenders.every((index) => values[index] === values[contenders[0]])) return []
   const leaders = bestIndexes(contenders.map((index) => values[index]), lowerIsBetter)
   return leaders.map((leaderPosition) => contenders[leaderPosition])
 }

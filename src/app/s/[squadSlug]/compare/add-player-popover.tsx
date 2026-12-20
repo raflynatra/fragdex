@@ -16,7 +16,7 @@ export function AddPlayerPopover({ options, defaultOpen = false }: { options: { 
           <ul>
             {options.map((option) => (
               <li key={option.riotId}>
-                <Link href={option.href} className="block rounded-md px-2 py-1.5 hover:bg-muted">{option.riotId}</Link>
+                <Link href={option.href} className="block rounded-md px-2 py-1.5 hover:bg-muted max-md:flex max-md:min-h-11 max-md:items-center">{option.riotId}</Link>
               </li>
             ))}
           </ul>
