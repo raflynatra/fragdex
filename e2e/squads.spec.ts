@@ -224,7 +224,7 @@ test("the Linked Player set on /account shows the You marker on the seeded Squad
   const seededOwnerWhere = eq(squadMembers.userId, "user-e2e-signed-in-session")
   const seededLinkedPuuid = readDatabase((db) => db.select().from(squadMembers).where(seededOwnerWhere).get()!.linkedPuuid)
   expect(seededLinkedPuuid).toBeTruthy()
-  const youMarker = page.getByRole("list").filter({ has: page.getByRole("link", { name: ADMIN_RIOT_ID }) }).getByText("You", { exact: true })
+  const youMarker = page.getByRole("table", { name: "Tracked Players" }).getByRole("row").filter({ has: page.getByRole("link", { name: ADMIN_RIOT_ID }) }).getByText("You", { exact: true })
   const squadRow = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Squad", exact: true }) })
   async function chooseLinkedPlayer(label: string) {
     await page.goto("/account")

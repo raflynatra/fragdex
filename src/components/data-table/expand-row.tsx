@@ -50,15 +50,18 @@ export function ExpandRow({ label, summary, panel, expandVisibility, className, 
 }
 
 /** The labelled list inside an expanded row; each item carries the class that hides it at widths where its column already shows in the row. */
-export function PanelList({ items }: { items: { key: string; label: string; value: ReactNode; className?: string }[] }) {
+export function PanelList({ heading, items }: { heading?: ReactNode; items: { key: string; label: string; value: ReactNode; className?: string }[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
-      {items.map((item) => (
-        <div key={item.key} className={cn("min-w-0", item.className)}>
-          <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{item.label}</dt>
-          <dd className="font-mono text-sm">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      {heading && <p className="mb-2 break-all font-display text-base font-semibold">{heading}</p>}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+        {items.map((item) => (
+          <div key={item.key} className={cn("min-w-0", item.className)}>
+            <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{item.label}</dt>
+            <dd className="font-mono text-sm">{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   )
 }
