@@ -52,7 +52,7 @@ function LoadoutChart({ rounds }: Pick<MatchEconomy, "rounds">) {
           ))}
         </tbody>
       </table>
-      <ScrollCue>
+      <ScrollCue tabIndex={0} role="group" aria-label="Economy chart, scrolls sideways" className="outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <svg
           viewBox={`0 0 ${chartWidth} ${baseline + 30}`}
           style={{ minWidth: chartWidth * 1.5 }}

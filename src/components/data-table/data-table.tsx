@@ -25,7 +25,7 @@ export const MIN_LEAD_MATCHES = 10
  * Table pattern B. Plain rows with every column from lg; below lg each row shows its priority columns and an expander lists the rest.
  * `isRowMuted` greys a row (the 10-Match rule); `selectedRowKey` highlights one row.
  */
-export function DataTable<Row>({ label, columns, rows, rowKey, rowLabel, isRowMuted, selectedRowKey }: {
+export function DataTable<Row>({ label, columns, rows, rowKey, rowLabel, isRowMuted, isRowTracked, selectedRowKey }: {
   label: string
   columns: Column<Row>[]
   rows: Row[]
@@ -33,6 +33,8 @@ export function DataTable<Row>({ label, columns, rows, rowKey, rowLabel, isRowMu
   /** Names the row for its expander button. */
   rowLabel: (row: Row) => string
   isRowMuted?: (row: Row) => boolean
+  /** A tracked player's row: teal tint and `data-tracked`. */
+  isRowTracked?: (row: Row) => boolean
   selectedRowKey?: string
 }) {
   const [primaryColumn, ...otherColumns] = columns
@@ -51,7 +53,8 @@ export function DataTable<Row>({ label, columns, rows, rowKey, rowLabel, isRowMu
           key={rowKey(row)}
           label={rowLabel(row)}
           expandVisibility={expandVisibility ?? ""}
-          className={cn("border-t border-border", isRowMuted?.(row) && "opacity-50", selectedRowKey === rowKey(row) && "bg-primary/10")}
+          isTracked={isRowTracked?.(row)}
+          className={cn("border-t border-border", isRowMuted?.(row) && "opacity-50", (selectedRowKey === rowKey(row) || isRowTracked?.(row)) && "bg-primary/10")}
           summary={<>
             <div role="cell" className="min-w-0 flex-1">{primaryColumn.cell(row)}</div>
             {otherColumns.map((column) => <div key={column.key} role="cell" className={cellClassName(column)}>{column.cell(row)}</div>)}
