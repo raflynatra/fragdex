@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { migrateDatabase, openDatabase } from "./connection"
-import { getOrCreateInviteToken, joinByInvite, listMembers, regenerateInviteToken, removeMember, transferOwnership } from "./invites"
+import { getOrCreateInviteToken, getSquadNameByInviteToken, joinByInvite, listMembers, regenerateInviteToken, removeMember, transferOwnership } from "./invites"
 import { squadMembers, squads, users } from "./schema"
 
 const NOW = Date.parse("2026-11-20T12:00:00Z")
@@ -93,5 +93,16 @@ describe("transferOwnership", () => {
     expect(transferOwnership(db, 1, "member", "owner")).toBe(false)
     expect(roles(db)).toEqual(["member:member", "owner:owner"])
     expect(db.select().from(squads).where(eq(squads.id, 1)).get()?.ownerUserId).toBe("owner")
+  })
+})
+
+describe("getSquadNameByInviteToken", () => {
+  it("returns only the Squad name for a current token, and null once revoked or unknown", () => {
+    const db = seed()
+    const token = getOrCreateInviteToken(db, 1)
+    expect(getSquadNameByInviteToken(db, token)).toBe("Alpha")
+    regenerateInviteToken(db, 1)
+    expect(getSquadNameByInviteToken(db, token)).toBeNull()
+    expect(getSquadNameByInviteToken(db, "nope")).toBeNull()
   })
 })

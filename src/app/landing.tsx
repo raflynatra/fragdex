@@ -3,8 +3,9 @@ import Link from "next/link"
 import { Eye, Lock, MailCheck, ShieldCheck, Users } from "lucide-react"
 import { cn } from "cn"
 import { buttonVariants } from "@/components/ui/button"
-import { SignInButtons } from "./(site)/sign-in/sign-in-buttons"
-import { agentUrl, AwardsShot, CompareShot, HomeShot, mapSplashUrl, MatchShot } from "./landing-shots"
+import { SignInButtons } from "./(public)/sign-in/sign-in-buttons"
+import { PublicBackdrop } from "@/components/public/public-screen"
+import { AwardsShot, CompareShot, HomeShot, mapSplashUrl, MatchShot } from "./landing-shots"
 
 /** Signed-out landing at `/` (winner A). Reads no user or Squad data: every number and name is labelled sample data. */
 
@@ -73,13 +74,7 @@ export function Landing() {
       <LandingNav />
       <main className="flex-1">
         <section className="relative overflow-hidden pt-14 sm:pt-24">
-          {/* Decorative portraits: Jett stays on a phone but dimmed, Reyna only from sm up. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={agentUrl("Jett", "fullportrait")} alt="" width={1024} height={1024} className="pointer-events-none absolute -right-24 top-0 h-[32rem] w-auto max-w-none opacity-30 [mask-image:linear-gradient(to_left,black_35%,transparent)] sm:-right-10 sm:opacity-60 lg:right-[2%]" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={agentUrl("Reyna", "fullportrait")} alt="" width={1024} height={1024} className="pointer-events-none absolute -left-24 top-0 hidden h-[32rem] w-auto max-w-none opacity-60 [mask-image:linear-gradient(to_right,black_35%,transparent)] sm:block lg:left-[2%]" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[34rem] bg-gradient-to-b from-background/50 via-background/30 to-background" aria-hidden />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[34rem] bg-[radial-gradient(ellipse_at_top,color-mix(in_oklab,var(--primary)_28%,transparent),transparent_65%)]" aria-hidden />
+          <PublicBackdrop />
           <div className={cn(sectionClassName, "relative flex flex-col items-center gap-6 text-center")}>
             <p className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">Valorant stats for your friend group</p>
             <h1 className="max-w-4xl font-display text-5xl font-bold uppercase leading-[0.95] sm:text-7xl lg:text-8xl">Who&apos;s <span className="text-primary">carrying</span> your Squad?</h1>

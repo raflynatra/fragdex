@@ -63,3 +63,8 @@ export function transferOwnership(db: Db, squadId: number, currentOwnerId: strin
     return true
   }, { behavior: "immediate" })
 }
+
+/** The Squad's name for a current token, or null (revoked or unknown). The only thing a signed-out visitor may learn from an Invite Link. */
+export function getSquadNameByInviteToken(db: Db, token: string): string | null {
+  return db.select({ name: squads.name }).from(squads).where(eq(squads.inviteToken, token)).get()?.name ?? null
+}
