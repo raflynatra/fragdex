@@ -34,7 +34,7 @@ function LandingNav() {
       <div className={cn(sectionClassName, "flex h-14 items-center gap-6")}>
         <a href="#top" className="flex items-center rounded-md font-display text-xl font-bold tracking-wider outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">FRAGDEX</a>
         <nav aria-label="Sections" className="hidden gap-5 text-sm text-muted-foreground md:flex">
-          {navLinks.map((navLink) => <a key={navLink.href} href={navLink.href} className="hover:text-foreground">{navLink.label}</a>)}
+          {navLinks.map((navLink) => <a key={navLink.href} href={navLink.href} className="rounded-md outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{navLink.label}</a>)}
         </nav>
         <Link href="/sign-in" className={buttonVariants({ size: "sm", className: "ml-auto max-md:h-11 max-md:px-4 max-md:text-sm" })}>Sign in</Link>
       </div>
@@ -56,7 +56,7 @@ function Faq() {
     <div className="divide-y divide-border rounded-xl border border-border bg-card">
       {faqs.map((faq) => (
         <details key={faq.question} className="group px-5 py-4">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-medium outline-none focus-visible:underline">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-md font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {faq.question}
             <span aria-hidden className="text-primary transition-transform group-open:rotate-45">+</span>
           </summary>

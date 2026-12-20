@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 
 const widths = [390, 768, 1440]
@@ -41,6 +42,17 @@ test.describe("signed-out landing", () => {
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
         const { scrollWidth, clientWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }))
         expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
+      })
+    }
+
+    for (const [name, locate] of [["nav section link", (page: Page) => page.getByRole("banner").getByRole("link", { name: "Features" })], ["FAQ summary", (page: Page) => page.locator("summary").first()]] as const) {
+      test(`${name} shows a focus indicator when reached with the keyboard`, async ({ page }) => {
+        await page.goto("/")
+        const target = locate(page)
+        for (let tabCount = 0; tabCount < 40 && !(await target.evaluate((element) => element === document.activeElement)); tabCount++) await page.keyboard.press("Tab")
+        await expect(target).toBeFocused()
+        const { boxShadow, outlineStyle } = await target.evaluate((element) => ({ boxShadow: getComputedStyle(element).boxShadow, outlineStyle: getComputedStyle(element).outlineStyle }))
+        expect(boxShadow !== "none" || outlineStyle !== "none").toBe(true)
       })
     }
 
