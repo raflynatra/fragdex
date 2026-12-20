@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest"
 import type { ProfileMatch } from "@/db/profile-matches"
-import { groupMatchesByDay } from "./profile-matches"
+import { filterMatches, groupMatchesByDay } from "./profile-matches"
 
 const originalTimeZone = process.env.TZ
 afterEach(() => {
@@ -34,5 +34,18 @@ describe("groupMatchesByDay", () => {
   it("leaves RR and ACS null when nothing is known", () => {
     process.env.TZ = "UTC"
     expect(groupMatchesByDay([match("x", "2026-03-02T09:00:00Z", "W", null, null)])[0]).toMatchObject({ avgAcs: null, netRr: null })
+  })
+})
+
+describe("filterMatches", () => {
+  const pool = [
+    { ...match("a", "2026-03-02T09:00:00Z", "W", 1, null), mapId: "m1", agentId: "x" },
+    { ...match("b", "2026-03-02T10:00:00Z", "L", 1, null), mapId: "m2", agentId: "x" },
+    { ...match("c", "2026-03-02T11:00:00Z", "W", 1, null), mapId: "m2", agentId: "y" },
+  ]
+  it("keeps everything with no filter and ANDs the filters", () => {
+    expect(filterMatches(pool, {})).toHaveLength(3)
+    expect(filterMatches(pool, { result: "W", mapId: "m2" }).map((row) => row.matchId)).toEqual(["c"])
+    expect(filterMatches(pool, { agentId: "x" }).map((row) => row.matchId)).toEqual(["a", "b"])
   })
 })

@@ -20,8 +20,12 @@ import { getProfileOverviewStats, getRoundImpactStats } from "@/db/profile-stats
 import { carryParams, profileHref, resolveAct, resolveMode, squadHref } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
 import { isProfileTab } from "@/lib/profile"
+import { Pagination } from "@/components/data-table/pagination"
+import { filterMatches, type MatchFilter } from "@/lib/profile-matches"
+import { paginate, parsePage } from "@/lib/paginate"
 import { LatestMatches, MatchesList, type MatchRowView } from "../matches-list"
-import { MapsGrid } from "../maps-grid"
+import { MatchFilters } from "../match-filters"
+import { MapsTable } from "../maps-table"
 import { MapDetail } from "../map-detail"
 import { ActProgressChart } from "../act-progress-chart"
 import { AgentsTable } from "../agents-table"
@@ -39,7 +43,7 @@ export const instant = false;
 
 export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/[riotId]/[tab]">) {
   const { squadSlug, riotId: riotIdSegment, tab } = await props.params;
-  const { act: rawAct, mode: rawMode, map: rawMap } = await props.searchParams;
+  const { act: rawAct, mode: rawMode, map: rawMap, result: rawResult, agent: rawAgent, page: rawPage } = await props.searchParams;
   if (!isProfileTab(tab)) notFound()
   const { squadId, user } = await requireSquadAccess(squadSlug)
   const { sqlite, db } = openDatabase()
@@ -71,8 +75,19 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
   const agents = tab === "overview" || tab === "agents" ? getProfileAgents(db, lookup.puuid, queueId, seasonId) : []
   const selectedMap = maps.find((candidate) => candidate.mapId === rawMap) ?? maps[0]
   const mapDetail = tab === "maps" && selectedMap ? getProfileMapDetail(db, trackedPuuids, lookup.puuid, queueId, seasonId, selectedMap.mapId) : null
+  // Matches tab: all Matches, then the filters, then one page of 20. Other tabs: their own few Matches.
+  const allMatches = tab === "overview" || tab === "matches" || mapDetail
+    ? getProfileMatches(db, trackedPuuids, lookup.puuid, queueId, seasonId, tab === "matches" ? undefined : 5, mapDetail ? selectedMap!.mapId : undefined)
+    : []
+  const matchFilter: MatchFilter = { result: typeof rawResult === "string" ? rawResult : undefined, mapId: typeof rawMap === "string" ? rawMap : undefined, agentId: typeof rawAgent === "string" ? rawAgent : undefined }
+  const filteredMatches = tab === "matches" ? filterMatches(allMatches, matchFilter) : allMatches
+  const matchesPage = tab === "matches" ? paginate(filteredMatches, parsePage(rawPage)) : null
+  const namedOptions = (kind: "map" | "agent", ids: (string | null)[]) => [...new Set(ids.filter((id): id is string => Boolean(id)))]
+    .map((id) => ({ value: id, label: getContent(db, kind, id)?.name ?? id }))
+    .sort((left, right) => left.label.localeCompare(right.label))
+  const matchFilterOptions = tab === "matches" ? { maps: namedOptions("map", allMatches.map((match) => match.mapId)), agents: namedOptions("agent", allMatches.map((match) => match.agentId)) } : null
   const matchRows: MatchRowView[] = tab === "overview" || tab === "matches" || mapDetail
-    ? getProfileMatches(db, trackedPuuids, lookup.puuid, queueId, seasonId, tab === "matches" ? undefined : 5, mapDetail ? selectedMap!.mapId : undefined).map((match) => {
+    ? (matchesPage ? matchesPage.items : allMatches).map((match) => {
         const matchMap = match.mapId ? getContent(db, "map", match.mapId) : null
         const agent = match.agentId ? getContent(db, "agent", match.agentId) : null
         const partyIcons = match.partyTeammates.map((teammate) => {
@@ -160,10 +175,22 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
           </div>
         </div>
       )}
-      {tab === "matches" && matchRows.length > 0 && <MatchesList squadSlug={squadSlug} matches={matchRows} query={query} />}
+      {tab === "matches" && matchFilterOptions && tabCount !== 0 && <MatchFilters maps={matchFilterOptions.maps} agents={matchFilterOptions.agents} />}
+      {tab === "matches" && matchRows.length > 0 && matchesPage && (
+        <>
+          <MatchesList squadSlug={squadSlug} matches={matchRows} filteredMatches={filteredMatches} query={query} />
+          <Pagination paging={matchesPage} hrefFor={(pageNumber) => {
+            const pageParams = new URLSearchParams(carriedParams)
+            for (const [paramName, paramValue] of Object.entries({ result: matchFilter.result, map: matchFilter.mapId, agent: matchFilter.agentId })) if (paramValue) pageParams.set(paramName, paramValue)
+            if (pageNumber > 1) pageParams.set("page", String(pageNumber))
+            return `${profileHref(squadSlug, lookup.riotId)}/matches${pageParams.size ? `?${pageParams}` : ""}`
+          }} />
+        </>
+      )}
+      {tab === "matches" && tabCount !== 0 && matchRows.length === 0 && <EmptyBox message="No Matches match these filters" hint="Change or clear a filter." />}
       {tab === "maps" && selectedMap && mapDetailView && (
         <div className="flex flex-col gap-4">
-          <MapsGrid maps={maps} selectedMapId={selectedMap.mapId} query={query} riotHref={`${profileHref(squadSlug, lookup.riotId)}/maps`} />
+          <MapsTable maps={maps} selectedMapId={selectedMap.mapId} query={query} riotHref={`${profileHref(squadSlug, lookup.riotId)}/maps`} />
           <MapDetail squadSlug={squadSlug} map={selectedMap} detail={mapDetailView} matches={matchRows} query={query} matchesHref={`${profileHref(squadSlug, lookup.riotId)}/matches${query}`} />
         </div>
       )}

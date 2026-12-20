@@ -1,11 +1,12 @@
 import type { ProfileMap } from "@/db/profile-maps"
 import { formatPercent } from "@/lib/format-stat"
 import { cn } from "@/lib/utils"
+import { rateTone } from "@/components/data-table/win-percent"
 import { MapArt } from "./map-art"
 import { SectionHeading } from "@/components/atoms/section-heading"
 
-/** Win% tint shared by the Overview sidebar lists and agent cards: green above 55, red below 45. */
-export const winPercentTone = (percent: number | null) => (percent === null ? "" : percent > 55 ? "text-win" : percent < 45 ? "text-loss" : "")
+/** Win% tint shared by the Overview sidebar lists and agent cards: the shared rate rule (50% or more green, below 45% red). */
+export const winPercentTone = rateTone
 
 /** Overview sidebar: the player's five most played maps with thumbnail, Matches and Win%. */
 export function TopMaps({ maps }: { maps: ProfileMap[] }) {
