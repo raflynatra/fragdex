@@ -12,6 +12,7 @@ import { getPlayedModes } from "@/db/modes"
 import { getDirectory } from "@/db/directory"
 import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs, homeEmptyKind } from "@/lib/directory"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 /** Linked Player card: full portrait (content `imageUrl`); other cards: bust portrait (`extra.bustPortrait`), else the small icon. */
 function agentPortraitUrl(db: ReturnType<typeof openDatabase>["db"], agentId: string, isFeatured: boolean): string | null {
@@ -102,7 +103,7 @@ async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ 
 export default function Home({ params, searchParams }: PageProps<"/s/[squadSlug]">) {
   return (
     <div className="p-6">
-      <h1 className="mb-4 font-display text-2xl font-semibold uppercase tracking-wider">The squad</h1>
+      <SectionHeading as="h1" className="mb-4">The squad</SectionHeading>
       <Suspense fallback={<PlayerCardsSkeleton />}>
         <TrackedPlayerCards params={params} searchParams={searchParams} />
       </Suspense>

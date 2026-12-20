@@ -28,7 +28,7 @@ export function ActSelectControl({ optionsByMode }: { optionsByMode: Record<stri
 
   return (
     <Select value={currentAct} onValueChange={changeAct} items={options}>
-      <SelectTrigger size="sm" aria-label="Act">
+      <SelectTrigger size="sm" aria-label="Act" className="max-md:data-[size=sm]:h-11">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

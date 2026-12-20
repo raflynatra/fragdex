@@ -25,7 +25,7 @@ export function ModeSelectControl({ options }: { options: ModeOption[] }) {
 
   return (
     <Select value={currentMode} onValueChange={changeMode} items={options}>
-      <SelectTrigger size="sm" aria-label="Mode">
+      <SelectTrigger size="sm" aria-label="Mode" className="max-md:data-[size=sm]:h-11">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

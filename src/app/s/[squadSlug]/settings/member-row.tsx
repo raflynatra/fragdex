@@ -1,5 +1,6 @@
 "use client"
 
+import { RolePill } from "@/components/atoms/pills"
 import { useState, useTransition } from "react"
 import { removeSquadMember, transferSquadOwnership } from "@/app/actions/members"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -37,7 +38,7 @@ export function MemberRow({ squadSlug, member, joinedLabel, isYou }: { squadSlug
         <span className="truncate font-display font-semibold">{member.name}{isYou && <span className="text-muted-foreground"> (you)</span>}</span>
         <span className="text-xs text-muted-foreground">Joined {joinedLabel}</span>
       </div>
-      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">{member.role === "owner" ? "Owner" : "Member"}</span>
+      <RolePill role={member.role === "owner" ? "owner" : "member"} />
       {member.role === "member" && (
         confirming ? (
           <div className="flex items-center gap-2">

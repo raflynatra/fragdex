@@ -11,6 +11,7 @@ import { getRecentMatches } from "@/db/recent-matches"
 import { carryParams, matchHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
 import { formatAgo } from "@/lib/sync-chip"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 const resultStyle = {
   W: { label: "Victory", stripe: "bg-win", text: "text-win" },
@@ -50,7 +51,7 @@ export async function RecentMatches({ params, searchParams }: { params: Promise<
 
   return (
     <section aria-labelledby="recent-matches-heading" className="mt-8 lg:mt-0">
-      <h2 id="recent-matches-heading" className="mb-3 font-display text-lg font-semibold uppercase tracking-wider">Recent Matches</h2>
+      <SectionHeading as="h2" id="recent-matches-heading" className="mb-3">Recent Matches</SectionHeading>
         <ul className="space-y-2">
           {rows.map(({ match, map, agents }) => {
             const style = resultStyle[match.result]

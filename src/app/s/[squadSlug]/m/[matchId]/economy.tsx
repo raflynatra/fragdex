@@ -1,5 +1,6 @@
 import type { MatchEconomy } from "@/db/match-economy"
 import { BUY_TYPES } from "@/db/match-economy"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 const CHART_HEIGHT = 160
 const TOP_PADDING = 8
@@ -111,7 +112,7 @@ export function MatchEconomyTab({ economy }: { economy: MatchEconomy }) {
         })}
       </ul>
       <section className="rounded-lg border border-border bg-card p-4">
-        <h2 className="font-display text-lg font-semibold uppercase tracking-wider">Loadout per Round</h2>
+        <SectionHeading as="h2">Loadout per Round</SectionHeading>
         <p className="mb-2 text-xs text-muted-foreground">Average per player. Tiles count the Tracked Players&apos; own buys.</p>
         <LoadoutChart rounds={economy.rounds} />
       </section>

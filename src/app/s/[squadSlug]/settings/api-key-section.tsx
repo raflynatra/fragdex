@@ -1,6 +1,7 @@
 import { openDatabase } from "@/db/connection"
 import { getSquadApiKeyView } from "@/db/squad-api-keys"
 import { ApiKeyEditor } from "./api-key-editor"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 /** Settings section: the Squad's own HenrikDev API Key. Only the last four characters and the status reach the browser. */
 export async function ApiKeySection({ squadId, squadSlug }: { squadId: number; squadSlug: string }) {
@@ -9,7 +10,7 @@ export async function ApiKeySection({ squadId, squadSlug }: { squadId: number; s
   sqlite.close()
   return (
     <section aria-labelledby="api-key-heading">
-      <h2 id="api-key-heading" className="font-display text-xl font-semibold uppercase tracking-wider">API Key</h2>
+      <SectionHeading as="h2" id="api-key-heading">API Key</SectionHeading>
       <ApiKeyEditor squadSlug={squadSlug} keyView={keyView} />
     </section>
   )

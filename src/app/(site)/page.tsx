@@ -8,6 +8,7 @@ import { squadHref } from "@/lib/act-filter"
 import { readAuthEnv } from "@/lib/auth-env"
 import { requireUser } from "@/lib/session"
 import { CreateSquadForm } from "./create-squad-form"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 async function SquadPicker({ searchParams }: { searchParams: Promise<{ create?: string }> }) {
   const { create } = await searchParams
@@ -40,7 +41,7 @@ async function SquadPicker({ searchParams }: { searchParams: Promise<{ create?: 
       )}
       {showCreateForm && (
         <section aria-labelledby="create-squad-heading" className="rounded-lg border border-border bg-muted/30 p-4">
-          <h2 id="create-squad-heading" className="mb-3 font-display text-lg font-semibold">Create a Squad</h2>
+          <SectionHeading as="h2" id="create-squad-heading" className="mb-3">Create a Squad</SectionHeading>
           <CreateSquadForm />
         </section>
       )}
@@ -51,7 +52,7 @@ async function SquadPicker({ searchParams }: { searchParams: Promise<{ create?: 
 export default function SquadPickerPage({ searchParams }: { searchParams: Promise<{ create?: string }> }) {
   return (
     <div className="p-6">
-      <h1 className="mb-4 font-display text-2xl font-semibold uppercase tracking-wider">Your Squads</h1>
+      <SectionHeading as="h1" className="mb-4">Your Squads</SectionHeading>
       <Suspense fallback={<LoadingBox className="h-24" />}>
         <SquadPicker searchParams={searchParams} />
       </Suspense>

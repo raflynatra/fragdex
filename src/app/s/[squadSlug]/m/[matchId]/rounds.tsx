@@ -5,6 +5,7 @@ import { cn } from "cn"
 import { AgentIcon } from "@/components/atoms/agent-icon"
 import type { MatchRounds, RoundEndType, TeamBuy } from "@/db/match-rounds"
 import type { AgentInfo } from "./scoreboard"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 const END_ICON: Record<RoundEndType, { Icon: LucideIcon; label: string }> = {
   Elimination: { Icon: Skull, label: "Elimination" },
@@ -87,9 +88,9 @@ export function MatchRoundsTab({ matchBase, rounds, agents }: { matchBase: strin
             <SelectedEndIcon aria-hidden className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="font-display text-lg font-semibold uppercase tracking-wider">
+            <SectionHeading as="h2">
               Round {selected.roundNo} · <span className={selected.squadWon ? "text-win" : "text-loss"}>{selected.squadWon ? "Won" : "Lost"}</span>
-            </h2>
+            </SectionHeading>
             <p className="text-sm text-muted-foreground">
               {selected.squadSide && `You were on ${selected.squadSide.toLowerCase()} · `}{END_ICON[selected.endType].label}
               {selected.plantSite && ` · spike planted on ${selected.plantSite}${selected.plantMs !== null ? ` at ${formatClock(selected.plantMs)}` : ""}`}
@@ -104,7 +105,7 @@ export function MatchRoundsTab({ matchBase, rounds, agents }: { matchBase: strin
           <BuyTile label="Your team" labelColour="text-win" buy={selected.squadBuy} />
           <BuyTile label="Enemy" labelColour="text-loss" buy={selected.enemyBuy} />
         </div>
-        <h3 className="font-display text-sm font-semibold uppercase tracking-wider">Kill feed</h3>
+        <SectionHeading as="h3" className="text-sm">Kill feed</SectionHeading>
         {selected.kills.length === 0 ? (
           <p className="text-sm text-muted-foreground">No kills recorded for this Round.</p>
         ) : (

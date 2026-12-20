@@ -6,6 +6,7 @@ import type { ProfileMatch } from "@/db/profile-matches"
 import { carryParams, matchHref } from "@/lib/act-filter"
 import { currentTimeMs, startOfLocalDay } from "@/lib/directory"
 import { groupMatchesByDay } from "@/lib/profile-matches"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 export interface MatchRowView extends ProfileMatch {
   mapName: string
@@ -113,7 +114,7 @@ export function LatestMatches({ squadSlug, matches, query, matchesHref }: { squa
   return (
     <section aria-labelledby="latest-matches-heading" className="space-y-2">
       <div className="flex items-baseline justify-between">
-        <h2 id="latest-matches-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Recent matches</h2>
+        <SectionHeading as="h2" id="latest-matches-heading">Recent matches</SectionHeading>
         <Link href={matchesHref} className="text-sm text-muted-foreground hover:underline">All matches →</Link>
       </div>
       <ul className="space-y-2">{matches.map((match) => <MatchRow key={match.matchId} squadSlug={squadSlug} match={match} query={query} />)}</ul>

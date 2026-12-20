@@ -6,6 +6,7 @@ import { RankEmblem } from "@/components/atoms/rank-emblem"
 import type { MatchDetail, MatchDetailPlayer, MatchDetailTeam } from "@/db/match-detail"
 import { profileHref } from "@/lib/act-filter"
 import { formatAcs, formatKd } from "@/lib/format-stat"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 export interface RankInfo { name: string | null; iconUrl: string | null }
 export interface AgentInfo { name: string; iconUrl: string | null; portraitUrl: string | null }
@@ -96,7 +97,7 @@ export function MatchScoreboard({ squadSlug, match, tiers, agents }: { squadSlug
       {match.squad.length > 0 && (
         <section aria-labelledby="squad-heading">
           <div className="mb-2 flex items-baseline justify-between">
-            <h2 id="squad-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Your squad in this match</h2>
+            <SectionHeading as="h2" id="squad-heading">Your squad in this match</SectionHeading>
             {knownRrChanges.length > 0 && (
               <span className={cn("font-mono text-sm font-semibold", totalRrChange < 0 ? "text-loss" : "text-win")}>
                 {totalRrChange > 0 ? "+" : ""}{totalRrChange} RR

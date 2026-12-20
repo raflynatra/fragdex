@@ -93,7 +93,7 @@ test.describe("Profile", () => {
     for (const tab of ["overview", "matches", "agents", "maps", "weapons", "teammates"]) {
       const response = await page.goto(`${profilePath}/${tab}`)
       expect(response?.status()).toBe(200)
-      await expect(page.getByRole("link", { name: "Compare" })).toBeVisible()
+      await expect(page.getByRole("main").getByRole("link", { name: "Compare" })).toBeVisible()
     }
   })
 

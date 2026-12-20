@@ -5,6 +5,7 @@ import type { MapDetail as MapDetailData, ProfileMap, WinRecord } from "@/db/pro
 import { formatPercent, formatStat } from "@/lib/format-stat"
 import { MatchRow, type MatchRowView } from "./matches-list"
 import { winPercentTone } from "./top-maps"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 type AgentRecord = WinRecord & { agentId: string; name: string; iconUrl: string | null }
 export type MapDetailView = Omit<MapDetailData, "agents"> & { agents: AgentRecord[] }
@@ -111,7 +112,7 @@ export function MapDetail({ squadSlug, map, detail, matches, query, matchesHref 
   return (
     <section aria-label={`${map.name} detail`} className="order-first space-y-6 rounded-lg border border-border bg-muted/30 p-4 sm:order-none sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 className="font-display text-lg font-semibold uppercase tracking-wider">{map.name}</h2>
+        <SectionHeading as="h2">{map.name}</SectionHeading>
         <p className="text-sm tabular-nums text-muted-foreground">{matchesLabel(map.matches)} · {formatPercent(map.winPercent)} Win%</p>
       </div>
       <MapStatsRow detail={detail} />
@@ -121,7 +122,7 @@ export function MapDetail({ squadSlug, map, detail, matches, query, matchesHref 
       </div>
       <div>
         <div className="mb-2 flex items-baseline justify-between">
-          <h3 className="font-display text-lg font-semibold uppercase tracking-wider">Recent matches</h3>
+          <SectionHeading as="h3">Recent matches</SectionHeading>
           <Link href={matchesHref} className="text-sm text-muted-foreground hover:underline">All matches →</Link>
         </div>
         <ul className="space-y-2">{matches.map((match) => <MatchRow key={match.matchId} squadSlug={squadSlug} match={match} query={query} hideMap />)}</ul>

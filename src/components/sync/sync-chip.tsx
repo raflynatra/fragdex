@@ -28,10 +28,10 @@ export function SyncChip({ chipLabel, isActive, recentJobs, unresolvedRiotIds, n
     <span role="status" aria-live="polite" className="sr-only">{chipLabel}</span>
     <Popover>
       <PopoverTrigger
-        className="flex items-center gap-2 rounded-md px-2 py-1 font-mono text-xs text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 py-1 font-mono text-xs text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 md:justify-start"
       >
         <span aria-hidden className={`size-2 rounded-full ${isActive ? "animate-pulse bg-primary" : "bg-muted-foreground"}`} />
-        {chipLabel}
+        <span className="max-md:sr-only">{chipLabel}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80">
         <PopoverTitle>Recent jobs</PopoverTitle>

@@ -4,13 +4,14 @@ import { formatPercent, formatStat } from "@/lib/format-stat"
 import { cn } from "@/lib/utils"
 import { AgentPortrait } from "./agent-portrait"
 import { winPercentTone } from "./top-maps"
+import { SectionHeading } from "@/components/atoms/section-heading"
 
 /** Overview: the player's three most played agents as large portrait cards (portrait right, name bottom-left, coloured Win%). */
 export function TopAgents({ agents, agentsHref }: { agents: ProfileAgent[]; agentsHref: string }) {
   return (
     <section aria-labelledby="top-agents-heading" className="space-y-2">
       <div className="flex items-baseline justify-between">
-        <h2 id="top-agents-heading" className="font-display text-lg font-semibold uppercase tracking-wider">Top agents</h2>
+        <SectionHeading as="h2" id="top-agents-heading">Top agents</SectionHeading>
         <Link href={agentsHref} className="text-sm text-muted-foreground hover:underline">All agents →</Link>
       </div>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
