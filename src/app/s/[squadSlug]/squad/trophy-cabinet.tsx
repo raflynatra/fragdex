@@ -19,6 +19,8 @@ export type CabinetHolder = {
   /** Under 10 Matches in the Mode and Act: shown greyed (only possible for a Record holder, since Awards need 10). */
   isUnranked: boolean
   awards: { key: AwardKey; value: string }[]
+  /** 2nd and 3rd Award placements, so every point in the total is explained. */
+  placements: { key: AwardKey; place: "2nd" | "3rd" }[]
   records: CabinetRecord[]
 }
 
@@ -39,7 +41,7 @@ export function TrophyCabinet({ squadSlug, holders, unranked, query, agentIcons 
       {holders.length === 0 ? (
         <EmptyBox message="Nothing held yet" hint={`Awards need at least 3 players with ${RANK_PLACEMENT_MATCHES} Matches in this Mode and Act. Records appear once the squad has a Competitive Match.`} />
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul aria-label="Trophy cabinet cards" className="grid gap-4 md:grid-cols-2">
           {holders.map((holder) => (
             <li key={holder.puuid} data-muted={holder.isUnranked || undefined} className={cn("flex flex-col gap-3 rounded-lg border bg-card p-4", holder.isMvp ? "border-amber-400/40 md:col-span-2" : "border-border", holder.isUnranked && "opacity-60")}>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -50,6 +52,9 @@ export function TrophyCabinet({ squadSlug, holders, unranked, query, agentIcons 
                 {holder.isMvp && <span className="inline-flex items-center gap-1 text-sm font-semibold text-amber-400"><Crown aria-hidden className="size-4" />Squad MVP</span>}
                 <span className="ml-auto text-sm tabular-nums text-muted-foreground">{holder.points > 0 ? formatPoints(holder.points) : "Records only"}</span>
               </div>
+              {holder.placements.length > 0 && (
+                <p data-testid="placements" className="text-xs text-muted-foreground">{holder.placements.map((placement) => `${placement.place} ${AWARD_ROWS[placement.key].name}`).join(" · ")}</p>
+              )}
               {holder.awards.length > 0 && (
                 <section aria-label={`Awards held by ${holder.riotId}`} className="space-y-1.5">
                   <h3 className={labelClassName}>Awards</h3>

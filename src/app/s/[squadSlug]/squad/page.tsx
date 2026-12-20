@@ -56,12 +56,18 @@ async function Cabinet({ params, searchParams }: { params: Promise<{ squadSlug: 
       const value = awards.awards.find((award) => award.key === awardKey)?.value
       return value === null || value === undefined ? "—" : AWARD_ROWS[awardKey].format(value)
     }
+    const placementsByPuuid = new Map<string, CabinetHolder["placements"]>()
+    for (const award of awards.awards) {
+      for (const [place, players] of [["2nd", award.chasing], ["3rd", award.third]] as const) {
+        for (const player of players) placementsByPuuid.set(player.puuid, [...(placementsByPuuid.get(player.puuid) ?? []), { key: award.key, place }])
+      }
+    }
     const byPuuid = new Map<string, CabinetHolder>()
     for (const standing of standings) {
-      byPuuid.set(standing.puuid, { ...standing, isMvp: standing.points > 0 && standing.points === leaderPoints, isUnranked: false, awards: standing.awardsHeld.map((key) => ({ key, value: awardValue(key) })), records: [] })
+      byPuuid.set(standing.puuid, { ...standing, isMvp: standing.points > 0 && standing.points === leaderPoints, isUnranked: false, awards: standing.awardsHeld.map((key) => ({ key, value: awardValue(key) })), placements: placementsByPuuid.get(standing.puuid) ?? [], records: [] })
     }
     for (const { definition, record } of recordList) {
-      const holder = byPuuid.get(record.puuid) ?? { puuid: record.puuid, riotId: record.riotId, agentId: record.agentId, points: 0, isMvp: false, isUnranked: unrankedPuuids.has(record.puuid), awards: [], records: [] }
+      const holder = byPuuid.get(record.puuid) ?? { puuid: record.puuid, riotId: record.riotId, agentId: record.agentId, points: 0, isMvp: false, isUnranked: unrankedPuuids.has(record.puuid), awards: [], placements: [], records: [] }
       const mapName = record.mapId ? (mapNames.get(record.mapId) ?? record.mapId) : null
       const cabinetRecord: CabinetRecord = {
         key: definition.key,
@@ -74,8 +80,8 @@ async function Cabinet({ params, searchParams }: { params: Promise<{ squadSlug: 
       byPuuid.set(record.puuid, holder)
     }
     const holders = [...byPuuid.values()]
-      .filter((holder) => holder.awards.length > 0 || holder.records.length > 0)
-      .sort((first, second) => Number(first.isUnranked) - Number(second.isUnranked) || second.awards.length + second.records.length - first.awards.length - first.records.length || second.points - first.points)
+      .filter((holder) => holder.awards.length > 0 || holder.placements.length > 0 || holder.records.length > 0)
+      .sort((first, second) => Number(first.isUnranked) - Number(second.isUnranked) || Number(second.isMvp) - Number(first.isMvp) || second.awards.length + second.records.length - first.awards.length - first.records.length || second.points - first.points)
     const actLabel = seasonId !== "all" && seasonId !== null ? (getActLabel(db, seasonId) ?? "this Act") : "All-time"
     return (
       <>
