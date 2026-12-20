@@ -20,14 +20,14 @@ function UsersTable({ adminUsers, operatorEmail }: { adminUsers: AdminUser[]; op
       cell: (adminUser) => (
         <>
           <p className="truncate font-display font-semibold">{adminUser.name}</p>
-          <p className="truncate text-xs text-muted-foreground" title={adminUser.email}>{adminUser.email}</p>
+          <p className="break-all text-xs text-muted-foreground">{adminUser.email}</p>
         </>
       ),
     },
     {
-      key: "creator", label: "Can create Squads", priority: 1, width: "w-36 sm:w-44",
+      key: "creator", label: "Can create Squads", priority: 1, width: "w-28 sm:w-44",
       cell: (adminUser) => isOperator(adminUser, operatorEmail)
-        ? <StatusPill tone="active">Operator, always</StatusPill>
+        ? <StatusPill tone="active" hasDot={false}>Operator, always</StatusPill>
         : <CreatorToggle userId={adminUser.id} userName={adminUser.name} canCreateSquads={adminUser.canCreateSquads} />,
     },
     {

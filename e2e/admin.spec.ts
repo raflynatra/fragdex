@@ -1,4 +1,5 @@
 import { eq, inArray } from "drizzle-orm"
+import type { Page } from "@playwright/test"
 import { users } from "@/db/schema"
 import { E2E_AUTH_ENV } from "./auth-env"
 import { seedSignedInUser } from "./auth-session"
@@ -34,29 +35,47 @@ test("Admin shows Users, Squads and Sync health tabs with counts", async ({ page
   await expect(usersTable).toHaveCount(0)
 })
 
-test("Keep in the Revoke confirm changes nothing; Revoke applies", async ({ page }) => {
+const creatorSwitch = (page: Page) => page.getByRole("switch", { name: "Can create Squads: Grace Admin" })
+
+test("switching off then Keep changes nothing", async ({ page }) => {
   await page.goto("/admin")
-  const revokeTrigger = page.getByRole("button", { name: "Revoke Squad creation for Grace Admin" })
-  await revokeTrigger.click()
+  await expect(creatorSwitch(page)).toHaveAttribute("aria-checked", "true")
+  await creatorSwitch(page).click()
   const confirm = page.getByRole("alertdialog")
   await expect(confirm).toBeVisible()
   await confirm.getByRole("button", { name: "Keep" }).click()
   await expect(confirm).toHaveCount(0)
+  await expect(creatorSwitch(page)).toHaveAttribute("aria-checked", "true")
   expect(canCreate()).toBe(true)
+})
 
-  await revokeTrigger.click()
+test("switching off then Revoke applies", async ({ page }) => {
+  await page.goto("/admin")
+  await creatorSwitch(page).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Revoke", exact: true }).click()
-  await expect(page.getByRole("button", { name: "Allow Squad creation for Grace Admin" })).toBeVisible()
+  await expect(creatorSwitch(page)).toHaveAttribute("aria-checked", "false")
   expect(canCreate()).toBe(false)
 })
 
-test("granting applies at once, with no confirm", async ({ page }) => {
+test("switching on applies at once, with no confirm", async ({ page }) => {
   readDatabase((db) => db.update(users).set({ canCreateSquads: false }).where(eq(users.email, graceEmail)).run())
   await page.goto("/admin")
-  await page.getByRole("button", { name: "Allow Squad creation for Grace Admin" }).click()
-  await expect(page.getByRole("button", { name: "Revoke Squad creation for Grace Admin" })).toBeVisible()
+  await creatorSwitch(page).click()
+  await expect(creatorSwitch(page)).toHaveAttribute("aria-checked", "true")
   await expect(page.getByRole("alertdialog")).toHaveCount(0)
   expect(canCreate()).toBe(true)
+})
+
+test("Home and End move between tabs, and Tab reaches the panel", async ({ page }) => {
+  await page.goto("/admin")
+  await page.getByRole("tab", { name: /^Users/ }).focus()
+  await page.keyboard.press("End")
+  await expect(page.getByRole("tab", { name: /^Sync health/ })).toBeFocused()
+  await expect(page.getByRole("tab", { name: /^Sync health/ })).toHaveAttribute("aria-selected", "true")
+  await page.keyboard.press("Home")
+  await expect(page.getByRole("tab", { name: /^Users/ })).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("tabpanel")).toBeFocused()
 })
 
 test("a non-Operator gets not found", async ({ page, context }) => {
@@ -75,10 +94,14 @@ test.describe("layout", () => {
       await expect(page.getByRole("table", { name: "Users" })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       if (width < 768) {
-        for (const control of [page.getByRole("tab", { name: /^Users/ }), page.getByRole("button", { name: "Revoke Squad creation for Grace Admin" })]) {
-          expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-        }
+        expect((await page.getByRole("tab", { name: /^Users/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        // The switch's hit area is wider than its track: a point 20px above its centre still lands on it.
+        const switchBox = (await creatorSwitch(page).boundingBox())!
+        const isHitAboveTrack = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="switch"]') !== null, { x: switchBox.x + switchBox.width / 2, y: switchBox.y + switchBox.height / 2 - 20 })
+        expect(isHitAboveTrack).toBe(true)
       }
+      const email = page.getByRole("table", { name: "Users" }).getByText(graceEmail)
+      expect(await email.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
       if (width < 640) await expect(page.getByRole("button", { name: "Show more stats for Grace Admin" })).toBeVisible()
       else await expect(page.getByRole("button", { name: /Show more stats/ })).toHaveCount(0)
     })

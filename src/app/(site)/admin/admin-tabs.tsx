@@ -5,14 +5,15 @@ import { cn } from "cn"
 
 export type AdminTab = { key: string; label: string; count: number; content: ReactNode }
 
-/** Tabs with a count each; the panels are server-rendered and passed in, this only picks which one shows. Arrow keys move between tabs. */
+/** Tabs with a count each; the panels are server-rendered and passed in, this only picks which one shows. Arrow, Home and End keys move between tabs. */
 export function AdminTabs({ tabs }: { tabs: AdminTab[] }) {
   const [shownTabKey, setShownTabKey] = useState(tabs[0].key)
   const shownTab = tabs.find((tab) => tab.key === shownTabKey) ?? tabs[0]
   const moveFocus = (event: React.KeyboardEvent, tabIndex: number) => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0
-    if (!step) return
-    const nextTab = tabs[(tabIndex + step + tabs.length) % tabs.length]
+    const nextTabIndex = { ArrowRight: (tabIndex + 1) % tabs.length, ArrowLeft: (tabIndex - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key]
+    if (nextTabIndex === undefined) return
+    event.preventDefault()
+    const nextTab = tabs[nextTabIndex]
     setShownTabKey(nextTab.key)
     document.getElementById(`admin-tab-${nextTab.key}`)?.focus()
   }
@@ -32,15 +33,15 @@ export function AdminTabs({ tabs }: { tabs: AdminTab[] }) {
             onKeyDown={(event) => moveFocus(event, tabIndex)}
             className={cn(
               "-mb-px inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-9",
-              tab.key === shownTab.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+              tab.key === shownTab.key ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             {tab.label}
-            <span className="font-mono text-xs text-muted-foreground">{tab.count}</span>
+            <span className="text-xs font-normal text-muted-foreground">{tab.count}</span>
           </button>
         ))}
       </div>
-      <div id="admin-panel" role="tabpanel" aria-labelledby={`admin-tab-${shownTab.key}`}>{shownTab.content}</div>
+      <div id="admin-panel" role="tabpanel" tabIndex={0} className="outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-labelledby={`admin-tab-${shownTab.key}`}>{shownTab.content}</div>
     </>
   )
 }
