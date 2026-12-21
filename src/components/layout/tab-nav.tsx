@@ -11,7 +11,15 @@ export type TabNavItem = { key: string; label: string; href: string; count?: num
 export function TabNav({ items, activeKey, ariaLabel }: { items: TabNavItem[]; activeKey: string; ariaLabel: string }) {
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => {
-    navRef.current?.querySelector("[aria-current]")?.scrollIntoView({ inline: "nearest", block: "nearest" })
+    // Scroll only the ScrollCue row (never the page): keep the active tab visible and 32px clear of the right fade.
+    const nav = navRef.current
+    const scroller = nav?.parentElement
+    const activeTab = nav?.querySelector("[aria-current]")
+    if (!scroller || !activeTab) return
+    const tabRect = activeTab.getBoundingClientRect()
+    const scrollerRect = scroller.getBoundingClientRect()
+    if (tabRect.right > scrollerRect.right - 32) scroller.scrollLeft += tabRect.right - (scrollerRect.right - 32)
+    else if (tabRect.left < scrollerRect.left) scroller.scrollLeft += tabRect.left - scrollerRect.left
   }, [activeKey])
   return (
     <ScrollCue className="overflow-y-hidden md:mask-none md:pr-0">
