@@ -12,10 +12,10 @@ export function TabNav({ items, activeKey, ariaLabel }: { items: TabNavItem[]; a
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => {
     navRef.current?.querySelector("[aria-current]")?.scrollIntoView({ inline: "nearest", block: "nearest" })
-  }, [])
+  }, [activeKey])
   return (
     <ScrollCue className="overflow-y-hidden md:mask-none md:pr-0">
-      <nav ref={navRef} aria-label={ariaLabel} className="flex gap-1 border-b border-border">
+      <nav ref={navRef} aria-label={ariaLabel} className="flex w-max gap-1 border-b border-border md:w-auto">
         {items.map((item) => (
           <Link
             key={item.key}

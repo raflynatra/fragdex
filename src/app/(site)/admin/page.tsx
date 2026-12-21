@@ -79,7 +79,6 @@ async function AdminContent({ searchParams }: Pick<PageProps<"/admin">, "searchP
         {activeTab === "squads" && <SquadsTable adminSquads={adminSquads} reasonsBySquadId={attention.reasonsBySquadId} />}
         {activeTab === "sync-health" && <SyncHealthPanel health={health} unattributedFailureCount={attention.unattributedFailureCount} nowMs={nowMs} />}
       </div>
-
     </>
   )
 }
