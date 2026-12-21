@@ -55,7 +55,7 @@ export function SquadDetail({ squad }: { squad: AccountSquad }) {
           </div>
         ))}
       </dl>
-      <fieldset disabled={isPending}>
+      <fieldset>
         <legend className="flex w-full items-center justify-between gap-2 text-sm font-medium">
           <span>Which Tracked Player are you?</span>
           <span role="status" aria-live="polite" className="inline-flex min-w-12 items-center gap-1 text-xs font-normal text-muted-foreground">{isSaved && <><Check className="size-3.5 text-primary" aria-hidden /> Saved</>}</span>
@@ -69,7 +69,7 @@ export function SquadDetail({ squad }: { squad: AccountSquad }) {
                 name={`linked-player-${squad.squadId}`}
                 className="sr-only"
                 checked={(squad.linkedPuuid ?? NONE) === option.puuid}
-                onChange={() => run(() => setLinkedPlayer(squad.slug, option.puuid === NONE ? null : option.puuid), () => { setIsSaved(true); router.refresh() })}
+                onChange={() => !isPending && run(() => setLinkedPlayer(squad.slug, option.puuid === NONE ? null : option.puuid), () => { setIsSaved(true); router.refresh() })}
               />
               <span className={cn("min-w-0 flex-1 truncate", option.puuid === NONE && "text-muted-foreground")}>{option.riotId}</span>
               {(squad.linkedPuuid ?? NONE) === option.puuid && <Check className="size-4 shrink-0 text-primary" aria-hidden />}
@@ -80,18 +80,18 @@ export function SquadDetail({ squad }: { squad: AccountSquad }) {
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
         {squad.role === "owner" ? (
           <>
-            <Button size="sm" variant="outline" disabled aria-describedby={leaveReasonId}>Leave {squad.name}</Button>
+            <Button size="sm" variant="outline" className="max-md:h-11" disabled aria-describedby={leaveReasonId}>Leave {squad.name}</Button>
             <span id={leaveReasonId} className="text-xs text-muted-foreground">Owners can&apos;t leave: transfer ownership or delete the Squad first</span>
           </>
         ) : isConfirmingLeave ? (
           <>
-            <Button size="sm" variant="outline" className={destructiveConfirmClassName} disabled={isPending} onClick={() => run(() => leaveSquad(squad.slug), () => router.refresh())}>
+            <Button size="sm" variant="outline" className={cn("max-md:h-11", destructiveConfirmClassName)} disabled={isPending} onClick={() => run(() => leaveSquad(squad.slug), () => router.refresh())}>
               Confirm leave {squad.name}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => { setIsConfirmingLeave(false); setError(null); requestAnimationFrame(() => leaveButtonRef.current?.focus()) }}>Cancel</Button>
+            <Button size="sm" variant="outline" className="max-md:h-11" onClick={() => { setIsConfirmingLeave(false); setError(null); requestAnimationFrame(() => leaveButtonRef.current?.focus()) }}>Cancel</Button>
           </>
         ) : (
-          <Button ref={leaveButtonRef} size="sm" variant="outline" className={destructiveTriggerClassName} onClick={() => setIsConfirmingLeave(true)}>
+          <Button ref={leaveButtonRef} size="sm" variant="outline" className={cn("max-md:h-11", destructiveTriggerClassName)} onClick={() => setIsConfirmingLeave(true)}>
             Leave {squad.name}
           </Button>
         )}

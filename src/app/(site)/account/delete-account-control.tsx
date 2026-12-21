@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { cn } from "cn"
 import { createAuthClient } from "better-auth/react"
 import { deleteAccount } from "@/app/actions/account"
 import { destructiveConfirmClassName, destructiveTriggerClassName } from "@/components/atoms/destructive-style"
@@ -35,7 +36,7 @@ export function DeleteAccountControl({ ownedSquadNames }: { ownedSquadNames: str
   }
 
   return (
-    <div className="mt-3 space-y-3 rounded-lg border border-destructive/40 bg-card p-4">
+    <div className="mt-3 space-y-3 rounded-xl border border-destructive/40 bg-card p-4">
       <ul className="list-disc space-y-0.5 pl-5 text-sm text-muted-foreground">
         <li>Your sign-in data and every session are removed; all devices sign out.</li>
         <li>You leave every Squad you are a Member of, and your Linked Players go.</li>
@@ -44,14 +45,14 @@ export function DeleteAccountControl({ ownedSquadNames }: { ownedSquadNames: str
       {isBlocked && <p id="delete-account-reason" className="rounded-md bg-destructive/10 px-3 py-2 text-sm">You own {ownedSquadNames.join(", ")}. Transfer ownership or delete {ownedSquadNames.length > 1 ? "them" : "it"} before deleting your account.</p>}
       <div className="flex flex-wrap items-center gap-2">
         {isBlocked ? (
-          <Button variant="outline" disabled aria-describedby="delete-account-reason">Delete account</Button>
+          <Button size="sm" variant="outline" className="max-md:h-11" disabled aria-describedby="delete-account-reason">Delete account</Button>
         ) : isConfirming ? (
           <>
-            <Button size="sm" variant="outline" className={destructiveConfirmClassName} disabled={isPending} onClick={handleDelete}>Confirm delete account</Button>
-            <Button size="sm" variant="outline" autoFocus onClick={() => { setIsConfirming(false); setError(null) }}>Cancel</Button>
+            <Button size="sm" variant="outline" className={cn("max-md:h-11", destructiveConfirmClassName)} disabled={isPending} onClick={handleDelete}>Confirm delete account</Button>
+            <Button size="sm" variant="outline" className="max-md:h-11" autoFocus onClick={() => { setIsConfirming(false); setError(null) }}>Cancel</Button>
           </>
         ) : (
-          <Button variant="outline" className={destructiveTriggerClassName} onClick={() => setIsConfirming(true)}>Delete account</Button>
+          <Button size="sm" variant="outline" className={cn("max-md:h-11", destructiveTriggerClassName)} onClick={() => setIsConfirming(true)}>Delete account</Button>
         )}
       </div>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}

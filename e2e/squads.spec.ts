@@ -174,7 +174,7 @@ test("deleting a Squad needs its exact name, lands on / and the Squad is gone", 
   const isRed = (color: string) => { const [first, second, third] = color.match(/-?[\d.]+/g)!.map(Number); return color.startsWith("oklab") ? second > 0.1 : first > 150 && second < 140 && third < 140 }
   const trigger = dangerZone.getByRole("button", { name: "Delete Squad" })
   expect(isRed(await trigger.evaluate((element) => getComputedStyle(element).borderTopColor))).toBe(true)
-  expect(isRed(await confirmButton.evaluate((element) => getComputedStyle(element).backgroundColor))).toBe(true)
+  await expect.poll(async () => isRed(await confirmButton.evaluate((element) => getComputedStyle(element).backgroundColor))).toBe(true)
   await page.getByLabel("Squad name to confirm").fill("delete me")
   await expect(confirmButton).toBeDisabled()
   await page.getByLabel("Squad name to confirm").fill("Delete Me")
@@ -207,14 +207,14 @@ function seedAccountUser(token: string, roles: ["owner" | "member", "owner" | "m
 // The Account page is client-hydrated: React attaches __reactProps$ to the Squad chips once it has, and a radio clicked before that would save nothing.
 async function gotoAccount(page: import("@playwright/test").Page) {
   await page.goto("/account")
-  await page.waitForFunction(() => Object.keys(document.querySelector("[role=tab]") ?? {}).some((key) => key.startsWith("__reactProps")))
+  await page.waitForFunction(() => Object.keys(document.querySelector("nav[aria-label='Your Squads'] button") ?? {}).some((key) => key.startsWith("__reactProps")))
 }
 
 test("a Linked Player set on /account features them on that Squad's Home only, and the menu switches Squads", async ({ page, context }) => {
   seedAccountUser("e2e-acct-link", ["member", "member"])
   await signInAs(context, "e2e-acct-link")
   await gotoAccount(page)
-  const panel = page.getByRole("tabpanel")
+  const panel = page.getByRole("region", { name: /^Account [AB]$/ })
   await expect(panel.getByRole("link", { name: "Account A" })).toBeVisible()
   await panel.getByText(`LinkableA#${"e2e-acct-link".length}a`, { exact: true }).click()
   await expect(panel.getByText("Saved")).toBeVisible()
@@ -237,7 +237,7 @@ test("the Linked Player set on /account shows the You marker on the seeded Squad
   const youMarker = page.getByRole("table", { name: "Tracked Players" }).getByRole("row").filter({ has: page.getByRole("link", { name: ADMIN_RIOT_ID }) }).getByText("You", { exact: true })
   async function chooseLinkedPlayer(label: string) {
     await gotoAccount(page)
-    const panel = page.getByRole("tabpanel")
+    const panel = page.getByRole("region").filter({ hasText: "Which Tracked Player are you?" }) // the seeded Squad's name is not Account A/B
     await panel.getByText(label, { exact: true }).click()
     await expect(panel.getByText("Saved")).toBeVisible()
     await page.goto("/s/squad")
@@ -258,14 +258,14 @@ test("a Member leaves a Squad and it disappears from the list and the switcher; 
   seedAccountUser("e2e-acct-leave", ["owner", "member"])
   await signInAs(context, "e2e-acct-leave")
   await gotoAccount(page)
-  const panel = page.getByRole("tabpanel")
+  const panel = page.getByRole("region", { name: /^Account [AB]$/ })
   await expect(panel.getByRole("button", { name: "Leave Account A" })).toBeDisabled()
   await expect(panel.getByText("Owners can't leave: transfer ownership or delete the Squad first")).toBeVisible()
-  await page.getByRole("tab", { name: /Account B/ }).click()
+  await page.getByRole("navigation", { name: "Your Squads" }).getByRole("button", { name: /Account B/ }).click()
   await panel.getByRole("button", { name: "Leave Account B" }).click()
   await panel.getByRole("button", { name: "Confirm leave Account B" }).click()
-  await expect(page.getByRole("tab", { name: /Account B/ })).toHaveCount(0)
-  await expect(page.getByRole("tabpanel").getByRole("link", { name: "Account A" })).toBeVisible()
+  await expect(page.getByRole("navigation", { name: "Your Squads" }).getByRole("button", { name: /Account B/ })).toHaveCount(0)
+  await expect(page.getByRole("region", { name: /^Account [AB]$/ }).getByRole("link", { name: "Account A" })).toBeVisible()
   expect(readDatabase((db) => db.select().from(squadMembers).where(eq(squadMembers.userId, "user-e2e-acct-leave")).all())).toHaveLength(1)
   await openAccountMenu(page)
   await expect(page.getByRole("link", { name: "Account B" })).toHaveCount(0)
@@ -285,11 +285,11 @@ test("Delete account is disabled with the owned Squads named while the User owns
   // Story 69 and #214's trap: the trigger is red-bordered and the confirm filled red (the outline variant's dark: classes must not win).
   const isRed = (color: string) => { const [first, second, third] = color.match(/-?[\d.]+/g)!.map(Number); return color.startsWith("oklab") ? second > 0.1 : first > 150 && second < 140 && third < 140 }
   const trigger = dangerZone.getByRole("button", { name: "Delete account" })
-  expect(isRed(await trigger.evaluate((element) => getComputedStyle(element).borderTopColor))).toBe(true)
-  expect(isRed(await trigger.evaluate((element) => getComputedStyle(element).color))).toBe(true)
+  await expect.poll(async () => isRed(await trigger.evaluate((element) => getComputedStyle(element).borderTopColor))).toBe(true)
+  await expect.poll(async () => isRed(await trigger.evaluate((element) => getComputedStyle(element).color))).toBe(true)
   await trigger.click()
   const confirmButton = dangerZone.getByRole("button", { name: "Confirm delete account" })
-  expect(isRed(await confirmButton.evaluate((element) => getComputedStyle(element).backgroundColor))).toBe(true)
+  await expect.poll(async () => isRed(await confirmButton.evaluate((element) => getComputedStyle(element).backgroundColor))).toBe(true)
   await confirmButton.click()
   await expect(page).toHaveURL(/\/sign-in/)
   expect(readDatabase((db) => db.select().from(users).where(eq(users.id, "user-e2e-acct-del")).all())).toEqual([])
@@ -302,8 +302,21 @@ test("Account shows no horizontal overflow at 390, 768 and 1440 px; the Squad ch
     await page.setViewportSize({ width, height: 900 })
     await gotoAccount(page)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
-    await expect(page.getByRole("tablist", { name: "Your Squads" })).toBeVisible()
+    await expect(page.getByRole("navigation", { name: "Your Squads" })).toBeVisible()
   }
+})
+
+test("Account buttons are at least 44 px tall at 390 px", async ({ page, context }) => {
+  seedAccountUser("e2e-acct-touch", ["member", "member"])
+  await signInAs(context, "e2e-acct-touch")
+  await page.setViewportSize({ width: 390, height: 900 })
+  await gotoAccount(page)
+  const heightOf = async (name: string) => (await page.getByRole("button", { name }).boundingBox())!.height
+  for (const name of ["Leave Account A", "Delete account"]) expect(await heightOf(name)).toBeGreaterThanOrEqual(44)
+  await page.getByRole("button", { name: "Leave Account A" }).click()
+  for (const name of ["Confirm leave Account A", "Cancel"]) expect(await heightOf(name)).toBeGreaterThanOrEqual(44)
+  await page.getByRole("button", { name: "Delete account" }).click()
+  for (const name of ["Confirm delete account", "Cancel"]) expect(await page.getByRole("button", { name }).last().boundingBox().then((box) => box!.height)).toBeGreaterThanOrEqual(44)
 })
 
 test("Settings has four tabs, each opens its section, and no tab overflows the page at 390, 768 and 1440 px", async ({ page, context }) => {

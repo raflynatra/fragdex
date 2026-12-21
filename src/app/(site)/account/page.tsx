@@ -20,7 +20,7 @@ async function AccountContent() {
   const ownedSquadNames = accountSquads.filter((accountSquad) => accountSquad.role === "owner").map((accountSquad) => accountSquad.name)
   return (
     <div className="space-y-8">
-      <section aria-label="Sign-in identity" className="rounded-lg border border-border bg-card p-4">
+      <section aria-label="Sign-in identity" className="rounded-xl border border-border bg-card p-4">
         <div className="flex items-center gap-3">
           <Avatar size="lg">
             {user.image && <AvatarImage src={user.image} alt="" referrerPolicy="no-referrer" />}
