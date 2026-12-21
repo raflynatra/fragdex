@@ -349,7 +349,7 @@ test.describe("Squad API Key (ADR-007)", () => {
     startWorker()
     await saveKey(page, REJECTED_API_KEY)
     await expect(keyStatus(page)).toContainText("Invalid", { timeout: 30_000 })
-    await expect(page.getByRole("alert").filter({ hasText: "API Key rejected" }).getByRole("link", { name: "Open Settings" })).toHaveAttribute("href", "/s/squad/settings")
+    await expect(page.getByRole("alert").filter({ hasText: "API Key rejected" }).getByRole("link", { name: "Open Settings" })).toHaveAttribute("href", "/s/squad/settings?tab=api-key")
     await expect(keySection(page)).not.toContainText(REJECTED_API_KEY)
 
     readDatabase((db) => db.update(squadMembers).set({ role: "member" }).run())

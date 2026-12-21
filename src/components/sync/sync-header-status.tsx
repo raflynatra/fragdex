@@ -69,7 +69,7 @@ async function SyncBannerLoader({ squadParams }: { squadParams: Promise<{ squadS
   const keyNotice = readApiKeyNotice(squadId, role)
   return (
     <>
-      {keyNotice && <ApiKeyBanner message={keyNotice.message} settingsHref={keyNotice.isOwner ? `/s/${squadSlug}/settings` : undefined} />}
+      {keyNotice && <ApiKeyBanner message={keyNotice.message} settingsHref={keyNotice.isOwner ? `/s/${squadSlug}/settings?tab=api-key` : undefined} />}
       {messages.length > 0 && <SyncBanner messages={messages} />}
     </>
   )

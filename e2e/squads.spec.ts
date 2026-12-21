@@ -47,7 +47,7 @@ test("the Operator grants Creator, and that User creates a Squad and lands on it
   await page.getByLabel("Squad name").fill("E2E Night Owls")
   await page.getByRole("button", { name: "Create Squad" }).click()
   // Settings itself ships with #165/#167, so the page is not-found here; the redirect and the rows are what this ticket owns.
-  await expect(page).toHaveURL(/\/s\/e2e-night-owls\/settings\?new=1$/)
+  await expect(page).toHaveURL(/\/s\/e2e-night-owls\/settings\?tab=api-key&new=1$/)
   const created = readDatabase((db) => db.select({ slug: squads.slug, ownerUserId: squads.ownerUserId, memberRole: squadMembers.role, memberUserId: squadMembers.userId })
     .from(squads).innerJoin(squadMembers, eq(squadMembers.squadId, squads.id)).where(eq(squads.slug, "e2e-night-owls")).all())
   expect(created).toEqual([{ slug: "e2e-night-owls", ownerUserId: "user-e2e-admin-grace", memberRole: "owner", memberUserId: "user-e2e-admin-grace" }])
@@ -117,7 +117,7 @@ test("a Creator with one Squad is redirected from /, creates a second from the a
   await expect(page).toHaveURL(/\/\?create=1$/)
   await page.getByLabel("Squad name").fill("E2E Second Squad")
   await page.getByRole("button", { name: "Create Squad" }).click()
-  await expect(page).toHaveURL(/\/s\/e2e-second-squad\/settings\?new=1$/)
+  await expect(page).toHaveURL(/\/s\/e2e-second-squad\/settings\?tab=api-key&new=1$/)
 })
 
 function seedOwnedSquad(token: string, name: string, slug: string) {

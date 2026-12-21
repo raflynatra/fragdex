@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { MAX_SQUAD_NAME_LENGTH } from "@/db/squads"
 import { Input } from "@/components/ui/input"
 
-/** Name input for a new Squad; on success the new Owner lands on its Settings (`?new=1` prompts for an API Key). */
+/** Name input for a new Squad; on success the new Owner lands on its Settings (`?tab=api-key` prompts for an API Key). */
 export function CreateSquadForm() {
   const router = useRouter()
   const [name, setName] = useState("")
@@ -19,7 +19,7 @@ export function CreateSquadForm() {
     startTransition(async () => {
       try {
         const result = await createSquad(name)
-        if (result.ok) router.push(`/s/${encodeURIComponent(result.slug)}/settings?new=1`)
+        if (result.ok) router.push(`/s/${encodeURIComponent(result.slug)}/settings?tab=api-key&new=1`)
         else setError(result.error)
       } catch {
         setError("Couldn't create the Squad. Try again")
