@@ -5,6 +5,7 @@ import { useState, useTransition } from "react"
 import { removeSquadMember, transferSquadOwnership } from "@/app/actions/members"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { destructiveConfirmClassName, destructiveTriggerClassName } from "./destructive-style"
 
 type Member = { userId: string; name: string; avatar: string | null; role: "owner" | "member" }
 
@@ -35,7 +36,7 @@ export function MemberRow({ squadSlug, member, joinedLabel, isYou }: { squadSlug
         <AvatarFallback>{initialsOf(member.name)}</AvatarFallback>
       </Avatar>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-display font-semibold">{member.name}{isYou && <span className="text-muted-foreground"> (you)</span>}</span>
+        <span className="truncate font-semibold">{member.name}{isYou && <span className="text-muted-foreground"> (you)</span>}</span>
         <span className="text-xs text-muted-foreground">Joined {joinedLabel}</span>
       </div>
       <RolePill role={member.role === "owner" ? "owner" : "member"} />
@@ -43,13 +44,13 @@ export function MemberRow({ squadSlug, member, joinedLabel, isYou }: { squadSlug
         confirming ? (
           <div className="flex items-center gap-2">
             <span className="text-sm">{confirming === "remove" ? `Remove ${member.name}?` : `Make ${member.name} the Owner? You become a Member.`}</span>
-            <Button type="button" variant="destructive" size="sm" disabled={isPending} onClick={() => run(confirming === "remove" ? removeSquadMember : transferSquadOwnership)}>Confirm</Button>
+            <Button type="button" variant="outline" size="sm" className={destructiveConfirmClassName} disabled={isPending} onClick={() => run(confirming === "remove" ? removeSquadMember : transferSquadOwnership)}>Confirm</Button>
             <Button type="button" variant="ghost" size="sm" disabled={isPending} onClick={() => setConfirming(null)}>Cancel</Button>
           </div>
         ) : (
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setConfirming("transfer")}>Make Owner</Button>
-            <Button type="button" variant="destructive" size="sm" onClick={() => setConfirming("remove")}>Remove</Button>
+            <Button type="button" variant="outline" size="sm" className={destructiveTriggerClassName} onClick={() => setConfirming("remove")}>Remove</Button>
           </div>
         )
       )}

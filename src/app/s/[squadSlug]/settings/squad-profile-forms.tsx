@@ -48,7 +48,7 @@ export function SquadProfileForms({ squadSlug, name }: Props) {
         if (result.ok) {
           setSlugError(null)
           setAnnouncement("Squad URL saved.")
-          router.replace(`/s/${result.slug}/settings`)
+          router.replace(`/s/${result.slug}/settings?tab=squad`)
           return
         }
         setSlugError(result.error)

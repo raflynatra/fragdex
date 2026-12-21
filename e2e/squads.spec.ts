@@ -133,7 +133,7 @@ test("the Owner renames a Squad, changes its slug (taken slug errors) and the ol
   seedOwnedSquad("e2e-profile-owner", "Profile Squad", "e2e-profile-squad")
   seedOwnedSquad("e2e-profile-other", "Other Squad", "e2e-profile-taken")
   await signInAs(context, "e2e-profile-owner")
-  await page.goto("/s/e2e-profile-squad/settings")
+  await page.goto("/s/e2e-profile-squad/settings?tab=squad")
   const profile = page.getByRole("region", { name: "Squad profile" })
 
   await profile.getByLabel("Squad name").fill("Renamed Squad")
@@ -149,19 +149,19 @@ test("the Owner renames a Squad, changes its slug (taken slug errors) and the ol
   await profile.getByLabel("Squad URL").fill("e2e-profile-taken")
   await profile.getByRole("button", { name: "Save URL" }).click()
   await expect(profile.locator("#squad-slug-error")).toHaveText("That URL is already taken")
-  await expect(page).toHaveURL(/\/s\/e2e-profile-squad\/settings$/)
+  await expect(page).toHaveURL(/\/s\/e2e-profile-squad\/settings\?tab=squad$/)
 
   await profile.getByLabel("Squad URL").fill("e2e-profile-new")
   await profile.getByRole("button", { name: "Save URL" }).click()
-  await expect(page).toHaveURL(/\/s\/e2e-profile-new\/settings$/)
-  await page.goto("/s/e2e-profile-squad/settings")
+  await expect(page).toHaveURL(/\/s\/e2e-profile-new\/settings\?tab=squad$/)
+  await page.goto("/s/e2e-profile-squad/settings?tab=squad")
   await expect(page.getByText(notFoundText)).toBeVisible()
 })
 
 test("deleting a Squad needs its exact name, lands on / and the Squad is gone", async ({ page, context }) => {
   seedOwnedSquad("e2e-delete-owner", "Delete Me", "e2e-delete-me")
   await signInAs(context, "e2e-delete-owner")
-  await page.goto("/s/e2e-delete-me/settings")
+  await page.goto("/s/e2e-delete-me/settings?tab=squad")
   const dangerZone = page.getByRole("region", { name: "Danger zone" })
   // Retry the click: the page hydrates after first paint.
   await expect(async () => {
@@ -266,4 +266,27 @@ test("a Member leaves a Squad and it disappears from the list and the switcher; 
   expect(readDatabase((db) => db.select().from(squadMembers).where(eq(squadMembers.userId, "user-e2e-acct-leave")).all())).toHaveLength(1)
   await openAccountMenu(page)
   await expect(page.getByRole("link", { name: "Account B" })).toHaveCount(0)
+})
+
+test("Settings has four tabs, each opens its section, and no tab overflows the page at 390, 768 and 1440 px", async ({ page, context }) => {
+  seedOwnedSquad("e2e-tabs-owner", "Tabs Squad", "e2e-tabs-squad")
+  await signInAs(context, "e2e-tabs-owner")
+  const sectionByTab = { "Tracked Players": "Players", Members: "Members & Invite", "API Key": "API Key", Squad: "Squad profile" }
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const [tabName, headingName] of Object.entries(sectionByTab)) {
+      await page.goto("/s/e2e-tabs-squad/settings")
+      await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: tabName }).click()
+      await expect(page.getByRole("heading", { name: headingName, exact: true })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.goto("/s/e2e-tabs-squad/settings?tab=members")
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible()
+  const inviteBox = await page.locator("#invite-link").boundingBox()
+  const copyBox = await page.getByRole("button", { name: "Copy link" }).boundingBox()
+  expect(inviteBox!.y + inviteBox!.height).toBeLessThanOrEqual(copyBox!.y) // the input sits above its buttons
+  await page.goto("/s/e2e-tabs-squad/settings?tab=api-key")
+  await expect(page.getByRole("region", { name: "API Key" }).getByText("No key")).toBeVisible()
 })

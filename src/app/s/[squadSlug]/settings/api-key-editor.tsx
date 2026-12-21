@@ -3,7 +3,9 @@
 import { useRef, useState, useTransition, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import { removeApiKey, saveApiKey } from "@/app/actions/api-keys"
+import { StatusPill } from "@/components/atoms/pills"
 import { Button } from "@/components/ui/button"
+import { destructiveConfirmClassName, destructiveTriggerClassName } from "./destructive-style"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 // The shape of getSquadApiKeyView (db modules stay out of client files); only the last four characters and the status.
@@ -11,11 +13,17 @@ type SquadApiKeyView = { last4: string; status: "checking" | "valid" | "invalid"
 
 const SERVER_ERROR = "Something went wrong. Try again."
 
+const statusPillProps = { checking: { tone: "active", label: "Checking…" }, valid: { tone: "good", label: "Valid" }, invalid: { tone: "bad", label: "Invalid" } } as const
+
 /** The status refreshes by itself while "checking": the chrome's LiveRefresh sees the verify_key job finish. */
-function statusText(keyView: SquadApiKeyView) {
-  if (keyView.status === "checking") return "Checking…"
-  if (keyView.status === "valid") return "Valid"
-  return `Invalid${keyView.lastError ? `: ${keyView.lastError}` : ""}`
+function KeyStatus({ keyView }: { keyView: SquadApiKeyView }) {
+  const { tone, label } = statusPillProps[keyView.status]
+  return (
+    <p role="status" aria-live="polite" data-testid="api-key-status" className="flex flex-wrap items-center gap-2 text-sm">
+      <StatusPill tone={tone}>{label}</StatusPill>
+      {keyView.status === "invalid" && keyView.lastError && <span className="text-destructive">{keyView.lastError}</span>}
+    </p>
+  )
 }
 
 export function ApiKeyEditor({ squadSlug, keyView }: { squadSlug: string; keyView: SquadApiKeyView | null }) {
@@ -71,11 +79,9 @@ export function ApiKeyEditor({ squadSlug, keyView }: { squadSlug: string; keyVie
           <p className="font-mono text-sm">
             <span aria-label={`Saved key ending in ${keyView.last4}`}>{"••••••••" + keyView.last4}</span>
           </p>
-          <p role="status" aria-live="polite" data-testid="api-key-status" className={keyView.status === "invalid" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
-            {statusText(keyView)}
-          </p>
+          <KeyStatus keyView={keyView} />
           <Popover open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
-            <PopoverTrigger render={<Button variant="ghost" disabled={isPending} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" />}>
+            <PopoverTrigger render={<Button variant="outline" disabled={isPending} className={destructiveTriggerClassName} />}>
               Remove key
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72">
@@ -83,13 +89,16 @@ export function ApiKeyEditor({ squadSlug, keyView }: { squadSlug: string; keyVie
               <PopoverDescription>Syncs stop for this Squad unless another Squad&apos;s valid key covers its players.</PopoverDescription>
               <div className="flex justify-end gap-2">
                 <Button size="sm" variant="outline" autoFocus onClick={() => setIsConfirmOpen(false)}>Cancel</Button>
-                <Button size="sm" variant="destructive" onClick={handleRemove}>Remove</Button>
+                <Button size="sm" variant="outline" className={destructiveConfirmClassName} onClick={handleRemove}>Remove</Button>
               </div>
             </PopoverContent>
           </Popover>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No API Key yet. This Squad can&apos;t sync or add players until you save one.</p>
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <StatusPill>No key</StatusPill>
+          This Squad can&apos;t sync or add players until you save one.
+        </p>
       )}
       <form onSubmit={handleSave} noValidate className="space-y-2">
         <label htmlFor="api-key-input" className="text-[11px] uppercase tracking-wider text-muted-foreground">

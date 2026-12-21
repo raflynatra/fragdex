@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { destructiveConfirmClassName, destructiveTriggerClassName } from "./destructive-style"
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 
 type Props = { riotId: string; otherTrackedCount: number; isBusy?: boolean; onConfirm: () => void }
@@ -17,7 +18,7 @@ export function RemovePlayerPopover({ riotId, otherTrackedCount, isBusy, onConfi
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger
-        render={<Button variant="ghost" disabled={isBusy} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" />}
+        render={<Button variant="outline" disabled={isBusy} className={destructiveTriggerClassName} />}
       >
         Remove<span className="sr-only"> {riotId}</span>
       </PopoverTrigger>
@@ -32,7 +33,7 @@ export function RemovePlayerPopover({ riotId, otherTrackedCount, isBusy, onConfi
           ) : (
             <>
               <Button size="sm" variant="outline" autoFocus onClick={() => setIsOpen(false)}>Cancel</Button>
-              <Button size="sm" variant="destructive" onClick={() => { setIsOpen(false); onConfirm() }}>Remove</Button>
+              <Button size="sm" variant="outline" className={destructiveConfirmClassName} onClick={() => { setIsOpen(false); onConfirm() }}>Remove</Button>
             </>
           )}
         </div>
