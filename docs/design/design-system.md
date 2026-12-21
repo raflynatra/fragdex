@@ -140,7 +140,7 @@ Every data table uses one pattern.
 | Sparkline | Per-stat trend line in neutral or teal. Green or red only when it shows a real up or down RR trend |
 | `MatchRow` | Map art on the left, result stripe, agent, K/D/A, ACS/ADR/HS, MVP badge, teammates, RR change. The same anatomy everywhere a Match is listed (Overview and the Matches tab) |
 | `SectionHeading` | Display uppercase plus an optional "action →" |
-| Tab nav | Links; active is foreground text with a teal underline |
+| Tab nav (`src/components/layout/tab-nav.tsx`) | Links; active is foreground text with a teal underline. One shared component for Profile, Settings and Admin: optional count and red attention dot, `ScrollCue` and 44 px links below md, active tab scrolled into view |
 | Pill | `rounded-full`, 11 px. Role: Owner teal, Member grey. Status: a dot plus text |
 | Toggle | Teal when on, `secondary` when off |
 | Disabled button | 50% opacity with a reason next to it or in a tooltip. Never just grey text that looks like a link |
