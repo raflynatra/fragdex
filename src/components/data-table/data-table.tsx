@@ -25,7 +25,7 @@ export const MIN_LEAD_MATCHES = 10
  * Table pattern B. Plain rows with every column from lg; below lg each row shows its priority columns and an expander lists the rest.
  * `isRowMuted` greys a row (the 10-Match rule); `selectedRowKey` highlights one row.
  */
-export function DataTable<Row>({ label, columns, rows, rowKey, rowLabel, isRowMuted, isRowTracked, selectedRowKey, panelHeading }: {
+export function DataTable<Row>({ label, columns, rows, rowKey, rowLabel, isRowMuted, isRowTracked, selectedRowKey, panelHeading, renderDetail }: {
   label: string
   columns: Column<Row>[]
   rows: Row[]
@@ -38,32 +38,40 @@ export function DataTable<Row>({ label, columns, rows, rowKey, rowLabel, isRowMu
   selectedRowKey?: string
   /** Shown above the expander's stat list (e.g. the full name of a truncated first cell). */
   panelHeading?: (row: Row) => ReactNode
+  /** Extra content under the expander's stat list. A row with a detail expands at every width (hidden columns only list where the row hides them). */
+  renderDetail?: (row: Row) => ReactNode
 }) {
   const [primaryColumn, ...otherColumns] = columns
   const hiddenColumns = otherColumns.filter((column) => column.priority > 1)
   const expandVisibility = hiddenColumns.some((column) => column.priority === 3) ? "lg:hidden" : hiddenColumns.length ? "sm:hidden" : null
+  const details = rows.map((row) => renderDetail?.(row) ?? null)
+  const headerExpandVisibility = details.some(Boolean) ? "" : expandVisibility
   const cellClassName = (column: Column<Row>) => cn("shrink-0", column.width ?? "w-16", column.align === "right" && "text-right font-mono", shownFrom[column.priority])
   return (
     <div role="table" aria-label={label} className="rounded-lg border border-border bg-card text-sm">
       <div role="row" className="flex items-center gap-2 px-3 py-2.5 text-[11px] uppercase tracking-wider text-muted-foreground sm:gap-3">
         <span role="columnheader" className="min-w-0 flex-1">{primaryColumn.label}</span>
         {otherColumns.map((column) => <span key={column.key} role="columnheader" className={cellClassName(column)}>{column.label}</span>)}
-        {expandVisibility && <span aria-hidden className={cn("w-9 shrink-0", expandVisibility)} />}
+        {headerExpandVisibility !== null && <span aria-hidden className={cn("w-9 shrink-0", headerExpandVisibility)} />}
       </div>
-      {rows.map((row) => (
+      {rows.map((row, rowIndex) => {
+        const detail = details[rowIndex]
+        const rowExpandVisibility = detail ? "" : expandVisibility
+        return (
         <ExpandRow
           key={rowKey(row)}
           label={rowLabel(row)}
-          expandVisibility={expandVisibility ?? ""}
+          expandVisibility={rowExpandVisibility ?? ""}
           isTracked={isRowTracked?.(row)}
           className={cn("border-t border-border", isRowMuted?.(row) && "opacity-50", (selectedRowKey === rowKey(row) || isRowTracked?.(row)) && "bg-primary/10")}
           summary={<>
             <div role="cell" className="min-w-0 flex-1">{primaryColumn.cell(row)}</div>
             {otherColumns.map((column) => <div key={column.key} role="cell" className={cellClassName(column)}>{column.cell(row)}</div>)}
           </>}
-          panel={expandVisibility ? <PanelList heading={panelHeading?.(row)} items={hiddenColumns.map((column) => ({ key: column.key, label: column.label, value: column.cell(row), className: panelItemClass[column.priority] }))} /> : null}
+          panel={rowExpandVisibility !== null ? <><PanelList heading={panelHeading?.(row)} items={hiddenColumns.map((column) => ({ key: column.key, label: column.label, value: column.cell(row), className: detail && column.priority === 3 ? "lg:hidden" : panelItemClass[column.priority] }))} />{detail}</> : null}
         />
-      ))}
+        )
+      })}
     </div>
   )
 }
