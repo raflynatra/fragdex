@@ -30,19 +30,22 @@ describe("sync health", () => {
   it("counts live jobs, 24 h outcomes, last sync and recent jobs with Squad names", () => {
     const db = setup()
     db.insert(syncJobs).values([
-      { kind: "sync", status: "done", createdAt: 1, finishedAt: NOW - 2 * HOUR },
-      { kind: "sync", status: "done", createdAt: 1, finishedAt: NOW - 30 * HOUR },
-      { kind: "backfill", status: "failed", squadId: 1, error: "boom", createdAt: 1, finishedAt: NOW - HOUR },
-      { kind: "verify_key", status: "failed", keySquadId: 2, createdAt: 1, finishedAt: NOW - 3 * HOUR },
-      { kind: "sync", status: "failed", createdAt: 1, finishedAt: NOW - 40 * HOUR },
+      { kind: "sync", status: "done", createdAt: NOW - 3 * HOUR, finishedAt: NOW - 2 * HOUR },
+      { kind: "sync", status: "done", createdAt: NOW - 31 * HOUR, finishedAt: NOW - 30 * HOUR },
+      { kind: "sync", status: "done", createdAt: NOW - 25 * HOUR, finishedAt: NOW - HOUR },
+      { kind: "backfill", status: "failed", squadId: 1, error: "boom", createdAt: NOW - 2 * HOUR, finishedAt: NOW - HOUR },
+      { kind: "verify_key", status: "failed", keySquadId: 2, createdAt: NOW - 4 * HOUR, finishedAt: NOW - 3 * HOUR },
+      { kind: "sync", status: "failed", createdAt: NOW - 41 * HOUR, finishedAt: NOW - 40 * HOUR },
+      // created 26 h ago, finished 2 h ago: not in the Sync health counts, still in Needs attention
+      { kind: "sync", status: "failed", createdAt: NOW - 26 * HOUR, finishedAt: NOW - 2 * HOUR },
       { kind: "sync", status: "pending", createdAt: NOW },
       { kind: "sync", status: "running", createdAt: NOW },
     ]).run()
     const health = getSyncHealth(db, NOW)
-    expect(health).toMatchObject({ lastSyncedAt: NOW - 2 * HOUR, pendingCount: 1, runningCount: 1, failedCount: 2, doneCount: 1 })
-    expect(health.recentJobs).toHaveLength(7)
+    expect(health).toMatchObject({ lastSyncedAt: NOW - HOUR, pendingCount: 1, runningCount: 1, failedCount: 2, doneCount: 1 })
+    expect(health.recentJobs).toHaveLength(9)
     expect(health.recentJobs.find((job) => job.kind === "backfill")).toMatchObject({ squadName: "Alpha", error: "boom" })
-    expect(listFailedJobs(db, NOW)).toEqual([{ squadId: 1, keySquadId: null }, { squadId: null, keySquadId: 2 }])
+    expect(listFailedJobs(db, NOW)).toEqual([{ squadId: null, keySquadId: null }, { squadId: null, keySquadId: 2 }, { squadId: 1, keySquadId: null }])
   })
   it("has no last sync on an empty table", () => {
     expect(getSyncHealth(setup(), NOW)).toMatchObject({ lastSyncedAt: null, pendingCount: 0, failedCount: 0 })

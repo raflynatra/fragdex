@@ -50,9 +50,9 @@ export function listFailedJobs(db: Db, nowMs: number): AttentionFailedJob[] {
 
 export function getSyncHealth(db: Db, nowMs: number): SyncHealth {
   const countByStatus = (status: "pending" | "running") => db.select({ total: count() }).from(syncJobs).where(eq(syncJobs.status, status)).get()!.total
-  const countFinished = (status: "failed" | "done") => db.select({ total: count() }).from(syncJobs).where(and(eq(syncJobs.status, status), finishedSince(nowMs - DAY_MS))).get()!.total
+  const countCreatedLastDay = (status: "failed" | "done") => db.select({ total: count() }).from(syncJobs).where(and(eq(syncJobs.status, status), gte(syncJobs.createdAt, nowMs - DAY_MS))).get()!.total
   const lastSyncedAt = db.select({ at: max(syncJobs.finishedAt) }).from(syncJobs).where(and(eq(syncJobs.kind, "sync"), eq(syncJobs.status, "done"), isNotNull(syncJobs.finishedAt))).get()?.at ?? null
   const recentJobs = db.select({ id: syncJobs.id, kind: syncJobs.kind, status: syncJobs.status, squadName: squads.name, at: sql<number>`coalesce(${syncJobs.finishedAt}, ${syncJobs.createdAt})`, error: syncJobs.error })
     .from(syncJobs).leftJoin(squads, eq(squads.id, syncJobs.squadId)).orderBy(desc(syncJobs.id)).limit(RECENT_JOB_LIMIT).all()
-  return { lastSyncedAt, pendingCount: countByStatus("pending"), runningCount: countByStatus("running"), failedCount: countFinished("failed"), doneCount: countFinished("done"), recentJobs }
+  return { lastSyncedAt, pendingCount: countByStatus("pending"), runningCount: countByStatus("running"), failedCount: countCreatedLastDay("failed"), doneCount: countCreatedLastDay("done"), recentJobs }
 }
