@@ -60,6 +60,8 @@ These are binding for the revamp spec. Sources are #189 and the comments on #190
 
 **Compare threshold** (#195): a player under **10** Matches (spec rule 5) is greyed and can't lead a stat. The prototype's 30 is wrong.
 
+**Settings tabs** (#196, built in #214): production uses the shared underline tab nav from `design-system.md` at every width, not the prototype's pill tabs and lg rail. The active tab is a `?tab=players|members|api-key|squad` link. The API Key banner and a new Squad open `?tab=api-key`.
+
 **Admin scope** (#198, extends #161)
 - Admin gains a read-only Squads tab, API Key status and sync health. There is no quota view.
 - Revoking a Creator asks for confirmation.

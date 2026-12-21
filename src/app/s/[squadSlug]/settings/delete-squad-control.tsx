@@ -4,6 +4,7 @@ import { useState, useTransition, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import { deleteSquad } from "@/app/actions/squad-profile"
 import { Button } from "@/components/ui/button"
+import { destructiveConfirmClassName, destructiveTriggerClassName } from "./destructive-style"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 
@@ -42,7 +43,7 @@ export function DeleteSquadControl({ squadSlug, name }: { squadSlug: string; nam
     <div className="mt-3 flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-card p-4">
       <p className="text-sm text-muted-foreground">Removes the Squad&apos;s members, API Key and invite. Its players follow the normal removal rule.</p>
       <Popover open={isOpen} onOpenChange={handleOpenChange}>
-        <PopoverTrigger render={<Button variant="ghost" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" />}>
+        <PopoverTrigger render={<Button variant="outline" className={destructiveTriggerClassName} />}>
           Delete Squad
         </PopoverTrigger>
         <PopoverContent align="end" className="w-80">
@@ -62,7 +63,7 @@ export function DeleteSquadControl({ squadSlug, name }: { squadSlug: string; nam
             {error && <p id="delete-squad-error" role="alert" className="text-xs text-destructive">{error}</p>}
             <div className="flex justify-end gap-2">
               <Button type="button" size="sm" variant="outline" onClick={() => handleOpenChange(false)}>Cancel</Button>
-              <Button type="submit" size="sm" variant="destructive" disabled={typedName !== name || isPending}>Delete this Squad</Button>
+              <Button type="submit" size="sm" variant="outline" className={destructiveConfirmClassName} disabled={typedName !== name || isPending}>Delete this Squad</Button>
             </div>
           </form>
         </PopoverContent>

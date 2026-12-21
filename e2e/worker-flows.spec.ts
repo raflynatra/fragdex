@@ -203,7 +203,7 @@ test.describe("Tracked Player editor UI", () => {
     await page.getByRole("button", { name: "Account menu" }).click()
     await page.getByRole("link", { name: "Settings" }).click()
     await expect(page).toHaveURL(/\/s\/squad\/settings/)
-    await expect(page.getByRole("heading", { name: "Players", exact: true })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Tracked players" })).toBeVisible()
     await hydrated(page)
   }
 
@@ -240,7 +240,7 @@ test.describe("Tracked Player editor UI", () => {
     await waitFor("first sync done", () => jobsAreIdle() && readDatabase((db) => db.select().from(syncJobs).all().length > 0)).toBe(true)
     await openSettingsFromAccountMenu(page)
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible()
-    await expect(page.getByRole("link", { name: "Players" })).toHaveCount(0) // no Players nav item
+    await expect(page.getByRole("link", { name: "Players", exact: true })).toHaveCount(0) // no Players nav item
 
     await page.getByRole("button", { name: "Add player" }).click()
     await expect(alerts(page)).toHaveText("Enter a Riot ID, like Name#1234.")
@@ -302,7 +302,7 @@ test.describe("Squad API Key (ADR-007)", () => {
   const hydratedKeyInput = (page: Page) => page.waitForFunction(() => Object.keys(document.querySelector("#api-key-input") ?? {}).some((key) => key.startsWith("__reactProps")))
 
   async function saveKey(page: Page, apiKey: string) {
-    await page.goto("/s/squad/settings")
+    await page.goto("/s/squad/settings?tab=api-key")
     await hydratedKeyInput(page)
     await page.locator("#api-key-input").fill(apiKey)
     await keySection(page).getByRole("button", { name: /^(Save|Replace)$/ }).click()
@@ -311,7 +311,7 @@ test.describe("Squad API Key (ADR-007)", () => {
 
   test("save a key: checking, then valid; then a player is added and syncs; the key is never echoed", async ({ page }) => {
     noKey()
-    await page.goto("/s/squad/settings")
+    await page.goto("/s/squad/settings?tab=api-key")
     await expect(page.getByRole("alert").filter({ hasText: "API Key missing" })).toBeVisible()
     await hydratedKeyInput(page)
     await keySection(page).getByRole("button", { name: "Save" }).click()
@@ -327,6 +327,8 @@ test.describe("Squad API Key (ADR-007)", () => {
     await expect(keyStatus(page)).toHaveText("Valid", { timeout: 30_000 }) // LiveRefresh picks the finished check up
     await expect(page.getByRole("alert").filter({ hasText: "API Key missing" })).toHaveCount(0)
 
+    await page.getByRole("link", { name: "Tracked Players" }).click()
+    await page.waitForFunction(() => Object.keys(document.querySelector("#riotid") ?? {}).some((key) => key.startsWith("__reactProps")))
     await page.getByLabel("Riot ID").fill(FRIEND_RIOT_ID)
     await page.getByRole("button", { name: "Add player" }).click()
     await waitFor("friend created", () => findPlayer(henrik.friendPuuid)?.riotId).toBe(FRIEND_RIOT_ID)
@@ -347,7 +349,7 @@ test.describe("Squad API Key (ADR-007)", () => {
     startWorker()
     await saveKey(page, REJECTED_API_KEY)
     await expect(keyStatus(page)).toContainText("Invalid", { timeout: 30_000 })
-    await expect(page.getByRole("alert").filter({ hasText: "API Key rejected" }).getByRole("link", { name: "Open Settings" })).toHaveAttribute("href", "/s/squad/settings")
+    await expect(page.getByRole("alert").filter({ hasText: "API Key rejected" }).getByRole("link", { name: "Open Settings" })).toHaveAttribute("href", "/s/squad/settings?tab=api-key")
     await expect(keySection(page)).not.toContainText(REJECTED_API_KEY)
 
     readDatabase((db) => db.update(squadMembers).set({ role: "member" }).run())
@@ -356,7 +358,7 @@ test.describe("Squad API Key (ADR-007)", () => {
     await expect(page.getByText("API Key rejected")).toHaveCount(0)
     readDatabase((db) => db.update(squadMembers).set({ role: "owner" }).run())
 
-    await page.goto("/s/squad/settings")
+    await page.goto("/s/squad/settings?tab=api-key")
     await hydratedKeyInput(page)
     await keySection(page).getByRole("button", { name: "Remove key" }).click()
     await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click()

@@ -16,7 +16,7 @@ test("a second User joins by link, is no Owner, and a regenerated link kills the
     seedSignedInUser(db, { token: "e2e-late", email: "late@example.test", name: "Late Joiner" })
   })
 
-  await page.goto("/s/squad/settings")
+  await page.goto("/s/squad/settings?tab=members")
   await expect(page.getByRole("heading", { name: "Members & Invite" })).toBeVisible()
   await expect(page.getByText("E2E Player")).toBeVisible()
   const inviteInput = page.getByLabel("Anyone with this link can join the Squad once signed in.")
@@ -34,7 +34,7 @@ test("a second User joins by link, is no Owner, and a regenerated link kills the
   await expect(page).toHaveURL(/\/s\/squad$/)
 
   await signInAs(SIGNED_IN_TOKEN)
-  await page.goto("/s/squad/settings")
+  await page.goto("/s/squad/settings?tab=members")
   await expect(page.getByText("Joiner", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Regenerate" }).click()
   await expect(inviteInput).not.toHaveValue(oldLink)

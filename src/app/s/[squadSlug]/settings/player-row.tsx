@@ -52,12 +52,12 @@ export function PlayerRow({ row, agent, nowMs, squadSlug, carriedQuery, otherTra
       {isLinked ? (
         <Link
           href={carryParams(profileHref(squadSlug, row.riotId), new URLSearchParams(carriedQuery))}
-          className="flex min-w-0 flex-1 rounded-md font-display text-lg font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 flex-1 rounded-md font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           {idContent}
         </Link>
       ) : (
-        <span className="flex min-w-0 flex-1 font-display text-lg font-semibold">{idContent}</span>
+        <span className="flex min-w-0 flex-1 font-semibold">{idContent}</span>
       )}
       <div className="flex shrink-0 items-center gap-2 xl:w-24">
         <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs uppercase text-muted-foreground">{row.region}</span>
