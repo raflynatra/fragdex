@@ -19,7 +19,7 @@ import { getProfileStandings } from "@/db/squad-standing"
 import { getProfileOverviewStats, getRoundImpactStats } from "@/db/profile-stats"
 import { carryParams, profileHref, resolveAct, resolveMode, squadHref } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
-import { isProfileTab } from "@/lib/profile"
+import { isProfileTab, PROFILE_TABS, type ProfileTab } from "@/lib/profile"
 import { Pagination } from "@/components/data-table/pagination"
 import { filterMatches, type MatchFilter } from "@/lib/profile-matches"
 import { paginate, parsePage } from "@/lib/paginate"
@@ -31,12 +31,16 @@ import { ActProgressChart } from "../act-progress-chart"
 import { AgentsTable } from "../agents-table"
 import { OverviewStatCards } from "../overview-stat-cards"
 import { ProfileHero } from "../profile-hero"
-import { ProfileTabs } from "../profile-tabs"
+import { TabNav } from "@/components/layout/tab-nav"
 import { RoundImpactStrip } from "../round-impact-strip"
 import { PlaysWith, TeammatesTable } from "../teammates-table"
 import { WeaponsTable } from "../weapons-table"
 import { TopMaps } from "../top-maps"
 import { TopAgents } from "../top-agents"
+
+const PROFILE_TAB_LABELS: Record<ProfileTab, string> = {
+  overview: "Overview", matches: "Matches", agents: "Agents", maps: "Maps", weapons: "Weapons", teammates: "Teammates",
+}
 
 // Reads params per request; nothing to prerender.
 export const instant = false;
@@ -136,6 +140,7 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
 
   const segment = lookup.riotId.replace("#", "-")
   const { tabCounts } = heroData
+  const profileTabCounts: Partial<Record<ProfileTab, number>> = { matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length } // Overview has no count
   const tabCount = tab === "overview" ? null : tab === "teammates" ? teammates.length : tabCounts[tab]
   return (
     <div className="space-y-4 p-6">
@@ -157,7 +162,7 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
         peakRankName={peakRankName}
         lastTen={entry.lastTen}
         compareHref={carryParams(`${squadHref(squadSlug)}/compare?players=${encodeURIComponent(segment)}`, carriedParams)}
-        tabs={<ProfileTabs baseHref={profileHref(squadSlug, lookup.riotId)} query={query} activeTab={tab} counts={{ matches: tabCounts.matches, agents: tabCounts.agents, maps: tabCounts.maps, weapons: tabCounts.weapons, teammates: teammates.length }} />}
+        tabs={<TabNav ariaLabel="Profile sections" activeKey={tab} items={PROFILE_TABS.map((profileTab) => ({ key: profileTab, label: PROFILE_TAB_LABELS[profileTab], href: `${profileHref(squadSlug, lookup.riotId)}/${profileTab}${query}`, count: profileTabCounts[profileTab] }))} />}
       />
       {/* ponytail: other tab contents arrive with S21-S28. */}
       {tab === "overview" && entry.matchCount > 0 && (

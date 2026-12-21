@@ -7,7 +7,14 @@ import { MembersSection } from "./members-section"
 import { PlayersSection } from "./players-section"
 import { SquadProfileSection } from "./squad-profile-section"
 import { SectionHeading } from "@/components/atoms/section-heading"
-import { parseSettingsTab, SettingsTabs } from "./settings-tabs"
+import { TabNav } from "@/components/layout/tab-nav"
+
+const SETTINGS_TABS = [
+  { key: "players", label: "Tracked Players" },
+  { key: "members", label: "Members" },
+  { key: "api-key", label: "API Key" },
+  { key: "squad", label: "Squad" },
+] as const
 
 /** Owner-only Squad Settings: four tabs (`?tab=`), one section component per concern, each given the Squad. */
 async function SettingsSections({ params, searchParams }: PageProps<"/s/[squadSlug]/settings">) {
@@ -18,10 +25,11 @@ async function SettingsSections({ params, searchParams }: PageProps<"/s/[squadSl
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
   const squad = { squadId, squadSlug, carriedQuery: carriedParams.toString() }
-  const activeTab = parseSettingsTab(rawTab)
+  const activeTab = SETTINGS_TABS.find((tab) => tab.key === rawTab)?.key ?? "players"
+  const baseHref = `/s/${squadSlug}/settings`
   return (
     <div className="flex flex-col gap-8">
-      <SettingsTabs baseHref={`/s/${squadSlug}/settings`} carriedQuery={squad.carriedQuery} activeTab={activeTab} />
+      <TabNav ariaLabel="Settings sections" activeKey={activeTab} items={SETTINGS_TABS.map((tab) => ({ key: tab.key, label: tab.label, href: `${baseHref}?${squad.carriedQuery ? `${squad.carriedQuery}&` : ""}tab=${tab.key}` }))} />
       {activeTab === "players" && <PlayersSection {...squad} />}
       {activeTab === "members" && <MembersSection squadSlug={squadSlug} squadId={squadId} currentUserId={user.id} />}
       {activeTab === "api-key" && <ApiKeySection squadId={squadId} squadSlug={squadSlug} />}
