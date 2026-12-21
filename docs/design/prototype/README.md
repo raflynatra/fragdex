@@ -63,7 +63,8 @@ These are binding for the revamp spec. Sources are #189 and the comments on #190
 **Admin scope** (#198, extends #161)
 - Admin gains a read-only Squads tab, API Key status and sync health. There is no quota view.
 - Revoking a Creator asks for confirmation.
-- The "Needs attention" rule is still to be defined in the spec.
+- "Needs attention" (owner rule, spec #206, built in #217): a Squad is flagged when its API Key is invalid or missing, or when a job attributed to it (by the job's Squad or the Squad whose key it used) failed in the last 24 h. "Checking" never flags. Unattributed failures flag only the Sync health tab. The banner lists every flagged item, and each tab holding one gets a red dot.
+- The Sync health tab count is the number of jobs that failed in the last 24 h. Recent jobs shows the newest 20 across all Squads.
 
 **Signed-out `/` is a product landing page** (#199, extends #161 story 3). Every other URL still sends signed-out visitors to sign-in and back.
 
