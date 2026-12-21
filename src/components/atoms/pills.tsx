@@ -15,10 +15,10 @@ const statusTones = {
 }
 
 /** Status pill: a dot plus text (API Key status, job status). The tone is a hint; the text carries the meaning. */
-export function StatusPill({ tone = "neutral", children }: { tone?: keyof typeof statusTones; children: React.ReactNode }) {
+export function StatusPill({ tone = "neutral", hasDot = true, children }: { tone?: keyof typeof statusTones; hasDot?: boolean; children: React.ReactNode }) {
   return (
     <span className={cn(pillClassName, statusTones[tone].pill)}>
-      <span aria-hidden className={cn("size-1.5 rounded-full", statusTones[tone].dot)} />
+      {hasDot && <span aria-hidden className={cn("size-1.5 rounded-full", statusTones[tone].dot)} />}
       {children}
     </span>
   )

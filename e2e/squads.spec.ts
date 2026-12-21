@@ -37,9 +37,9 @@ test("the Operator grants Creator, and that User creates a Squad and lands on it
   await page.getByRole("button", { name: "Account menu" }).click()
   await page.getByRole("link", { name: "Admin" }).click()
   await expect(page).toHaveURL(/\/admin$/)
-  await expect(page.getByText("Operator, always allowed")).toBeVisible()
-  await page.getByRole("button", { name: "Allow Squad creation for Grace Hopper" }).click()
-  await expect(page.getByRole("button", { name: "Revoke Squad creation for Grace Hopper" })).toBeVisible()
+  await expect(page.getByText("Operator, always")).toBeVisible()
+  await page.getByRole("switch", { name: "Can create Squads: Grace Hopper" }).click()
+  await expect(page.getByRole("switch", { name: "Can create Squads: Grace Hopper", checked: true })).toBeVisible()
   expect(readDatabase((db) => db.select().from(users).where(eq(users.email, "grace@example.test")).get()?.canCreateSquads)).toBe(true)
 
   await signInAs(context, "e2e-admin-grace")
