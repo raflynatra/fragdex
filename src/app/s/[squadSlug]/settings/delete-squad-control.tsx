@@ -4,7 +4,7 @@ import { useState, useTransition, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import { deleteSquad } from "@/app/actions/squad-profile"
 import { Button } from "@/components/ui/button"
-import { destructiveConfirmClassName, destructiveTriggerClassName } from "./destructive-style"
+import { destructiveConfirmClassName, destructiveTriggerClassName } from "@/components/atoms/destructive-style"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 
