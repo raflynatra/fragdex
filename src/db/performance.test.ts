@@ -10,6 +10,8 @@ import { getFirstDeaths } from "./compare-stats";
 import { fillMatchPlayerFacts } from "@/worker/normalize/match-player-facts";
 import { migrateDatabase, openDatabase } from "./connection";
 import { getDirectory } from "./directory";
+import { getSyncHealth, listAdminSquads, listFailedJobs } from "./admin-health";
+import { findNeedsAttention } from "@/lib/admin-attention";
 import { getActSeasonIds } from "./match-filter";
 import { getPlayedModes } from "./modes";
 import { getProfileHeroData } from "./profile";
@@ -215,4 +217,24 @@ describe("NFR-4: stats queries, scoped to a Squad, stay under 1 s with ~10 playe
       });
     });
   }
+}, 120_000);
+
+describe("NFR-4: the Admin queries stay under 1 s with a year of sync history", () => {
+  it("admin page", () => {
+    const { sqlite, db } = openDatabase(":memory:");
+    migrateDatabase(db);
+    const insertJob = sqlite.prepare("insert into sync_jobs (kind, squad_id, key_squad_id, status, error, created_at, finished_at) values ('sync', ?, ?, ?, ?, ?, ?)");
+    sqlite.transaction(() => {
+      for (let jobIndex = 0; jobIndex < 50_000; jobIndex++) {
+        const status = jobIndex % 20 === 0 ? "failed" : "done";
+        insertJob.run(null, null, status, status === "failed" ? "boom" : null, NOW - jobIndex * 60_000, NOW - jobIndex * 60_000 + 1000);
+      }
+    })();
+    const elapsedMs = timeInMilliseconds("admin", () => {
+      const adminSquads = listAdminSquads(db);
+      getSyncHealth(db, NOW);
+      findNeedsAttention(adminSquads.map((adminSquad) => ({ id: adminSquad.id, name: adminSquad.name, keyStatus: adminSquad.key?.status ?? null })), listFailedJobs(db, NOW));
+    });
+    expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);
+  });
 }, 120_000);

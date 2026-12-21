@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm"
 import type { Page } from "@playwright/test"
-import { users } from "@/db/schema"
+import { squadApiKeys, squads, syncJobs, users } from "@/db/schema"
 import { E2E_AUTH_ENV } from "./auth-env"
 import { seedSignedInUser } from "./auth-session"
 import { expect, signedInCookie, test } from "./fixtures"
@@ -11,7 +11,12 @@ const canCreate = () => readDatabase((db) => db.select().from(users).where(eq(us
 
 // Other specs seed the Operator themselves, so these Users are removed before and after each test.
 const removeSeededUsers = () => readDatabase((db) => db.delete(users).where(inArray(users.email, [graceEmail, E2E_AUTH_ENV.OPERATOR_EMAIL])).run())
-test.afterEach(removeSeededUsers)
+const attentionSquadName = "E2E Attention Squad"
+const removeAttentionData = () => readDatabase((db) => {
+  db.delete(syncJobs).where(eq(syncJobs.error, "e2e boom")).run()
+  db.delete(squads).where(eq(squads.name, attentionSquadName)).run() // the key row goes with it (cascade)
+})
+test.afterEach(() => { removeAttentionData(); removeSeededUsers() }) // the Squad first: it is owned by a seeded User
 
 test.beforeEach(async ({ context }) => {
   removeSeededUsers()
@@ -26,13 +31,43 @@ test.beforeEach(async ({ context }) => {
 test("Admin shows Users, Squads and Sync health tabs with counts", async ({ page }) => {
   await page.goto("/admin")
   await expect(page.getByRole("heading", { name: "Admin", level: 1 })).toBeVisible()
-  for (const label of ["Users", "Squads", "Sync health"]) await expect(page.getByRole("tab", { name: new RegExp(`^${label} \\d+$`) })).toBeVisible()
+  for (const label of ["Users", "Squads", "Sync health"]) await expect(page.getByRole("tab", { name: new RegExp(`^${label} \\d+( needs attention)?$`) })).toBeVisible()
   await expect(page.getByRole("tab", { name: /^Users/ })).toHaveAttribute("aria-selected", "true")
   const usersTable = page.getByRole("table", { name: "Users" })
   await expect(usersTable.getByText(graceEmail)).toBeVisible()
   await page.getByRole("tab", { name: /^Squads/ }).click()
   await expect(page.getByRole("tab", { name: /^Squads/ })).toHaveAttribute("aria-selected", "true")
   await expect(usersTable).toHaveCount(0)
+})
+
+function seedAttention() {
+  readDatabase((db) => {
+    const { id } = db.insert(squads).values({ name: attentionSquadName, slug: "e2e-attention", ownerUserId: db.select({ id: users.id }).from(users).where(eq(users.email, graceEmail)).get()!.id, createdAt: Date.now() }).returning({ id: squads.id }).get()
+    db.insert(squadApiKeys).values({ squadId: id, ciphertext: "x", iv: "x", authTag: "x", last4: "wxyz", status: "invalid", lastError: "Key rejected by HenrikDev" }).run()
+    db.insert(syncJobs).values({ kind: "sync", status: "failed", error: "e2e boom", createdAt: Date.now(), finishedAt: Date.now() }).run()
+  })
+}
+
+test("Needs attention banner, tab dots, Squads and Sync health content", async ({ page }) => {
+  seedAttention()
+  await page.goto("/admin")
+  const banner = page.getByRole("region", { name: "Needs attention" })
+  await expect(banner).toContainText(attentionSquadName)
+  await expect(banner).toContainText("API Key invalid")
+  await expect(banner).toContainText("no Squad")
+  await expect(page.getByRole("tab", { name: /^Users/ }).getByTestId("tab-attention-dot")).toHaveCount(0)
+  await expect(page.getByRole("tab", { name: /^Squads/ }).getByTestId("tab-attention-dot")).toHaveCount(1)
+  await expect(page.getByRole("tab", { name: /^Sync health/ }).getByTestId("tab-attention-dot")).toHaveCount(1)
+  await page.getByRole("tab", { name: /^Squads/ }).click()
+  const squadsTable = page.getByRole("table", { name: "Squads" })
+  const attentionRow = squadsTable.getByRole("row", { name: new RegExp(attentionSquadName) })
+  await expect(attentionRow).toContainText("Grace Admin")
+  await expect(attentionRow).toContainText("invalid")
+  await expect(attentionRow).toContainText("wxyz")
+  await page.getByRole("tab", { name: /^Sync health/ }).click()
+  await expect(page.getByText("Last successful sync:")).toBeVisible()
+  await expect(page.getByRole("table", { name: "Recent jobs" }).getByText("e2e boom")).toBeVisible()
+  await expect(page.getByRole("table", { name: "Recent jobs" }).getByText("All Squads").first()).toBeVisible()
 })
 
 const creatorSwitch = (page: Page) => page.getByRole("switch", { name: "Can create Squads: Grace Admin" })
