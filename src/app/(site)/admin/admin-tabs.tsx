@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react"
 import { cn } from "cn"
 
-export type AdminTab = { key: string; label: string; count: number; content: ReactNode }
+export type AdminTab = { key: string; label: string; count: number; isFlagged?: boolean; content: ReactNode }
 
 /** Tabs with a count each; the panels are server-rendered and passed in, this only picks which one shows. Arrow, Home and End keys move between tabs. */
 export function AdminTabs({ tabs }: { tabs: AdminTab[] }) {
@@ -38,6 +38,7 @@ export function AdminTabs({ tabs }: { tabs: AdminTab[] }) {
           >
             {tab.label}
             <span className="text-xs font-normal text-muted-foreground">{tab.count}</span>
+            {tab.isFlagged && <><span aria-hidden data-testid="tab-attention-dot" className="size-2 rounded-full bg-destructive" /><span className="sr-only">needs attention</span></>}
           </button>
         ))}
       </div>
