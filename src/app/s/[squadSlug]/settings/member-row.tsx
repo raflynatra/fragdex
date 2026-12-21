@@ -42,13 +42,13 @@ export function MemberRow({ squadSlug, member, joinedLabel, isYou }: { squadSlug
       <RolePill role={member.role === "owner" ? "owner" : "member"} />
       {member.role === "member" && (
         confirming ? (
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <span className="text-sm">{confirming === "remove" ? `Remove ${member.name}?` : `Make ${member.name} the Owner? You become a Member.`}</span>
             <Button type="button" variant={confirming === "remove" ? "outline" : "default"} size="sm" className={confirming === "remove" ? destructiveConfirmClassName : undefined} disabled={isPending} onClick={() => run(confirming === "remove" ? removeSquadMember : transferSquadOwnership)}>Confirm</Button>
             <Button type="button" variant="ghost" size="sm" disabled={isPending} onClick={() => setConfirming(null)}>Cancel</Button>
           </div>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <Button type="button" variant="outline" size="sm" onClick={() => setConfirming("transfer")}>Make Owner</Button>
             <Button type="button" variant="outline" size="sm" className={destructiveTriggerClassName} onClick={() => setConfirming("remove")}>Remove</Button>
           </div>

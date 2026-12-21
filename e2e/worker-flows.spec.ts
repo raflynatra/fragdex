@@ -203,7 +203,7 @@ test.describe("Tracked Player editor UI", () => {
     await page.getByRole("button", { name: "Account menu" }).click()
     await page.getByRole("link", { name: "Settings" }).click()
     await expect(page).toHaveURL(/\/s\/squad\/settings/)
-    await expect(page.getByRole("heading", { name: "Players", exact: true })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Tracked players" })).toBeVisible()
     await hydrated(page)
   }
 

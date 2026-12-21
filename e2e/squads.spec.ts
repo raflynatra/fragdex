@@ -169,6 +169,12 @@ test("deleting a Squad needs its exact name, lands on / and the Squad is gone", 
     await expect(page.getByLabel("Squad name to confirm")).toBeVisible({ timeout: 1000 })
   }).toPass()
   const confirmButton = page.getByRole("button", { name: "Delete this Squad" })
+  // Story 65: the trigger is red-bordered and the confirm filled red (the outline variant's dark: classes must not win).
+  // Computed colors come back as rgb() or, for alpha mixes, oklab(L a b / alpha); red means a high red channel, or a clearly positive "a" axis.
+  const isRed = (color: string) => { const [first, second, third] = color.match(/-?[\d.]+/g)!.map(Number); return color.startsWith("oklab") ? second > 0.1 : first > 150 && second < 140 && third < 140 }
+  const trigger = dangerZone.getByRole("button", { name: "Delete Squad" })
+  expect(isRed(await trigger.evaluate((element) => getComputedStyle(element).borderTopColor))).toBe(true)
+  expect(isRed(await confirmButton.evaluate((element) => getComputedStyle(element).backgroundColor))).toBe(true)
   await page.getByLabel("Squad name to confirm").fill("delete me")
   await expect(confirmButton).toBeDisabled()
   await page.getByLabel("Squad name to confirm").fill("Delete Me")
@@ -271,7 +277,7 @@ test("a Member leaves a Squad and it disappears from the list and the switcher; 
 test("Settings has four tabs, each opens its section, and no tab overflows the page at 390, 768 and 1440 px", async ({ page, context }) => {
   seedOwnedSquad("e2e-tabs-owner", "Tabs Squad", "e2e-tabs-squad")
   await signInAs(context, "e2e-tabs-owner")
-  const sectionByTab = { "Tracked Players": "Players", Members: "Members & Invite", "API Key": "API Key", Squad: "Squad profile" }
+  const sectionByTab = { "Tracked Players": "Tracked players", Members: "Members & Invite", "API Key": "API Key", Squad: "Squad profile" }
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     for (const [tabName, headingName] of Object.entries(sectionByTab)) {

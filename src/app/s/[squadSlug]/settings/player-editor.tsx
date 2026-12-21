@@ -95,13 +95,13 @@ export function PlayerEditor({ rows, rowAgents, nowMs, squadSlug, carriedQuery, 
           {actionError && <p role="alert" className="mb-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{actionError}</p>}
           {visibleRows.length === 0 ? (
             <>
-              <SectionHeading as="h3" id="list-heading" className="mb-3">Tracked players</SectionHeading>
+              <SectionHeading as="h2" id="list-heading" className="mb-3">Tracked players</SectionHeading>
               <EmptyBox message="No Tracked Player yet" hint="Add a Riot ID on the left." />
             </>
           ) : (
             <div className="overflow-hidden rounded-lg border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                <SectionHeading as="h3" id="list-heading">Tracked players</SectionHeading>
+                <SectionHeading as="h2" id="list-heading">Tracked players</SectionHeading>
                 <span className="font-mono text-xs text-muted-foreground">{trackedRows.length}</span>
               </div>
               <ul className="divide-y divide-border">

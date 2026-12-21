@@ -1,3 +1,3 @@
 /** One destructive style for Settings (Remove, Delete Squad): a bordered red trigger; filled red only on the confirm button inside the popover. Use with `variant="outline"`. */
-export const destructiveTriggerClassName = "border-destructive/60 text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
-export const destructiveConfirmClassName = "border-destructive bg-destructive text-background hover:bg-destructive/90 hover:text-background"
+export const destructiveTriggerClassName = "border-destructive/60 text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive aria-expanded:border-destructive aria-expanded:bg-destructive/10 aria-expanded:text-destructive dark:border-destructive/60 dark:bg-transparent dark:hover:border-destructive dark:hover:bg-destructive/10 dark:aria-expanded:bg-destructive/10"
+export const destructiveConfirmClassName = "border-destructive bg-destructive text-background hover:bg-destructive/90 hover:text-background dark:border-destructive dark:bg-destructive dark:hover:bg-destructive/90"

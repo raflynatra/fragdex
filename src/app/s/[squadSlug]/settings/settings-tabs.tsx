@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { cn } from "cn"
 import { ScrollCue } from "@/components/atoms/scroll-cue"
+import { ScrollActiveTabIntoView } from "./scroll-active-tab"
 
 export const SETTINGS_TABS = [
   { key: "players", label: "Tracked Players" },
@@ -17,6 +18,7 @@ export function SettingsTabs({ baseHref, carriedQuery, activeTab }: { baseHref: 
   return (
     <ScrollCue className="overflow-y-hidden md:mask-none md:pr-0">
       <nav aria-label="Settings sections" className="flex gap-1 border-b border-border">
+        <ScrollActiveTabIntoView />
         {SETTINGS_TABS.map((tab) => (
           <Link
             key={tab.key}
