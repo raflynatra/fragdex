@@ -1,17 +1,21 @@
-import { count } from "drizzle-orm"
+import { getSyncHealth, listAdminSquads, listFailedJobs } from "@/db/admin-health"
 import { Suspense } from "react"
 import { notFound } from "next/navigation"
 import { SectionHeading } from "@/components/atoms/section-heading"
 import { RolePill, StatusPill } from "@/components/atoms/pills"
 import { DataTable, type Column } from "@/components/data-table/data-table"
-import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
+import { LoadingBox } from "@/components/layout/state-box"
 import { openDatabase } from "@/db/connection"
-import { squads, syncJobs } from "@/db/schema"
 import { isOperator, listUsersWithSquads, type AdminUser } from "@/db/squads"
+import { currentTimeMs } from "@/lib/directory"
+import { findNeedsAttention } from "@/lib/admin-attention"
 import { readAuthEnv } from "@/lib/auth-env"
 import { requireUser } from "@/lib/session"
 import { AdminTabs } from "./admin-tabs"
 import { CreatorToggle } from "./creator-toggle"
+import { NeedsAttentionBanner } from "./needs-attention-banner"
+import { SquadsTable } from "./squads-table"
+import { SyncHealthPanel } from "./sync-health"
 
 function UsersTable({ adminUsers, operatorEmail }: { adminUsers: AdminUser[]; operatorEmail: string }) {
   const columns: Column<AdminUser>[] = [
@@ -51,16 +55,22 @@ async function AdminContent() {
   if (!isOperator(currentUser, operatorEmail)) notFound()
   const { sqlite, db } = openDatabase()
   const adminUsers = listUsersWithSquads(db)
-  const squadCount = db.select({ total: count() }).from(squads).get()!.total
-  const jobCount = db.select({ total: count() }).from(syncJobs).get()!.total
+  const nowMs = currentTimeMs()
+  const adminSquads = listAdminSquads(db)
+  const health = getSyncHealth(db, nowMs)
+  const attention = findNeedsAttention(adminSquads.map((adminSquad) => ({ id: adminSquad.id, name: adminSquad.name, keyStatus: adminSquad.key?.status ?? null })), listFailedJobs(db, nowMs))
   sqlite.close()
+  const flaggedSquads = adminSquads.filter((adminSquad) => attention.reasonsBySquadId.has(adminSquad.id))
   return (
-    <AdminTabs tabs={[
-      { key: "users", label: "Users", count: adminUsers.length, content: <UsersTable adminUsers={adminUsers} operatorEmail={operatorEmail} /> },
-      // #217 fills these two.
-      { key: "squads", label: "Squads", count: squadCount, content: <EmptyBox message="Squads are listed here soon." /> },
-      { key: "health", label: "Sync health", count: jobCount, content: <EmptyBox message="Sync health is shown here soon." /> },
-    ]} />
+    <>
+      <NeedsAttentionBanner flaggedSquads={flaggedSquads} reasonsBySquadId={attention.reasonsBySquadId} unattributedFailureCount={attention.unattributedFailureCount} />
+      <AdminTabs tabs={[
+        { key: "users", label: "Users", count: adminUsers.length, content: <UsersTable adminUsers={adminUsers} operatorEmail={operatorEmail} /> },
+        { key: "squads", label: "Squads", count: adminSquads.length, isFlagged: attention.isSquadsTabFlagged, content: <SquadsTable adminSquads={adminSquads} reasonsBySquadId={attention.reasonsBySquadId} /> },
+        // The count is the failed jobs of the last 24 h: bounded, and it matches the red figure inside the tab.
+        { key: "health", label: "Sync health", count: health.failedCount, isFlagged: attention.isHealthTabFlagged, content: <SyncHealthPanel health={health} unattributedFailureCount={attention.unattributedFailureCount} nowMs={nowMs} /> },
+      ]} />
+    </>
   )
 }
 
