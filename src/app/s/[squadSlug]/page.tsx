@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import { cookies } from "next/headers"
 import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
 import { RosterTable } from "./roster-table"
@@ -6,12 +7,13 @@ import { Highlights } from "./highlights"
 import { RecentMatches } from "./recent-matches"
 import { getActLabel, getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
-import { getLinkedPlayer } from "@/db/squads"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
+import { linkBannerCookieName } from "@/lib/link-banner"
 import { currentTimeMs, homeEmptyKind } from "@/lib/directory"
-import { getSquadDirectory, getSquadMainAgentIds } from "./squad-reads"
+import { getSquadDirectory, getSquadMainAgentIds, getViewerLinkedPuuid } from "./squad-reads"
+import { LinkBanner } from "./link-banner"
 import { SectionHeading } from "@/components/atoms/section-heading"
 
 /** Linked Player card: full portrait (content `imageUrl`); other cards: bust portrait (`extra.bustPortrait`), else the small icon. */
@@ -27,11 +29,13 @@ function RosterSkeleton() {
   return <LoadingBox className="h-96" />
 }
 
-/** Page title: the Squad's name, with its player count, Mode, Act and how many played today. */
+/** Page title: the Squad's name, with its player count, Mode, Act and how many played today; under it, the not-linked banner. */
 async function HomeTitle({ params, searchParams }: { params: Promise<{ squadSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { act: rawAct, mode: rawMode } = await searchParams
   const { squadSlug } = await params
-  const { squadId, name } = await requireSquadAccess(squadSlug)
+  const { squadId, name, user, role } = await requireSquadAccess(squadSlug)
+  const isBannerDismissed = (await cookies()).has(linkBannerCookieName(squadId, user.id))
+  const linkedPuuid = getViewerLinkedPuuid(squadId, user.id)
   const { sqlite, db } = openDatabase()
   const playedModes = getPlayedModes(db)
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
@@ -42,13 +46,19 @@ async function HomeTitle({ params, searchParams }: { params: Promise<{ squadSlug
   const actLabel = seasonId === "all" || seasonId === null ? "All-time" : (getActLabel(db, seasonId) ?? "this Act")
   sqlite.close()
   const playedTodayCount = entries.filter((entry) => entry.today).length
+  const isBannerShown = linkedPuuid === null && entries.length > 0 && !isBannerDismissed // no players: Home's empty state speaks
+  const carriedParams = new URLSearchParams()
+  if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
+  if (typeof rawAct === "string") carriedParams.set("act", rawAct)
   return (
     <div className="mb-5">
-      <SectionHeading as="h1">{name}</SectionHeading>
+      {/* Dismissing the banner moves focus here for screen readers; a title is not a control, so no focus box. */}
+      <SectionHeading as="h1" className="outline-none">{name}</SectionHeading>
       <p className="mt-1 text-sm text-muted-foreground">
         {entries.length} Tracked {entries.length === 1 ? "Player" : "Players"} · {modeLabel} · {actLabel}
         {playedTodayCount > 0 && <> · <span className="text-primary">{playedTodayCount} played today</span></>}
       </p>
+      {isBannerShown && <LinkBanner squadSlug={squadSlug} settingsHref={role === "owner" ? carryParams(`/s/${squadSlug}/settings?tab=members`, carriedParams) : null} />}
     </div>
   )
 }
@@ -59,7 +69,7 @@ async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ 
   const { squadId, user, role } = await requireSquadAccess(squadSlug)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
-  const linkedPuuid = getLinkedPlayer(db, squadId, user.id)
+  const linkedPuuid = getViewerLinkedPuuid(squadId, user.id)
   const playedModes = getPlayedModes(db)
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
   const modeLabel = playedModes.find((mode) => mode.value === queueId)?.label ?? queueId

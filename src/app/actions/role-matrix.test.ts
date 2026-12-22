@@ -22,10 +22,12 @@ vi.mock("@/db/connection", async (importOriginal) => {
   return { ...original, openDatabase: (path?: string) => (path ? original.openDatabase(path) : { db: harness.database, sqlite: { close() {} } }) }
 })
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
+vi.mock("next/headers", () => ({ cookies: async () => ({ set: () => {} }) }))
 
 import * as account from "./account"
 import * as apiKeys from "./api-keys"
 import * as inviteActions from "./invites"
+import * as linkBanner from "./link-banner"
 import * as members from "./members"
 import * as playerActions from "./players"
 import * as squadProfile from "./squad-profile"
@@ -55,6 +57,7 @@ const MATRIX: { action: string; run: () => Promise<unknown>; allowed: Role[] }[]
   { action: "deleteAccount", run: () => account.deleteAccount(), allowed: ONLY.everyone },
   { action: "saveApiKey", run: () => apiKeys.saveApiKey(SQUAD, "HDEV-key"), allowed: ONLY.owner },
   { action: "removeApiKey", run: () => apiKeys.removeApiKey(SQUAD), allowed: ONLY.owner },
+  { action: "dismissLinkBanner", run: () => linkBanner.dismissLinkBanner(SQUAD), allowed: ONLY.members },
   { action: "regenerateInviteLink", run: () => members.regenerateInviteLink(SQUAD), allowed: ONLY.owner },
   { action: "setMemberLinkedPlayer", run: () => members.setMemberLinkedPlayer(SQUAD, "member", "p1"), allowed: ONLY.owner },
   { action: "removeSquadMember", run: () => members.removeSquadMember(SQUAD, "other"), allowed: ONLY.owner },
