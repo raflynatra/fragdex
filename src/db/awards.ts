@@ -5,7 +5,7 @@ import { getWinPercents } from "./directory"
 import { playerMatchFilter } from "./match-filter"
 import { getProfileOverviewStatsFor, getRoundImpactStatsFor } from "./profile-stats"
 import { matches, matchPlayers, mmrHistory } from "./schema"
-import { getTrackedPlayerCards } from "./stats"
+import { getTrackedPlayerCards, type TrackedPlayerCard } from "./stats"
 import { isUnderRankThreshold } from "@/lib/directory"
 
 type Db = ReturnType<typeof openDatabase>["db"]
@@ -38,6 +38,14 @@ export interface Awards {
 /** Fewer ranked players than this and the Awards table is an empty box. */
 export const MIN_RANKED_PLAYERS = 3
 
+type CardWithWinPercent = TrackedPlayerCard & { winPercent: number | null }
+
+function getCardsWithWinPercents(db: Db, trackedPuuids: string[], queueId: string, seasonId: string | "all" | null): CardWithWinPercent[] {
+  const cards = getTrackedPlayerCards(db, trackedPuuids, queueId, seasonId)
+  const winPercents = getWinPercents(db, cards.map((card) => card.puuid), queueId, seasonId)
+  return cards.map((card) => ({ ...card, winPercent: winPercents.get(card.puuid) ?? null }))
+}
+
 /** Top value and its holders (all ties), plus the next distinct value below. Null values do not compete. */
 export function rankAward(key: AwardKey, candidates: (AwardPlayer & { value: number | null })[]): Award {
   const competing = candidates.filter((candidate): candidate is AwardPlayer & { value: number } => candidate.value !== null)
@@ -57,11 +65,13 @@ export function rankAward(key: AwardKey, candidates: (AwardPlayer & { value: num
  * The nine Awards of active Tracked Players for `queueId` in `seasonId` (Excluded Matches never count).
  * Only players with 10+ counted Matches compete. Count Awards (Opener, Clutch Master, Climber) need a value above 0.
  * Climber sums tracked RR only (Matches with an `mmr_history` rrChange): "since tracking began" (C-7).
+ * Home passes its Directory entries and main agents (same Mode and Act) so they are not read twice.
  */
-export function getAwards(db: Db, trackedPuuids: string[], nowMs: number, queueId: string, seasonId: string | "all" | null): Awards {
-  const cards = getTrackedPlayerCards(db, trackedPuuids, queueId, seasonId)
-  const winPercents = getWinPercents(db, cards.map((card) => card.puuid), queueId, seasonId)
-  const entries = cards.map((card) => ({ ...card, winPercent: winPercents.get(card.puuid) ?? null }))
+export function getAwards(
+  db: Db, trackedPuuids: string[], nowMs: number, queueId: string, seasonId: string | "all" | null,
+  entries: CardWithWinPercent[] = getCardsWithWinPercents(db, trackedPuuids, queueId, seasonId),
+  sharedMainAgentIds?: Map<string, string>,
+): Awards {
   const ranked = entries.filter((entry) => !isUnderRankThreshold(entry.matchCount))
   const unranked = entries.filter((entry) => isUnderRankThreshold(entry.matchCount)).map(({ puuid, riotId, matchCount }) => ({ puuid, riotId, matchCount }))
   if (ranked.length < MIN_RANKED_PLAYERS) return { awards: [], rankedCount: ranked.length, unranked }
@@ -76,7 +86,7 @@ export function getAwards(db: Db, trackedPuuids: string[], nowMs: number, queueI
     .all()
     .map((row) => [row.puuid, row.rr]))
 
-  const mainAgentIds = getMainAgentIds(db, seasonId, queueId, cards.map((card) => card.puuid))
+  const mainAgentIds = sharedMainAgentIds ?? getMainAgentIds(db, seasonId, queueId, entries.map((entry) => entry.puuid))
   const rankedPuuids = ranked.map((entry) => entry.puuid)
   const overviews = getProfileOverviewStatsFor(db, rankedPuuids, queueId, seasonId)
   const impacts = getRoundImpactStatsFor(db, rankedPuuids, queueId, seasonId)

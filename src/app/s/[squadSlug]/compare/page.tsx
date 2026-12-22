@@ -48,7 +48,7 @@ export default async function ComparePage(props: PageProps<"/s/[squadSlug]/compa
   const actSeasonIds = getActSeasonIds(db, queueId)
   const seasonId = resolveAct(rawAct, actSeasonIds)
   const directory = getDirectory(db, trackedPuuids, currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null)
-  const mainAgentIds = getMainAgentIds(db, seasonId, queueId)
+  const mainAgentIds = getMainAgentIds(db, seasonId, queueId, trackedPuuids)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 
   const agentsMapsByPuuid = new Map((puuids.length < MIN_COMPARE_PLAYERS ? [] : getCompareAgentsMaps(db, puuids, queueId, seasonId)).map((entry) => [entry.puuid, entry]))

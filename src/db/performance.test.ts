@@ -187,14 +187,14 @@ describe("NFR-4: stats queries, scoped to a Squad, stay under 1 s with ~10 playe
       };
       it("home page", () => {
         timePage("home", () => {
-          // HomeTitle and TrackedPlayerCards share one directory read (React cache), counted under the cards
+          // HomeTitle, Highlights and TrackedPlayerCards share one directory read, the last two one main agents read (React cache)
           resolveFilter();
           // Highlights
-          resolveFilter();
-          getAwards(db, trackedPuuids(), NOW, queueId, seasonId);
+          const directory = getDirectory(db, trackedPuuids(), NOW, queueId, seasonId, resolveFilter());
+          const mainAgentIds = getMainAgentIds(db, seasonId, queueId, trackedPuuids());
+          getAwards(db, trackedPuuids(), NOW, queueId, seasonId, directory, mainAgentIds);
           // TrackedPlayerCards
-          getDirectory(db, trackedPuuids(), NOW, queueId, seasonId, resolveFilter());
-          getMainAgentIds(db, seasonId, queueId);
+          resolveFilter();
           // RecentMatches
           resolveFilter();
           getRecentMatches(db, trackedPuuids(), queueId, seasonId);
@@ -211,11 +211,11 @@ describe("NFR-4: stats queries, scoped to a Squad, stay under 1 s with ~10 playe
         timePage(`profile ${tab}`, () => {
           const squadPuuids = trackedPuuids();
           const newestSeasonId = resolveFilter();
-          getDirectory(db, squadPuuids, NOW, queueId, seasonId, newestSeasonId);
+          const directory = getDirectory(db, squadPuuids, NOW, queueId, seasonId, newestSeasonId);
           getProfileHeroData(db, squadPuuids, puuids[0], queueId, seasonId);
           if (tab === "overview") {
             getProfileOverviewStats(db, puuids[0], queueId, seasonId);
-            getProfileStandings(db, squadPuuids, NOW, puuids[0], queueId, seasonId);
+            getProfileStandings(db, squadPuuids, NOW, puuids[0], queueId, seasonId, directory);
             getRoundImpactStats(db, puuids[0], queueId, seasonId);
           }
           getActProgressMatches(db, puuids[0], queueId, seasonId);
@@ -227,8 +227,7 @@ describe("NFR-4: stats queries, scoped to a Squad, stay under 1 s with ~10 playe
             getProfileMatches(db, squadPuuids, puuids[0], queueId, seasonId, tab === "matches" ? undefined : 5, selectedMapId);
           if (tab === "weapons") getProfileWeapons(db, puuids[0], queueId, seasonId);
           getProfileTeammates(db, squadPuuids, puuids[0], queueId, seasonId);
-          getMainAgentIds(db, seasonId, queueId); // the page calls it twice
-          getMainAgentIds(db, seasonId, queueId);
+          getMainAgentIds(db, seasonId, queueId, squadPuuids);
         });
       });
       it("compare page (most players it takes)", () => {
@@ -236,7 +235,7 @@ describe("NFR-4: stats queries, scoped to a Squad, stay under 1 s with ~10 playe
           const squadPuuids = trackedPuuids();
           const comparedPuuids = limitPlayers(puuids);
           getDirectory(db, squadPuuids, NOW, queueId, seasonId, resolveFilter());
-          getMainAgentIds(db, seasonId, queueId);
+          getMainAgentIds(db, seasonId, queueId, squadPuuids);
           getCompareAgentsMaps(db, comparedPuuids, queueId, seasonId);
           for (const puuid of comparedPuuids) {
             getProfileOverviewStats(db, puuid, queueId, seasonId);
