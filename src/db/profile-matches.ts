@@ -50,6 +50,8 @@ export function getProfileMatches(db: ReturnType<typeof openDatabase>["db"], tra
         .innerJoin(players, and(eq(players.puuid, matchPlayers.puuid), inArray(players.puuid, trackedPuuids)))
         .where(and(inArray(matchPlayers.matchId, rows.map((row) => row.matchId)), ne(matchPlayers.puuid, puuid), isNotNull(matchPlayers.partyId))).all()
     : []
+  // Grouped once: filtering every Party row for every Match is quadratic in the Match count.
+  const partyRowsByMatch = Map.groupBy(partyRows, (partyRow) => partyRow.matchId)
   return rows.map((row) => ({
     matchId: row.matchId, mapId: row.mapId, agentId: row.agentId, startedAt: row.startedAt,
     result: resultOf(row.won, row.roundsWon, row.roundsLost), roundsWon: row.roundsWon, roundsLost: row.roundsLost,
@@ -58,6 +60,6 @@ export function getProfileMatches(db: ReturnType<typeof openDatabase>["db"], tra
     adr: row.roundsPlayed > 0 ? row.damageDealt / row.roundsPlayed : null,
     hsPercent: row.headshots + row.bodyshots + row.legshots > 0 ? (row.headshots * 100) / (row.headshots + row.bodyshots + row.legshots) : null,
     isMvp: row.mvpPuuid === puuid,
-    partyTeammates: row.partyId ? partyRows.filter((partyRow) => partyRow.matchId === row.matchId && partyRow.partyId === row.partyId).map((partyRow) => ({ puuid: partyRow.puuid, agentId: partyRow.agentId })) : [],
+    partyTeammates: row.partyId ? (partyRowsByMatch.get(row.matchId) ?? []).filter((partyRow) => partyRow.partyId === row.partyId).map((partyRow) => ({ puuid: partyRow.puuid, agentId: partyRow.agentId })) : [],
   }))
 }

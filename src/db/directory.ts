@@ -21,6 +21,8 @@ export interface DirectoryEntry extends TrackedPlayerCard {
 }
 
 const LAST_PIPS = 10
+// Wider than any calendar day, so every Match isToday can accept is inside it.
+const TODAY_LOOKBACK_MS = 2 * 24 * 60 * 60 * 1000
 
 /** Win% of each Tracked Player in `puuids` as the Directory computes it (draws excluded), without loading every Match (Awards and Squad Standing rank on it). */
 export function getWinPercents(db: ReturnType<typeof openDatabase>["db"], puuids: string[], queueId: string, seasonId: string | "all" | null): Map<string, number | null> {
@@ -57,12 +59,12 @@ export function getDirectory(
       won: matchTeams.won,
       roundsWon: matchTeams.roundsWon,
       roundsLost: matchTeams.roundsLost,
-      rrChange: mmrHistory.rrChange,
+      // Only today's result reads RR, so only recent rows look it up: joining mmr_history for every Match is costly.
+      rrChange: sql<number | null>`case when ${matches.startedAt} >= ${nowMs - TODAY_LOOKBACK_MS} then (select ${mmrHistory.rrChange} from ${mmrHistory} where ${mmrHistory.puuid} = ${matchPlayers.puuid} and ${mmrHistory.matchId} = ${matchPlayers.matchId}) end`,
     })
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
     .innerJoin(matchTeams, and(eq(matchTeams.matchId, matchPlayers.matchId), eq(matchTeams.teamId, matchPlayers.teamId)))
-    .leftJoin(mmrHistory, and(eq(mmrHistory.matchId, matchPlayers.matchId), eq(mmrHistory.puuid, matchPlayers.puuid)))
     .where(and(inArray(matchPlayers.puuid, puuids), playerMatchFilter(queueId, seasonId)))
     .orderBy(desc(matches.startedAt))
     .all()
