@@ -14,7 +14,10 @@ export function AcceptInvite({ token }: { token: string }) {
   const [hasFailed, setHasFailed] = useState(false)
   const hasStartedRef = useRef(false)
 
+  const buttonRef = useRef<HTMLButtonElement>(null)
+
   const accept = useCallback(() => {
+    hasStartedRef.current = true
     setHasFailed(false)
     startTransition(async () => {
       const formData = new FormData()
@@ -32,7 +35,6 @@ export function AcceptInvite({ token }: { token: string }) {
     function acceptWhenSeen() {
       const isPrerendering = (document as Document & { prerendering?: boolean }).prerendering
       if (hasStartedRef.current || isPrerendering || document.visibilityState !== "visible") return
-      hasStartedRef.current = true
       accept()
     }
     acceptWhenSeen()
@@ -44,10 +46,22 @@ export function AcceptInvite({ token }: { token: string }) {
     }
   }, [accept])
 
+  // Unmounting after a try means the page changed in place (the link was not usable): focus the new heading so it is announced.
+  useEffect(() => () => {
+    if (!hasStartedRef.current) return
+    requestAnimationFrame(() => {
+      if (buttonRef.current?.isConnected || !window.location.pathname.startsWith("/invite/")) return // still here, or off to Home
+      const heading = document.querySelector("h1")
+      if (!heading) return
+      heading.tabIndex = -1
+      heading.focus()
+    })
+  }, [])
+
   return (
     <div className="flex flex-col gap-3">
       {hasFailed && <p role="alert" className="text-center text-sm text-destructive">Something went wrong. Try again.</p>}
-      <Button type="button" className="h-11 w-full text-base" disabled={isPending} onClick={accept}>{isPending ? "Joining…" : "Join Squad"}</Button>
+      <Button ref={buttonRef} type="button" className="h-11 w-full text-base" disabled={isPending} onClick={accept}>{isPending ? "Joining…" : "Join Squad"}</Button>
     </div>
   )
 }

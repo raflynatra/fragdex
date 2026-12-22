@@ -119,6 +119,12 @@ test("a personal link: create, replace, copy and revoke; open signed out, join a
       await expect.poll(async () => (await target.boundingBox())!.height).toBeGreaterThanOrEqual(44) // buttons transition into the new height
     }
     await capture("settings-members")
+    for (const width of [1024, 1440]) { // the longest Riot ID is shown whole; the link field gives way
+      await page.setViewportSize({ width, height: 900 })
+      const shownName = page.getByRole("list", { name: "Unused personal links" }).getByText("WideInviteeName1", { exact: true })
+      expect(await shownName.evaluate((element) => element.scrollWidth <= element.clientWidth), `whole name at ${width}px`).toBe(true)
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
 
     const revokeButton = page.getByRole("button", { name: `Revoke link for ${riotId}` })
     await revokeButton.click()
@@ -206,6 +212,35 @@ test("a personal link: create, replace, copy and revoke; open signed out, join a
         db.update(squadMembers).set({ linkedPuuid: otherPuuid }).where(eq(squadMembers.userId, "user-e2e-signed-in-session")).run()
       })
     }
+
+    // The link is used by someone else while the page is open: the page changes in place and its new heading takes focus.
+    await signInAs("e2e-second")
+    const racingTab = await context.newPage()
+    await racingTab.addInitScript(() => Object.defineProperty(document, "visibilityState", { get: () => "hidden" })) // join by the button only
+    await racingTab.goto("/invite/e2e-linked-elsewhere-token")
+    const joinButton = racingTab.getByRole("button", { name: "Join Squad" })
+    await expect(joinButton).toBeVisible()
+    readDatabase((db) => db.delete(playerInvites).run())
+    const invalidHeading = racingTab.getByRole("heading", { name: "This invite is no longer valid" })
+    await expect(async () => { // a click before hydration does nothing
+      if (await joinButton.isVisible()) await joinButton.click({ timeout: 1000 })
+      await expect(invalidHeading).toBeFocused({ timeout: 2000 })
+    }).toPass()
+    await expect(racingTab.getByText("If you've already joined, you'll find the Squad under Go to your Squads.")).toBeVisible()
+    await racingTab.close()
+
+    // Revoking a link that was just used: no reload advice, and focus stays on the page even with nobody left to pick.
+    await signInAs(SIGNED_IN_TOKEN)
+    await page.goto("/s/squad/settings?tab=members")
+    await createLink()
+    await page.getByRole("button", { name: `Revoke link for ${riotId}` }).click()
+    readDatabase((db) => {
+      db.update(squadMembers).set({ linkedPuuid: puuid }).where(eq(squadMembers.userId, inviteeId)).run()
+      db.delete(playerInvites).run()
+    })
+    await page.getByRole("button", { name: "Confirm" }).click()
+    await expect(page.getByRole("alert").filter({ hasText: "That link is no longer there" })).toHaveText("That link is no longer there")
+    await expect(page.getByText("Every Tracked Player is already linked to someone.")).toBeFocused()
   } finally {
     readDatabase((db) => {
       db.delete(squadMembers).where(eq(squadMembers.userId, inviteeId)).run()

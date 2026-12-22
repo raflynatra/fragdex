@@ -48,7 +48,7 @@ async function Join({ params }: { params: PageProps<"/invite/[token]">["params"]
     )
   }
   return (
-    <PublicScreen withMap isDanger eyebrow="Invite Link" title="This invite is no longer valid" lead="It was used, revoked or never existed. Ask the Squad Owner for a new Invite Link.">
+    <PublicScreen withMap isDanger eyebrow="Invite Link" title="This invite is no longer valid" lead="It was used, revoked or never existed. Ask the Squad Owner for a new Invite Link. If you've already joined, you'll find the Squad under Go to your Squads.">
       <Link href="/" className={buttonVariants({ variant: "outline", className: "h-11 w-full text-base" })}>Go to your Squads</Link>
     </PublicScreen>
   )

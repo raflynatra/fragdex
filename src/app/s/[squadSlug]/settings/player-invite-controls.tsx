@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 import { cn } from "cn"
 import { createPlayerInviteLink, revokePlayerInviteLink } from "@/app/actions/members"
 import { destructiveConfirmClassName, destructiveTriggerClassName } from "@/components/atoms/destructive-style"
@@ -20,22 +20,29 @@ export function PlayerInviteControls({ squadSlug, players }: { squadSlug: string
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
   const selectRef = useRef<HTMLButtonElement>(null)
+  const noPlayersRef = useRef<HTMLParagraphElement>(null) // stands in for the select when nobody is left to pick
+  const shouldFocusPickerRef = useRef(false)
   const revokeButtonRefs = useRef(new Map<string, HTMLButtonElement>())
   const pickedPlayer = players.find((player) => player.puuid === pickedPuuid)
   const linkedPlayers = players.filter((player) => player.inviteUrl)
   const selectItems = players.map((player) => ({ value: player.puuid, label: player.riotId }))
 
-  function run(action: typeof createPlayerInviteLink, puuid: string, successMessage: string, onSuccess?: () => void) {
+  // After the refreshed list is on screen: a used link's row, or the whole select, may be gone by then.
+  useEffect(() => {
+    if (isPending || !shouldFocusPickerRef.current) return
+    shouldFocusPickerRef.current = false
+    ;(selectRef.current ?? noPlayersRef.current)?.focus()
+  }, [isPending])
+
+  function run(action: typeof createPlayerInviteLink, puuid: string, successMessage: string) {
     if (isPending) return
     setStatus("")
     setError("")
     startTransition(async () => {
       try {
         const result = await action(squadSlug, puuid)
-        if (result.ok) {
-          setStatus(successMessage)
-          onSuccess?.()
-        } else setError(result.error)
+        if (result.ok) setStatus(successMessage)
+        else setError(result.error)
       } catch {
         setError("Something went wrong. Try again.")
       }
@@ -65,7 +72,7 @@ export function PlayerInviteControls({ squadSlug, players }: { squadSlug: string
         <p className="text-sm text-muted-foreground">Joins one person and links them to their player, once. Send it privately, not to a group chat.</p>
       </div>
       {players.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Every Tracked Player is already linked to someone.</p>
+        <p ref={noPlayersRef} tabIndex={-1} className="text-sm text-muted-foreground">Every Tracked Player is already linked to someone.</p>
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row">
           <Select value={pickedPlayer?.puuid ?? null} onValueChange={setPickedPuuid} items={selectItems}>
@@ -93,12 +100,12 @@ export function PlayerInviteControls({ squadSlug, players }: { squadSlug: string
         <ul aria-label="Unused personal links" className="flex flex-col divide-y divide-border rounded-lg border border-border">
           {linkedPlayers.map((player) => (
             <li key={player.puuid} className="flex flex-col gap-2 px-4 py-3 lg:flex-row lg:items-center">
-              <RiotId riotId={player.riotId} className="lg:w-56 lg:shrink-0" />
+              <RiotId riotId={player.riotId} className="lg:min-w-56 lg:shrink-0" />
               <Input readOnly value={player.inviteUrl!} aria-label={`Personal link for ${player.riotId}`} className="min-w-0 font-mono max-md:h-11 lg:flex-1" onFocus={(event) => event.currentTarget.select()} />
               {confirmingPuuid === player.puuid ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm">Revoke this link?</span>
-                  <Button type="button" variant="outline" size="sm" className={cn("max-md:h-11", destructiveConfirmClassName)} aria-disabled={isPending} onClick={() => run(revokePlayerInviteLink, player.puuid, `Link for ${player.riotId} revoked`, () => selectRef.current?.focus())}>Confirm</Button>
+                  <Button type="button" variant="outline" size="sm" className={cn("max-md:h-11", destructiveConfirmClassName)} aria-disabled={isPending} onClick={() => { shouldFocusPickerRef.current = true; run(revokePlayerInviteLink, player.puuid, `Link for ${player.riotId} revoked`) }}>Confirm</Button>
                   <Button type="button" variant="ghost" size="sm" className="max-md:h-11" autoFocus onClick={() => cancelRevoke(player.puuid)}>Cancel</Button>
                 </div>
               ) : (
