@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
-import { squadMembers, squads, users } from "@/db/schema"
+import { players, squadMembers, squadPlayers, squads, users } from "@/db/schema"
 
 const harness = vi.hoisted(() => ({ userId: null as string | null, database: null as unknown }))
 vi.mock("@/lib/session", () => ({
@@ -17,7 +17,7 @@ vi.mock("@/db/connection", async (importOriginal) => {
 })
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
 
-import { regenerateInviteLink, removeSquadMember, transferSquadOwnership } from "./members"
+import { regenerateInviteLink, removeSquadMember, setMemberLinkedPlayer, transferSquadOwnership } from "./members"
 
 const NOW = Date.parse("2026-11-20T12:00:00Z")
 let db: ReturnType<typeof openDatabase>["db"]
@@ -38,6 +38,7 @@ const actions = {
   regenerateInviteLink: () => regenerateInviteLink("squad"),
   removeSquadMember: () => removeSquadMember("squad", "other"),
   transferSquadOwnership: () => transferSquadOwnership("squad", "other"),
+  setMemberLinkedPlayer: () => setMemberLinkedPlayer("squad", "other", "p1"),
 }
 const token = () => db.select().from(squads).get()!.inviteToken
 const memberCount = () => db.select().from(squadMembers).where(eq(squadMembers.squadId, 1)).all().length
@@ -72,5 +73,43 @@ describe("Owner-only member actions", () => {
     await expect(regenerateInviteLink("squad")).rejects.toThrow()
     harness.userId = "other"
     await expect(regenerateInviteLink("squad")).resolves.toEqual({ ok: true })
+  })
+})
+
+describe("setMemberLinkedPlayer", () => {
+  const linkOf = (userId: string) => db.select().from(squadMembers).all().find((row) => row.userId === userId)!.linkedPuuid
+
+  beforeEach(() => {
+    harness.userId = "owner"
+    for (const puuid of ["p1", "p2"]) db.insert(players).values({ puuid, riotId: `${puuid}#EU`, region: "eu" }).run()
+    db.insert(squadPlayers).values([{ squadId: 1, puuid: "p1", addedAt: NOW }, { squadId: 1, puuid: "p2", status: "removed", removedAt: NOW, addedAt: NOW }]).run()
+  })
+
+  it("lets the Owner set and clear anyone's link, their own included", async () => {
+    for (const userId of ["member", "owner"]) {
+      expect(await setMemberLinkedPlayer("squad", userId, "p1")).toEqual({ ok: true })
+      expect(linkOf(userId)).toBe("p1")
+      expect(await setMemberLinkedPlayer("squad", userId, null)).toEqual({ ok: true })
+      expect(linkOf(userId)).toBeNull()
+    }
+  })
+
+  it("rejects a taken player, a removed or unknown player and a person outside the Squad", async () => {
+    await setMemberLinkedPlayer("squad", "member", "p1")
+    for (const [userId, puuid] of [["other", "p1"], ["other", "p2"], ["other", "nobody"], ["outsider", null]] as const) {
+      expect(await setMemberLinkedPlayer("squad", userId, puuid)).toEqual({ ok: false, error: expect.any(String) })
+    }
+    expect([linkOf("member"), linkOf("other")]).toEqual(["p1", null])
+  })
+
+  it("keeps links with their people through an ownership transfer, and drops a removed Member's", async () => {
+    await setMemberLinkedPlayer("squad", "other", "p1")
+    await transferSquadOwnership("squad", "other")
+    expect(linkOf("other")).toBe("p1")
+    harness.userId = "other"
+    await transferSquadOwnership("squad", "member")
+    harness.userId = "member"
+    await removeSquadMember("squad", "other")
+    expect(await setMemberLinkedPlayer("squad", "owner", "p1")).toEqual({ ok: true })
   })
 })

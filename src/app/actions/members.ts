@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { setLinkedPlayer, type AccountResult } from "@/db/account"
 import { openDatabase } from "@/db/connection"
 import { regenerateInviteToken, removeMember, transferOwnership } from "@/db/invites"
 import { requireSquadAccessForAction } from "@/lib/squad-access"
@@ -16,6 +17,15 @@ async function asOwner<Result>(squadSlug: string, run: (db: ReturnType<typeof op
   } finally {
     sqlite.close()
   }
+}
+
+/** Set (or, with null, clear) the Linked Player of one person of the Squad. */
+export async function setMemberLinkedPlayer(squadSlug: string, userId: string, puuid: string | null): Promise<AccountResult> {
+  return asOwner(squadSlug, (db, { squadId }) => {
+    const result = setLinkedPlayer(db, squadId, userId, puuid)
+    revalidatePath("/", "layout") // Home, the header and Account all read the link
+    return result
+  })
 }
 
 /** Replaces the Invite Link token; the old link stops working. */
