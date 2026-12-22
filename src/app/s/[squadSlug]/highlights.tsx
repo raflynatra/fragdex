@@ -9,6 +9,7 @@ import { getPlayedModes } from "@/db/modes"
 import { carryParams, resolveAct, squadHref, resolveMode } from "@/lib/act-filter"
 import { currentTimeMs } from "@/lib/directory"
 import { ScrollCue } from "@/components/atoms/scroll-cue"
+import { getSquadDirectory, getSquadMainAgentIds } from "./squad-reads"
 
 const HIGHLIGHT_KEYS: AwardKey[] = ["topFragger", "climber", "winner"]
 
@@ -21,8 +22,10 @@ export async function Highlights({ params, searchParams }: { params: Promise<{ s
   const { sqlite, db } = openDatabase()
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const queueId = resolveMode(rawMode, getPlayedModes(db).map((mode) => mode.value))
-  const seasonId = resolveAct(rawAct, getActSeasonIds(db, queueId))
-  const { awards } = getAwards(db, trackedPuuids, nowMs, queueId, seasonId)
+  const actSeasonIds = getActSeasonIds(db, queueId)
+  const seasonId = resolveAct(rawAct, actSeasonIds)
+  const entries = getSquadDirectory(squadId, queueId, seasonId, actSeasonIds[0] ?? null)
+  const { awards } = getAwards(db, trackedPuuids, nowMs, queueId, seasonId, entries, getSquadMainAgentIds(squadId, queueId, seasonId))
   sqlite.close()
   const highlights = awards.filter((award) => HIGHLIGHT_KEYS.includes(award.key) && award.holders.length > 0)
   if (highlights.length === 0) return null

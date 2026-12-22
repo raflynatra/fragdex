@@ -57,6 +57,12 @@ describe("getProfileHeroData", () => {
     addMatch("m1", "act-a", 100, "map1", "ag1", 15)
     addMatch("m2", "act-a", 200, "map2", "ag2", 12)
     addMatch("m3", "act-b", 300, "map3", "ag3", 20)
+    // A Tracked Player only ever on the other Team is not a Teammate.
+    db.insert(players).values({ puuid: "p4", riotId: "Foe#EUW", region: "eu" }).run()
+    db.insert(matchPlayers).values({
+      matchId: "m1", puuid: "p4", riotId: "p4", teamId: "Blue", score: 0, kills: 0, deaths: 0, assists: 0,
+      headshots: 0, bodyshots: 0, legshots: 0, damageDealt: 0, damageReceived: 0,
+    }).run()
     db.insert(kills).values([
       { matchId: "m1", roundNo: 1, timeMs: 1, killerPuuid: "p1", weaponId: "w1", weaponType: "Weapon" },
       { matchId: "m1", roundNo: 2, timeMs: 1, killerPuuid: "p1", weaponId: "w1", weaponType: "Weapon" },

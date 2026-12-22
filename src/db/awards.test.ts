@@ -2,6 +2,8 @@ import { getActiveTrackedPuuids } from "./tracked-players"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { getAwards, rankAward, type Award } from "./awards"
+import { getDirectory } from "./directory"
+import { getMainAgentIds } from "@/content/cache"
 import { migrateDatabase, openDatabase } from "./connection"
 import { matches, matchPlayers, matchTeams, mmrHistory, players } from "./schema"
 
@@ -91,6 +93,13 @@ describe("getAwards", () => {
     // No First Bloods or Clutches stored: count Awards have no holder.
     expect(byKey.opener.holders).toEqual([])
     expect(byKey.clutchMaster.holders).toEqual([])
+  })
+
+  it("is the same with Home's shared Directory entries and main agents", () => {
+    const db = seed()
+    const tracked = getActiveTrackedPuuids(db)
+    const shared = getAwards(db, tracked, NOW, "competitive", "act", getDirectory(db, tracked, NOW, "competitive", "act"), getMainAgentIds(db, "act", "competitive", tracked))
+    expect(shared).toEqual(getAwards(db, tracked, NOW, "competitive", "act"))
   })
 
   it("Climber sums tracked RR only: C has none and does not compete; Excluded RR is ignored", () => {
