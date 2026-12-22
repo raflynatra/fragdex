@@ -42,7 +42,7 @@ export function DeleteAccountControl({ ownedSquadNames }: { ownedSquadNames: str
         <li>You leave every Squad you are a Member of, and your Linked Players go.</li>
         <li>Squads you own must be transferred or deleted first.</li>
       </ul>
-      {isBlocked && <p id="delete-account-reason" className="rounded-md bg-destructive/10 px-3 py-2 text-sm">You own {ownedSquadNames.join(", ")}. Transfer ownership or delete {ownedSquadNames.length > 1 ? "them" : "it"} before deleting your account.</p>}
+      {isBlocked && <p id="delete-account-reason" className="rounded-md bg-destructive/10 px-3 py-2 text-sm wrap-anywhere">You own {ownedSquadNames.join(", ")}. Transfer ownership or delete {ownedSquadNames.length > 1 ? "them" : "it"} before deleting your account.</p>}
       <div className="flex flex-wrap items-center gap-2">
         {isBlocked ? (
           <Button size="sm" variant="outline" className="max-md:h-11" disabled aria-describedby="delete-account-reason">Delete account</Button>
