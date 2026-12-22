@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
-import { playerAliases, players, squadPlayers, squads, syncJobs } from "@/db/schema"
+import { playerAliases, players, squadMembers, squadPlayers, squads, syncJobs, users } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { getActiveTrackedPuuids } from "@/db/tracked-players"
 import { enqueuePurgesDue, REMOVAL_GRACE_MS } from "./purge"
@@ -180,6 +180,23 @@ describe("remove_player and undo (F03)", () => {
     expect(context.getAccount).toHaveBeenCalledWith("bob", "1")
     expect(player(context, "puuid-bob")).toMatchObject({ status: "active", backfillDoneAt: null })
     expect(squadRow(context, 1, "puuid-bob")).toMatchObject({ status: "active" })
+  })
+
+  it.each([
+    ["within the undo period keeps", REMOVAL_GRACE_MS - 1, "puuid-bob"],
+    ["after the undo period clears", REMOVAL_GRACE_MS, null],
+  ])("re-adding a player another Squad still tracks %s this Squad's link only", async (_label, elapsed, expectedLink) => {
+    const context = await pair()
+    queueAdd(context, "bob#1", 2, 2)
+    await runAll(context)
+    context.db.insert(users).values({ id: "ann", name: "ann", email: "ann@example.test", createdAt: new Date(0), updatedAt: new Date(0) }).run()
+    context.db.insert(squadMembers).values([1, 2].map((squadId) => ({ squadId, userId: "ann", role: "member" as const, linkedPuuid: "puuid-bob", joinedAt: 0 }))).run()
+    queueRemove(context, "puuid-bob", 100)
+    await runAll(context, () => 100)
+    queueAdd(context, "bob#1", 200)
+    await runAll(context, () => 100 + elapsed)
+    expect(squadRow(context, 1, "puuid-bob")).toMatchObject({ status: "active", removedAt: null })
+    expect(context.db.select().from(squadMembers).orderBy(squadMembers.squadId).all().map((row) => row.linkedPuuid)).toEqual([expectedLink, "puuid-bob"])
   })
 
   it("re-running a removal interrupted before the players refresh heals players.status", async () => {

@@ -1,10 +1,11 @@
 import { and, eq } from "drizzle-orm"
 import { writeConfigStatus } from "@/config/config-status"
 import { regionSchema, riotIdSchema } from "@/config/tracked-players"
-import { playerAliases, players, squadPlayers, squads, syncJobs } from "@/db/schema"
+import { playerAliases, players, squadMembers, squadPlayers, squads, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { asKeyPool, type KeyPool } from "./key-pool"
 import type { Database } from "./normalize/raw-store"
+import { REMOVAL_GRACE_MS } from "./purge"
 import { configStatus } from "./reconcile"
 import { refreshPlayerTracking } from "./squad-tracking"
 import { enqueueBackfillIfNeeded, registerPlayer } from "./sync"
@@ -26,6 +27,11 @@ async function addPlayer(db: Database, pool: KeyPool, squadId: number, riotId: s
     .where(and(eq(playerAliases.riotId, riotId.toLowerCase()), eq(players.status, "active"))).get()
   // the Squad row and the players refresh share one transaction with the player writes, so a crash never leaves players active with no active Squad row
   const joinSquad = (puuid: string) => {
+    // Undo is over once the grace period has passed, even if another Squad's tracking kept the player from being purged: the old link must not come back
+    const squadRow = db.select().from(squadPlayers).where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.puuid, puuid))).get()
+    if (squadRow?.status === "removed" && squadRow.removedAt != null && squadRow.removedAt <= now() - REMOVAL_GRACE_MS) {
+      db.update(squadMembers).set({ linkedPuuid: null }).where(and(eq(squadMembers.squadId, squadId), eq(squadMembers.linkedPuuid, puuid))).run()
+    }
     db.insert(squadPlayers).values({ squadId, puuid, status: "active", removedAt: null, addedAt: now() })
       .onConflictDoUpdate({ target: [squadPlayers.squadId, squadPlayers.puuid], set: { status: "active", removedAt: null } }).run()
     refreshPlayerTracking(db, puuid)
