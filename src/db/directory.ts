@@ -51,31 +51,27 @@ export function getDirectory(
   const cards = getTrackedPlayerCards(db, trackedPuuids, queueId, seasonId)
   if (cards.length === 0) return []
   const puuids = cards.map((card) => card.puuid)
-  const playedMatches = db
-    .select({
-      puuid: matchPlayers.puuid,
-      startedAt: matches.startedAt,
-      tierId: matchPlayers.tierId,
-      won: matchTeams.won,
-      roundsWon: matchTeams.roundsWon,
-      roundsLost: matchTeams.roundsLost,
-      // Only today's result reads RR, so only recent rows look it up: joining mmr_history for every Match is costly.
-      rrChange: sql<number | null>`case when ${matches.startedAt} >= ${nowMs - TODAY_LOOKBACK_MS} then (select ${mmrHistory.rrChange} from ${mmrHistory} where ${mmrHistory.puuid} = ${matchPlayers.puuid} and ${mmrHistory.matchId} = ${matchPlayers.matchId}) end`,
-    })
-    .from(matchPlayers)
-    .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
-    .innerJoin(matchTeams, and(eq(matchTeams.matchId, matchPlayers.matchId), eq(matchTeams.teamId, matchPlayers.teamId)))
-    .where(and(inArray(matchPlayers.puuid, puuids), playerMatchFilter(queueId, seasonId)))
-    .orderBy(desc(matches.startedAt))
-    .all()
+  // Raw SQL, not the query builder: 30k rows for ~10 players, and the builder's per-column mapping cost as much as the query.
+  // Only today's result reads RR, so only recent rows look it up: joining mmr_history for every Match is costly.
+  const playedMatches = db.all<{ puuid: string; startedAt: number; tierId: number | null; won: number; roundsWon: number; roundsLost: number; rrChange: number | null }>(sql`
+    select ${matchPlayers.puuid} as puuid, ${matches.startedAt} as startedAt, ${matchPlayers.tierId} as tierId,
+      ${matchTeams.won} as won, ${matchTeams.roundsWon} as roundsWon, ${matchTeams.roundsLost} as roundsLost,
+      case when ${matches.startedAt} >= ${nowMs - TODAY_LOOKBACK_MS} then (select ${mmrHistory.rrChange} from ${mmrHistory} where ${mmrHistory.puuid} = ${matchPlayers.puuid} and ${mmrHistory.matchId} = ${matchPlayers.matchId}) end as rrChange
+    from ${matchPlayers}
+      inner join ${matches} on ${matches.matchId} = ${matchPlayers.matchId}
+      inner join ${matchTeams} on ${matchTeams.matchId} = ${matchPlayers.matchId} and ${matchTeams.teamId} = ${matchPlayers.teamId}
+    where ${and(inArray(matchPlayers.puuid, puuids), playerMatchFilter(queueId, seasonId))}
+    order by ${matches.startedAt} desc`)
+  const matchesByPuuid = Map.groupBy(playedMatches, (match) => match.puuid)
   const isPastAct = seasonId !== "all" && seasonId !== newestSeasonId
 
   return cards.map((card) => {
-    const ownMatches = playedMatches.filter((match) => match.puuid === card.puuid)
-    const results = ownMatches.map((match) => resultOf(match.won, match.roundsWon, match.roundsLost))
+    const ownMatches = matchesByPuuid.get(card.puuid) ?? []
+    const results = ownMatches.map((match) => resultOf(Boolean(match.won), match.roundsWon, match.roundsLost))
     const wins = results.filter((result) => result === "W").length
     const losses = results.filter((result) => result === "L").length
-    const todayMatches = ownMatches.filter((match) => isToday(match.startedAt, nowMs))
+    // The lookback test first: isToday builds two Dates, too slow to run on every Match.
+    const todayMatches = ownMatches.filter((match) => match.startedAt >= nowMs - TODAY_LOOKBACK_MS && isToday(match.startedAt, nowMs))
     const todayRrRows = todayMatches.filter((match) => match.rrChange !== null)
 
     let rank: DirectoryEntry["rank"] = null
@@ -97,8 +93,8 @@ export function getDirectory(
       lastTen: results.slice(0, LAST_PIPS),
       lastPlayedAt: ownMatches[0]?.startedAt ?? null,
       today: todayMatches.length === 0 ? null : {
-        wins: todayMatches.filter((match) => resultOf(match.won, match.roundsWon, match.roundsLost) === "W").length,
-        losses: todayMatches.filter((match) => resultOf(match.won, match.roundsWon, match.roundsLost) === "L").length,
+        wins: todayMatches.filter((match) => resultOf(Boolean(match.won), match.roundsWon, match.roundsLost) === "W").length,
+        losses: todayMatches.filter((match) => resultOf(Boolean(match.won), match.roundsWon, match.roundsLost) === "L").length,
         rrChange: todayRrRows.length === 0 ? null : todayRrRows.reduce((sum, match) => sum + match.rrChange!, 0),
       },
       rank,

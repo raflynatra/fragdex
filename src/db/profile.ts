@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from "drizzle-orm"
+import { and, eq, exists, inArray, ne, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 import type { openDatabase } from "./connection"
 import { playerMatchFilter } from "./match-filter"
@@ -50,13 +50,15 @@ export function getProfileHeroData(db: Db, trackedPuuids: string[], puuid: strin
     .innerJoin(matches, eq(matches.matchId, kills.matchId))
     .where(and(eq(kills.killerPuuid, puuid), eq(kills.weaponType, "Weapon"), filter)).get()!
   // Teammates: other active Tracked Players on the same team in a shared counted Match.
+  // `exists` per player stops at their first shared Match; a count(distinct) would probe every Match of the filter.
   const mate = alias(matchPlayers, "mate")
-  const teammates = db.select({ count: sql<number>`count(distinct ${mate.puuid})` })
-    .from(matchPlayers)
-    .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
-    .innerJoin(mate, and(eq(mate.matchId, matchPlayers.matchId), eq(mate.teamId, matchPlayers.teamId), ne(mate.puuid, puuid)))
-    .innerJoin(players, and(eq(players.puuid, mate.puuid), inArray(players.puuid, trackedPuuids)))
-    .where(own).get()!
+  const teammates = db.select({ count: sql<number>`count(*)` }).from(players)
+    .where(and(inArray(players.puuid, trackedPuuids), ne(players.puuid, puuid), exists(
+      db.select({ matchId: matchPlayers.matchId }).from(matchPlayers)
+        .innerJoin(matches, eq(matches.matchId, matchPlayers.matchId))
+        .innerJoin(mate, and(eq(mate.matchId, matchPlayers.matchId), eq(mate.teamId, matchPlayers.teamId), eq(mate.puuid, players.puuid)))
+        .where(own),
+    ))).get()!
   return {
     peakTierId: summary.peak || null,
     lastMatch,
