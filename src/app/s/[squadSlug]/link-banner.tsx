@@ -2,26 +2,23 @@
 
 import { useState, type MouseEvent } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { dismissLinkBanner } from "@/app/actions/link-banner"
 import { Button } from "@/components/ui/button"
 
 /**
- * Tells a viewer with no Linked Player how to get one. Dismissing writes `dismissCookieName`, which Home reads on the
- * server, so a dismissed banner is never sent (no flash). `settingsHref` is the Owner's version; a Member has none.
+ * Tells a viewer with no Linked Player how to get one. Dismissing has the server set a cookie that Home reads, so a dismissed banner is never sent (no flash). `settingsHref` is the Owner's version; a Member has none.
  */
-export function LinkBanner({ dismissCookieName, settingsHref }: { dismissCookieName: string; settingsHref: string | null }) {
-  const router = useRouter()
+export function LinkBanner({ squadSlug, settingsHref }: { squadSlug: string; settingsHref: string | null }) {
   const [isDismissed, setIsDismissed] = useState(false)
   if (isDismissed) return null
 
   function dismiss(event: MouseEvent<HTMLElement>) {
-    document.cookie = `${dismissCookieName}=1; path=/; max-age=31536000; samesite=lax`
     // The button is about to go: move focus to the page title, found from here (a kept, hidden page may hold another h1).
     const pageTitle = event.currentTarget.closest("section")?.parentElement?.querySelector("h1")
     pageTitle?.setAttribute("tabindex", "-1")
     pageTitle?.focus()
     setIsDismissed(true)
-    router.refresh() // drops the router's cached copy of Home, which still holds the banner
+    dismissLinkBanner(squadSlug).catch(() => {}) // on failure the banner just returns on the next load
   }
 
   return (
@@ -31,7 +28,7 @@ export function LinkBanner({ dismissCookieName, settingsHref }: { dismissCookieN
           <>
             You&apos;re not linked to a player yet.{" "}
             <Link href={settingsHref} className="inline-flex items-center rounded-md text-primary underline underline-offset-4 outline-none max-md:min-h-11 focus-visible:ring-2 focus-visible:ring-ring">
-              Link yourself in Settings → Members
+              Link yourself in Settings&nbsp;→&nbsp;Members
             </Link>
           </>
         )}

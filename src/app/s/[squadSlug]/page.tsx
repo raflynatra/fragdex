@@ -10,6 +10,7 @@ import { openDatabase } from "@/db/connection"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
 import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
+import { linkBannerCookieName } from "@/lib/link-banner"
 import { currentTimeMs, homeEmptyKind } from "@/lib/directory"
 import { getSquadDirectory, getSquadMainAgentIds, getViewerLinkedPuuid } from "./squad-reads"
 import { LinkBanner } from "./link-banner"
@@ -33,8 +34,7 @@ async function HomeTitle({ params, searchParams }: { params: Promise<{ squadSlug
   const { act: rawAct, mode: rawMode } = await searchParams
   const { squadSlug } = await params
   const { squadId, name, user, role } = await requireSquadAccess(squadSlug)
-  const dismissCookieName = `link-banner-dismissed-${squadId}-${user.id}` // per Squad and User: one account's dismissal isn't another's
-  const isBannerDismissed = (await cookies()).has(dismissCookieName)
+  const isBannerDismissed = (await cookies()).has(linkBannerCookieName(squadId, user.id))
   const linkedPuuid = getViewerLinkedPuuid(squadId, user.id)
   const { sqlite, db } = openDatabase()
   const playedModes = getPlayedModes(db)
@@ -52,12 +52,13 @@ async function HomeTitle({ params, searchParams }: { params: Promise<{ squadSlug
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
   return (
     <div className="mb-5">
-      <SectionHeading as="h1">{name}</SectionHeading>
+      {/* Dismissing the banner moves focus here for screen readers; a title is not a control, so no focus box. */}
+      <SectionHeading as="h1" className="outline-none">{name}</SectionHeading>
       <p className="mt-1 text-sm text-muted-foreground">
         {entries.length} Tracked {entries.length === 1 ? "Player" : "Players"} · {modeLabel} · {actLabel}
         {playedTodayCount > 0 && <> · <span className="text-primary">{playedTodayCount} played today</span></>}
       </p>
-      {isBannerShown && <LinkBanner dismissCookieName={dismissCookieName} settingsHref={role === "owner" ? carryParams(`/s/${squadSlug}/settings?tab=members`, carriedParams) : null} />}
+      {isBannerShown && <LinkBanner squadSlug={squadSlug} settingsHref={role === "owner" ? carryParams(`/s/${squadSlug}/settings?tab=members`, carriedParams) : null} />}
     </div>
   )
 }
