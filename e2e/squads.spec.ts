@@ -438,3 +438,78 @@ test("Settings has four tabs, each opens its section, and no tab overflows the p
   await page.goto("/s/e2e-tabs-squad/settings?tab=api-key")
   await expect(page.getByRole("region", { name: "API Key" }).getByText("No key")).toBeVisible()
 })
+
+// The longest strings the app accepts: a 50-character Squad name and a 16 + 5 character Riot ID, both of wide glyphs.
+test("a long Squad name and Riot ID fit Settings → Members and Account; a confirm keeps the name's width and moves focus", async ({ page, context }) => {
+  const squadName = "Wide Squad Name ".padEnd(50, "W")
+  const riotId = `${"W".repeat(16)}#${"W".repeat(5)}`
+  const puuid = "puuid-e2e-long"
+  const squadId = readDatabase((db) => {
+    const ownerUserId = seedSignedInUser(db, { token: "e2e-long-owner", email: "long-owner@example.test", name: "Long Owner" })
+    const memberUserId = seedSignedInUser(db, { token: "e2e-long-member", email: "long-member@example.test", name: "Bartholomew Maximiliano Featherstonehaugh-Worthington III" })
+    const now = Date.now()
+    const [squad] = db.insert(squads).values({ name: squadName, slug: "e2e-long-names", ownerUserId, createdAt: now }).returning({ id: squads.id }).all()
+    db.insert(players).values({ puuid, riotId, region: "eu" }).run()
+    db.insert(squadPlayers).values({ squadId: squad.id, puuid, status: "active", addedAt: now }).run()
+    db.insert(squadMembers).values([
+      { squadId: squad.id, userId: ownerUserId, role: "owner", joinedAt: now },
+      { squadId: squad.id, userId: memberUserId, role: "member", linkedPuuid: puuid, joinedAt: now + 1 },
+    ]).run()
+    return squad.id
+  })
+  const expectNoOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  const row = page.getByRole("listitem").filter({ hasText: "Bartholomew" })
+  const control = row.getByRole("combobox")
+  try {
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await signInAs(context, "e2e-long-owner")
+      await page.goto("/s/e2e-long-names/settings?tab=members")
+      await expectNoOverflow()
+      await expect(async () => { // a click before hydration opens nothing
+        await control.click()
+        await expect(page.getByRole("option", { name: riotId, exact: true })).toBeVisible({ timeout: 1000 })
+      }).toPass()
+      await expectNoOverflow()
+      // The menu outgrows the trigger when it has to, so the option is never cut off.
+      expect(await page.getByRole("option", { name: riotId, exact: true }).evaluate((option) =>
+        [...option.querySelectorAll("span.truncate")].every((name) => name.scrollWidth <= name.clientWidth) && option.getBoundingClientRect().right <= document.documentElement.clientWidth,
+      )).toBe(true)
+      await page.screenshot({ path: `test-results/239/long-menu-${width}.png` })
+      await page.keyboard.press("Escape")
+      await expect(page.getByRole("listbox")).toHaveCount(0)
+
+      const memberName = row.getByTitle("Bartholomew Maximiliano Featherstonehaugh-Worthington III")
+      const nameBefore = (await memberName.boundingBox())!
+      const controlBefore = (await control.boundingBox())!
+      for (const action of ["Remove", "Make Owner"]) {
+        const opener = row.getByRole("button", { name: action })
+        await opener.click()
+        await expect(row.getByRole("button", { name: "Cancel" })).toBeFocused()
+        await expectNoOverflow()
+        expect((await memberName.boundingBox())!.width).toBe(nameBefore.width)
+        expect((await control.boundingBox())!.x).toBe(controlBefore.x)
+        await row.getByRole("button", { name: "Cancel" }).click()
+        await expect(opener).toBeFocused()
+      }
+
+      for (const token of ["e2e-long-owner", "e2e-long-member"]) {
+        await signInAs(context, token)
+        await gotoAccount(page)
+        await expect(page.getByRole("button", { name: `Leave ${squadName}` })).toBeVisible()
+        await expectNoOverflow()
+      }
+      await page.getByRole("button", { name: `Leave ${squadName}` }).click()
+      await expect(page.getByRole("button", { name: `Confirm leave ${squadName}` })).toBeVisible()
+      await expectNoOverflow()
+      await page.screenshot({ path: `test-results/239/long-account-${width}.png`, fullPage: true })
+    }
+  } finally {
+    readDatabase((db) => {
+      db.delete(squadMembers).where(eq(squadMembers.squadId, squadId)).run()
+      db.delete(squadPlayers).where(eq(squadPlayers.squadId, squadId)).run()
+      db.delete(squads).where(eq(squads.id, squadId)).run()
+      db.delete(players).where(eq(players.puuid, puuid)).run()
+    })
+  }
+})
