@@ -7,6 +7,9 @@ import { getAwards } from "./awards";
 import { getCompareAgentsMaps } from "./compare-agents-maps";
 import { getPairStats } from "./compare-pairs";
 import { getFirstDeaths } from "./compare-stats";
+import { getMainAgentIds } from "@/content/cache";
+import { limitPlayers } from "@/lib/compare";
+import { PROFILE_TABS } from "@/lib/profile";
 import { fillMatchPlayerFacts } from "@/worker/normalize/match-player-facts";
 import { migrateDatabase, openDatabase } from "./connection";
 import { getDirectory } from "./directory";
@@ -16,7 +19,7 @@ import { getActSeasonIds } from "./match-filter";
 import { getPlayedModes } from "./modes";
 import { getProfileHeroData } from "./profile";
 import { getProfileAgents } from "./profile-agents";
-import { getProfileMaps } from "./profile-maps";
+import { getProfileMapDetail, getProfileMaps } from "./profile-maps";
 import { getProfileMatches } from "./profile-matches";
 import { getProfileOverviewStats, getRoundImpactStats } from "./profile-stats";
 import { getProfileTeammates } from "./profile-teammates";
@@ -26,7 +29,8 @@ import { getRecords } from "./records";
 import { getProfileStandings } from "./squad-standing";
 
 // NFR-4: "Any page renders in under 1 s on the LAN with ~10 players and ~10,000 Matches".
-// Each test times the stats queries behind one page (home, squad, profile, compare) on a synthetic DB.
+// Each test times the stats queries one request runs (home, squad, each profile tab, compare) on a synthetic DB: the layout's
+// Mode and Act selects, then every Suspense child of the page, repeats included. Change a page's queries, change its case.
 const SQUAD_ID = 1; // every stats query below gets this Squad's players, as the /s/<slug> pages do
 const PLAYER_COUNT = 10;
 const MATCH_COUNT = Number(process.env.PERF_MATCH_COUNT ?? 10_000);
@@ -161,59 +165,86 @@ describe("NFR-4: stats queries, scoped to a Squad, stay under 1 s with ~10 playe
     `NFR-4 synthetic DB generated in ${(performance.now() - setupStartedAt).toFixed(0)} ms`,
   );
   const queueId = "competitive";
+  const trackedPuuids = () => getSquadTrackedPuuids(db, SQUAD_ID);
+  // Every page and Suspense child resolves Mode and Act itself; returns the newest Act.
+  const resolveFilter = () => {
+    getPlayedModes(db);
+    return getActSeasonIds(db, queueId)[0] ?? null;
+  };
+  // The Squad layout: ModeSelect, then ActSelect (Acts of every played Mode).
+  const runLayoutQueries = () => {
+    getPlayedModes(db);
+    for (const mode of getPlayedModes(db)) getActSeasonIds(db, mode.value);
+  };
   for (const seasonId of ["all", `season-${SEASON_COUNT - 1}`]) {
     describe(`Act ${seasonId}`, () => {
-      it("home page", () => {
-        const elapsedMs = timeInMilliseconds(`home (${seasonId})`, () => {
-          getPlayedModes(db);
-          const newestSeasonId = getActSeasonIds(db, queueId)[0] ?? null;
-          getDirectory(db, getSquadTrackedPuuids(db, SQUAD_ID), NOW, queueId, seasonId, newestSeasonId);
-          getRecentMatches(db, getSquadTrackedPuuids(db, SQUAD_ID), queueId, seasonId);
+      const timePage = (label: string, runPageQueries: () => void) => {
+        const elapsedMs = timeInMilliseconds(`${label} (${seasonId})`, () => {
+          runLayoutQueries();
+          runPageQueries();
         });
         expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);
+      };
+      it("home page", () => {
+        timePage("home", () => {
+          // HomeTitle
+          getDirectory(db, trackedPuuids(), NOW, queueId, seasonId, resolveFilter());
+          // Highlights
+          resolveFilter();
+          getAwards(db, trackedPuuids(), NOW, queueId, seasonId);
+          // TrackedPlayerCards
+          getDirectory(db, trackedPuuids(), NOW, queueId, seasonId, resolveFilter());
+          getMainAgentIds(db, seasonId, queueId);
+          // RecentMatches
+          resolveFilter();
+          getRecentMatches(db, trackedPuuids(), queueId, seasonId);
+        });
       });
       it("squad page", () => {
-        const elapsedMs = timeInMilliseconds(`squad (${seasonId})`, () => {
-          getRecords(db, getSquadTrackedPuuids(db, SQUAD_ID), queueId);
-          getAwards(db, getSquadTrackedPuuids(db, SQUAD_ID), NOW, queueId, seasonId); // the squad page calls it twice: awards table and MVP view
-          getAwards(db, getSquadTrackedPuuids(db, SQUAD_ID), NOW, queueId, seasonId);
+        timePage("squad", () => {
+          resolveFilter();
+          getAwards(db, trackedPuuids(), NOW, queueId, seasonId);
+          getRecords(db, trackedPuuids());
         });
-        expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);
       });
-      it("profile page", () => {
-        const elapsedMs = timeInMilliseconds(`profile (${seasonId})`, () => {
-          getDirectory(
-            db,
-            getSquadTrackedPuuids(db, SQUAD_ID),
-            NOW,
-            queueId,
-            seasonId,
-            getActSeasonIds(db, queueId)[0] ?? null,
-          );
-          getProfileHeroData(db, getSquadTrackedPuuids(db, SQUAD_ID), puuids[0], queueId, seasonId);
-          getProfileOverviewStats(db, puuids[0], queueId, seasonId);
-          getRoundImpactStats(db, puuids[0], queueId, seasonId);
-          getProfileStandings(db, getSquadTrackedPuuids(db, SQUAD_ID), NOW, puuids[0], queueId, seasonId);
-          getProfileMatches(db, getSquadTrackedPuuids(db, SQUAD_ID), puuids[0], queueId, seasonId, 5);
+      it.each(PROFILE_TABS)("profile page, %s tab", (tab) => {
+        timePage(`profile ${tab}`, () => {
+          const squadPuuids = trackedPuuids();
+          const newestSeasonId = resolveFilter();
+          getDirectory(db, squadPuuids, NOW, queueId, seasonId, newestSeasonId);
+          getProfileHeroData(db, squadPuuids, puuids[0], queueId, seasonId);
+          if (tab === "overview") {
+            getProfileOverviewStats(db, puuids[0], queueId, seasonId);
+            getProfileStandings(db, squadPuuids, NOW, puuids[0], queueId, seasonId);
+            getRoundImpactStats(db, puuids[0], queueId, seasonId);
+          }
           getActProgressMatches(db, puuids[0], queueId, seasonId);
-          getProfileMaps(db, puuids[0], queueId, seasonId);
-          getProfileAgents(db, puuids[0], queueId, seasonId);
-          getProfileTeammates(db, getSquadTrackedPuuids(db, SQUAD_ID), puuids[0], queueId, seasonId);
-          getProfileWeapons(db, puuids[0], queueId, seasonId);
+          const maps = tab === "overview" || tab === "maps" ? getProfileMaps(db, puuids[0], queueId, seasonId) : [];
+          if (tab === "overview" || tab === "agents") getProfileAgents(db, puuids[0], queueId, seasonId);
+          const selectedMapId = tab === "maps" ? maps[0].mapId : undefined;
+          if (selectedMapId) getProfileMapDetail(db, squadPuuids, puuids[0], queueId, seasonId, selectedMapId);
+          if (tab === "overview" || tab === "matches" || selectedMapId)
+            getProfileMatches(db, squadPuuids, puuids[0], queueId, seasonId, tab === "matches" ? undefined : 5, selectedMapId);
+          if (tab === "weapons") getProfileWeapons(db, puuids[0], queueId, seasonId);
+          getProfileTeammates(db, squadPuuids, puuids[0], queueId, seasonId);
+          getMainAgentIds(db, seasonId, queueId); // the page calls it twice
+          getMainAgentIds(db, seasonId, queueId);
         });
-        expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);
       });
-      it("compare page (all players)", () => {
-        const elapsedMs = timeInMilliseconds(`compare (${seasonId})`, () => {
-          for (const puuid of puuids) {
+      it("compare page (most players it takes)", () => {
+        timePage("compare", () => {
+          const squadPuuids = trackedPuuids();
+          const comparedPuuids = limitPlayers(puuids);
+          getDirectory(db, squadPuuids, NOW, queueId, seasonId, resolveFilter());
+          getMainAgentIds(db, seasonId, queueId);
+          getCompareAgentsMaps(db, comparedPuuids, queueId, seasonId);
+          for (const puuid of comparedPuuids) {
             getProfileOverviewStats(db, puuid, queueId, seasonId);
             getRoundImpactStats(db, puuid, queueId, seasonId);
             getFirstDeaths(db, puuid, queueId, seasonId);
           }
-          getPairStats(db, puuids, queueId, seasonId);
-          getCompareAgentsMaps(db, puuids, queueId, seasonId);
+          getPairStats(db, comparedPuuids, queueId, seasonId);
         });
-        expect(elapsedMs).toBeLessThan(NFR_4_BUDGET_MS);
       });
     });
   }
