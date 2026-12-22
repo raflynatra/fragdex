@@ -187,8 +187,8 @@ describe("NFR-4: stats queries, scoped to a Squad, stay under 1 s with ~10 playe
       };
       it("home page", () => {
         timePage("home", () => {
-          // HomeTitle
-          getDirectory(db, trackedPuuids(), NOW, queueId, seasonId, resolveFilter());
+          // HomeTitle and TrackedPlayerCards share one directory read (React cache), counted under the cards
+          resolveFilter();
           // Highlights
           resolveFilter();
           getAwards(db, trackedPuuids(), NOW, queueId, seasonId);
