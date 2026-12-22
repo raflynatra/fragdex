@@ -27,23 +27,35 @@ export function listAccountSquads(db: Db, userId: string): AccountSquad[] {
   return memberships.map((membership) => ({
     ...membership,
     memberCount: db.select({ total: count() }).from(squadMembers).where(eq(squadMembers.squadId, membership.squadId)).get()?.total ?? 0,
-    trackedPlayers: db.select({ puuid: squadPlayers.puuid, riotId: players.riotId }).from(squadPlayers)
-      .innerJoin(players, eq(players.puuid, squadPlayers.puuid))
-      .where(and(eq(squadPlayers.squadId, membership.squadId), eq(squadPlayers.status, "active"))).orderBy(sql`lower(${players.riotId})`).all(),
+    trackedPlayers: listActivePlayers(db, membership.squadId),
   }))
 }
 
 export type AccountResult = { ok: true } | { ok: false; error: string }
 
-/** Sets (or, with null, clears) the User's Linked Player in this Squad. Only an active Tracked Player of the Squad is accepted. Touches only the User's own row. */
+/** The Squad's active Tracked Players by Riot ID. */
+export function listActivePlayers(db: Db, squadId: number): { puuid: string; riotId: string }[] {
+  return db.select({ puuid: squadPlayers.puuid, riotId: players.riotId }).from(squadPlayers)
+    .innerJoin(players, eq(players.puuid, squadPlayers.puuid))
+    .where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.status, "active"))).orderBy(sql`lower(${players.riotId})`).all()
+}
+
+const isUniqueViolation = (error: unknown): boolean =>
+  error instanceof Error && ((error as Error & { code?: string }).code === "SQLITE_CONSTRAINT_UNIQUE" || isUniqueViolation(error.cause))
+
+/**
+ * Sets (or, with null, clears) the Linked Player of one person in this Squad; the Owner does this (the action checks). Only a person
+ * of the Squad and one of its active Tracked Players are accepted. The unique index decides who gets a player.
+ */
 export function setLinkedPlayer(db: Db, squadId: number, userId: string, puuid: string | null): AccountResult {
-  if (puuid !== null) {
-    const tracked = db.select({ puuid: squadPlayers.puuid }).from(squadPlayers)
-      .where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.puuid, puuid), eq(squadPlayers.status, "active"))).get()
-    if (!tracked) return { ok: false, error: "Pick a player tracked by this Squad" }
+  if (puuid !== null && !listActivePlayers(db, squadId).some((trackedPlayer) => trackedPlayer.puuid === puuid)) return { ok: false, error: "Pick a player tracked by this Squad" }
+  try {
+    const changed = db.update(squadMembers).set({ linkedPuuid: puuid }).where(and(eq(squadMembers.squadId, squadId), eq(squadMembers.userId, userId))).run().changes
+    return changed > 0 ? { ok: true } : { ok: false, error: "That person is no longer in this Squad" }
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error
+    return { ok: false, error: "Someone else is already linked to that player. Unlink them first or pick another one" }
   }
-  db.update(squadMembers).set({ linkedPuuid: puuid }).where(and(eq(squadMembers.squadId, squadId), eq(squadMembers.userId, userId))).run()
-  return { ok: true }
 }
 
 /** A Member leaves: the membership row (and with it the Linked Player) goes. The Owner is blocked. */

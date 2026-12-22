@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull, lte, ne, or, gt } from "drizzle-orm"
-import { matchPlayers, matches, mmrHistory, playerAliases, players, rawMatches, squadPlayers, syncJobs } from "@/db/schema"
+import { matchPlayers, matches, mmrHistory, playerAliases, players, rawMatches, squadMembers, squadPlayers, syncJobs } from "@/db/schema"
 import type { Database } from "./normalize/raw-store"
 
 export const REMOVAL_GRACE_MS = 24 * 60 * 60_000 // FR-3
@@ -38,6 +38,7 @@ export function purgePlayer(db: Database, puuid: string, now: () => number = Dat
     tx.delete(mmrHistory).where(eq(mmrHistory.puuid, puuid)).run()
     tx.delete(playerAliases).where(eq(playerAliases.puuid, puuid)).run()
     tx.delete(squadPlayers).where(eq(squadPlayers.puuid, puuid)).run() // purged: no Undo left in any Squad
+    tx.update(squadMembers).set({ linkedPuuid: null }).where(eq(squadMembers.linkedPuuid, puuid)).run() // or re-adding the player would revive old links
     tx.delete(players).where(eq(players.puuid, puuid)).run()
     return true
   })
