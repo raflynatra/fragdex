@@ -1,5 +1,6 @@
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
+import { connection } from "next/server"
 import { openDatabase } from "@/db/connection"
 import { claimUnownedSquadIfOperator, isOperator } from "@/db/squads"
 import { getAuth } from "./auth"
@@ -18,6 +19,9 @@ function claimMigratedSquadIfOperator(user: { id: string; email: string }) {
 
 /** The signed-in User for this request (a database lookup of the session cookie), or null. Request-time: call it behind Suspense. */
 export async function getCurrentUser() {
+  // Waits for the real request: with partialPrefetching, Next renders each response a second time (the runtime prefetch it
+  // embeds), and that pass would repeat every synchronous query behind the access check (next/dist/docs: connection()).
+  await connection()
   const requestHeaders = await headers() // first: during prerender this postpones before any env is read
   const session = await getAuth().api.getSession({ headers: requestHeaders })
   if (session) claimMigratedSquadIfOperator(session.user)

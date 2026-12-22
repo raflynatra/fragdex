@@ -72,7 +72,7 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
   const entry = directory.find((candidate) => candidate.puuid === lookup.puuid)!
   const heroData = getProfileHeroData(db, trackedPuuids, lookup.puuid, queueId, seasonId)
   const overviewStats = tab === "overview" && entry.matchCount > 0 ? getProfileOverviewStats(db, lookup.puuid, queueId, seasonId) : null
-  const standings = overviewStats ? getProfileStandings(db, trackedPuuids, currentTimeMs(), lookup.puuid, queueId, seasonId) : null
+  const standings = overviewStats ? getProfileStandings(db, trackedPuuids, currentTimeMs(), lookup.puuid, queueId, seasonId, directory) : null
   const roundImpact = overviewStats ? getRoundImpactStats(db, lookup.puuid, queueId, seasonId) : null
   const actProgress = entry.matchCount > 0 ? deriveActProgress(getActProgressMatches(db, lookup.puuid, queueId, seasonId)) : []
   const maps = tab === "overview" || tab === "maps" ? getProfileMaps(db, lookup.puuid, queueId, seasonId) : []
@@ -112,7 +112,8 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
   const { teammates, stacks } = getProfileTeammates(db, trackedPuuids, lookup.puuid, queueId, seasonId)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 
-  const mainAgentId = getMainAgentIds(db, seasonId, queueId).get(lookup.puuid)
+  const mainAgentIds = getMainAgentIds(db, seasonId, queueId, trackedPuuids)
+  const mainAgentId = mainAgentIds.get(lookup.puuid)
   const agentRow = mainAgentId ? getContent(db, "agent", mainAgentId) : null
   const tierRow = entry.rank ? getContent(db, "tier", String(entry.rank.tierId)) : null
   const mapRow = heroData.lastMatch?.mapId ? getContent(db, "map", heroData.lastMatch.mapId) : null
@@ -124,7 +125,6 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
       if (tierName) tierNames[tierId] = tierName
     }
   }
-  const mainAgentIds = getMainAgentIds(db, seasonId, queueId)
   const teammateIconUrls: Record<string, string | null> = {}
   const teammateRanks: Record<string, { name: string; iconUrl: string | null } | null> = {}
   if (tab === "overview" || tab === "teammates") for (const teammate of teammates) {
