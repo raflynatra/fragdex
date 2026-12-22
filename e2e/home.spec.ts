@@ -217,6 +217,8 @@ test.describe("the banner for a viewer with no Linked Player", () => {
       await banner(page).getByRole("button", { name: "Dismiss" }).press("Enter", { timeout: 1000 })
       await expect(banner(page)).toHaveCount(0, { timeout: 2000 })
     }).toPass()
+    // The banner hides at once; the server action sets the cookie a moment later.
+    await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name.startsWith("link-banner-dismissed-"))).toBe(true)
   }
 
   /** A Squad of its own with an unlinked Owner (`<token>`) and Member (`<token>-member`), tracking `statuses.length` players. */
@@ -297,6 +299,8 @@ test.describe("the banner for a viewer with no Linked Player", () => {
 
     await dismiss(page)
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused()
+    // A key press makes the title :focus-visible, the case that would draw the browser's full-width box.
+    if (process.env.E2E_PRODUCTION) await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("outline-style", "none")
     // No flash: the server leaves it out of the response, so there is nothing to hide after load.
     expect(await serverHtml()).not.toContain("linked to a player yet")
     await page.reload()
@@ -356,6 +360,53 @@ test.describe("the banner for a viewer with no Linked Player", () => {
     } finally {
       readDatabase((db) => db.delete(users).where(eq(users.id, operatorId)).run()) // other specs seed the Operator themselves
     }
+  })
+
+  test("a mouse dismissal lasts a year, leaves no focus box, and no cached Home brings the banner back", async ({ page, context }) => {
+    const { path } = seedUnlinkedSquad("e2e-banner-mouse", ["active"])
+    await signInAs(context, "e2e-banner-mouse-member")
+    const homeLink = page.getByRole("navigation").getByRole("link", { name: "Home" })
+    const title = page.getByRole("heading", { level: 1 })
+    const toSquadPage = async () => {
+      await page.getByRole("navigation").getByRole("link", { name: "Squad" }).click()
+      await expect(page).toHaveURL(/\/squad(\?|$)/)
+    }
+    const expectHomeWithoutBanner = async () => {
+      await expect(page).toHaveURL(new RegExp(`${path}$`))
+      await expect(title).toBeVisible()
+      await expect(banner(page)).toHaveCount(0)
+    }
+
+    // Put a Home with the banner in the history and the router cache before dismissing.
+    await page.goto(path)
+    await expect(banner(page)).toBeVisible()
+    await toSquadPage()
+    await homeLink.click()
+    await expect(banner(page)).toBeVisible()
+
+    const actionResponse = page.waitForResponse((response) => response.request().method() === "POST")
+    await banner(page).getByRole("button", { name: "Dismiss" }).click()
+    await expect(banner(page)).toHaveCount(0)
+    await expect(title).toBeFocused()
+    if (process.env.E2E_PRODUCTION) await expect(title).toHaveCSS("outline-style", "none")
+    await actionResponse
+
+    const dismissal = (await context.cookies()).find((cookie) => cookie.name.startsWith("link-banner-dismissed-"))!
+    expect(dismissal).toMatchObject({ value: "1", path: "/", httpOnly: true, sameSite: "Lax", secure: false }) // the e2e base URL is http
+    const lifetimeDays = (dismissal.expires - Date.now() / 1000) / 86_400
+    expect(lifetimeDays).toBeGreaterThan(364)
+    expect(lifetimeDays).toBeLessThanOrEqual(365)
+
+    await page.goBack() // the Squad page
+    await expect(page).toHaveURL(/\/squad$/)
+    await page.goBack() // the Home first seen with the banner
+    await expectHomeWithoutBanner()
+    await page.goForward()
+    await page.goForward()
+    await expectHomeWithoutBanner()
+    await toSquadPage()
+    await homeLink.click()
+    await expectHomeWithoutBanner()
   })
 
   for (const width of widths) {
