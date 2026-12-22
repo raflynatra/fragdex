@@ -61,7 +61,8 @@ export function AcceptInvite({ token }: { token: string }) {
   return (
     <div className="flex flex-col gap-3">
       {hasFailed && <p role="alert" className="text-center text-sm text-destructive">Something went wrong. Try again.</p>}
-      <Button ref={buttonRef} type="button" className="h-11 w-full text-base" disabled={isPending} onClick={accept}>{isPending ? "Joining…" : "Join Squad"}</Button>
+      {/* aria-disabled, not disabled: a disabled button drops focus to <body> while joining */}
+      <Button ref={buttonRef} type="button" className="h-11 w-full text-base aria-disabled:opacity-50" aria-disabled={isPending} onClick={() => !isPending && accept()}>{isPending ? "Joining…" : "Join Squad"}</Button>
     </div>
   )
 }

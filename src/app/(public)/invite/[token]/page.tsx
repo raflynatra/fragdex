@@ -41,14 +41,14 @@ async function Join({ params }: { params: PageProps<"/invite/[token]">["params"]
   if (personalInvite && personalInvite.status !== "invalid") {
     return (
       <PublicScreen withMap eyebrow="Personal Invite Link" title="Nothing changed" lead={unchangedReasons[personalInvite.status]}>
-        <Link href={`/s/${personalInvite.slug}`} className={buttonVariants({ variant: "outline", className: "h-11 w-full text-base" })}>
+        <Link href={`/s/${personalInvite.slug}`} title={`Go to ${personalInvite.squadName}`} className={buttonVariants({ variant: "outline", className: "h-11 w-full text-base" })}>
           <span className="min-w-0 truncate">Go to {personalInvite.squadName}</span>
         </Link>
       </PublicScreen>
     )
   }
   return (
-    <PublicScreen withMap isDanger eyebrow="Invite Link" title="This invite is no longer valid" lead="It was used, revoked or never existed. Ask the Squad Owner for a new Invite Link. If you've already joined, you'll find the Squad under Go to your Squads.">
+    <PublicScreen withMap isDanger eyebrow="Invite Link" title="This invite is no longer valid" lead="It was used, revoked or never existed. Ask the Squad Owner for a new Invite Link. If you've already joined, open it from your Squads below.">
       <Link href="/" className={buttonVariants({ variant: "outline", className: "h-11 w-full text-base" })}>Go to your Squads</Link>
     </PublicScreen>
   )
