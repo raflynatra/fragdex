@@ -1,6 +1,6 @@
-import { and, asc, eq, sql } from "drizzle-orm"
+import { and, asc, count, eq, sql } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { players, squadMembers, squadPlayers, squads, users } from "./schema"
+import { accounts, players, squadMembers, squadPlayers, squads, users } from "./schema"
 import type { SquadRole } from "./squads"
 
 type Db = ReturnType<typeof openDatabase>["db"]
@@ -11,6 +11,8 @@ export type AccountSquad = {
   name: string
   role: SquadRole
   linkedPuuid: string | null
+  joinedAt: number
+  memberCount: number
   trackedPlayers: { puuid: string; riotId: string }[]
 }
 
@@ -19,11 +21,12 @@ export type AccountSquad = {
  * at once (queueDeleteSquad), so it never appears.
  */
 export function listAccountSquads(db: Db, userId: string): AccountSquad[] {
-  const memberships = db.select({ squadId: squads.id, slug: squads.slug, name: squads.name, role: squadMembers.role, linkedPuuid: squadMembers.linkedPuuid }).from(squadMembers)
+  const memberships = db.select({ squadId: squads.id, slug: squads.slug, name: squads.name, role: squadMembers.role, linkedPuuid: squadMembers.linkedPuuid, joinedAt: squadMembers.joinedAt }).from(squadMembers)
     .innerJoin(squads, eq(squads.id, squadMembers.squadId)).where(eq(squadMembers.userId, userId))
     .orderBy(asc(squadMembers.joinedAt), asc(squads.id)).all()
   return memberships.map((membership) => ({
     ...membership,
+    memberCount: db.select({ total: count() }).from(squadMembers).where(eq(squadMembers.squadId, membership.squadId)).get()?.total ?? 0,
     trackedPlayers: db.select({ puuid: squadPlayers.puuid, riotId: players.riotId }).from(squadPlayers)
       .innerJoin(players, eq(players.puuid, squadPlayers.puuid))
       .where(and(eq(squadPlayers.squadId, membership.squadId), eq(squadPlayers.status, "active"))).orderBy(sql`lower(${players.riotId})`).all(),
@@ -66,4 +69,9 @@ export function deleteAccount(db: Db, userId: string): AccountResult {
     transaction.delete(users).where(eq(users.id, userId)).run()
     return { ok: true as const }
   }, { behavior: "immediate" })
+}
+
+/** Sign-in providers of the User ("discord", "google"), for the Account identity card. */
+export function listSignInProviders(db: Db, userId: string): string[] {
+  return db.selectDistinct({ providerId: accounts.providerId }).from(accounts).where(eq(accounts.userId, userId)).orderBy(asc(accounts.providerId)).all().map((account) => account.providerId)
 }

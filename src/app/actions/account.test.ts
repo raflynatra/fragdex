@@ -18,7 +18,7 @@ vi.mock("@/db/connection", async (importOriginal) => {
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
 
 import { getLinkedPlayer } from "@/db/squads"
-import { listAccountSquads } from "@/db/account"
+import { listAccountSquads, listSignInProviders } from "@/db/account"
 import { deleteAccount, leaveSquad, setLinkedPlayer } from "./account"
 
 const NOW = Date.parse("2026-11-20T12:00:00Z")
@@ -139,10 +139,18 @@ describe("deleteAccount", () => {
 describe("listAccountSquads", () => {
   it("lists the caller's Squads with role and active Tracked Players, and hides a Squad being deleted", () => {
     expect(listAccountSquads(db, "member")).toEqual([
-      { squadId: 1, slug: "alpha", name: "Alpha", role: "member", linkedPuuid: null, trackedPlayers: [{ puuid: "p1", riotId: "p1#EU" }, { puuid: "p2", riotId: "p2#EU" }] },
-      { squadId: 2, slug: "beta", name: "Beta", role: "member", linkedPuuid: null, trackedPlayers: [{ puuid: "p3", riotId: "p3#EU" }] },
+      { squadId: 1, slug: "alpha", name: "Alpha", role: "member", linkedPuuid: null, joinedAt: NOW, memberCount: 3, trackedPlayers: [{ puuid: "p1", riotId: "p1#EU" }, { puuid: "p2", riotId: "p2#EU" }] },
+      { squadId: 2, slug: "beta", name: "Beta", role: "member", linkedPuuid: null, joinedAt: NOW + 1, memberCount: 2, trackedPlayers: [{ puuid: "p3", riotId: "p3#EU" }] },
     ])
     db.delete(squadMembers).where(eq(squadMembers.squadId, 2)).run()
     expect(listAccountSquads(db, "member").map((squad) => squad.slug)).toEqual(["alpha"])
+  })
+})
+
+describe("listSignInProviders", () => {
+  it("lists each provider of the User once", () => {
+    for (const [id, providerId] of [["a1", "google"], ["a2", "discord"]]) db.insert(accounts).values({ id, userId: "member", providerId, accountId: id, createdAt: new Date(NOW), updatedAt: new Date(NOW) }).run()
+    expect(listSignInProviders(db, "member")).toEqual(["discord", "google"])
+    expect(listSignInProviders(db, "other")).toEqual([])
   })
 })

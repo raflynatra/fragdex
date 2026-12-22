@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { destructiveConfirmClassName, destructiveTriggerClassName } from "./destructive-style"
+import { destructiveConfirmClassName, destructiveTriggerClassName } from "@/components/atoms/destructive-style"
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 
 type Props = { riotId: string; otherTrackedCount: number; isBusy?: boolean; onConfirm: () => void }

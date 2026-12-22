@@ -5,7 +5,7 @@ import { useState, useTransition } from "react"
 import { removeSquadMember, transferSquadOwnership } from "@/app/actions/members"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { destructiveConfirmClassName, destructiveTriggerClassName } from "./destructive-style"
+import { destructiveConfirmClassName, destructiveTriggerClassName } from "@/components/atoms/destructive-style"
 
 type Member = { userId: string; name: string; avatar: string | null; role: "owner" | "member" }
 
