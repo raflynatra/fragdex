@@ -102,6 +102,20 @@ describe("setMemberLinkedPlayer", () => {
     expect([linkOf("member"), linkOf("other")]).toEqual(["p1", null])
   })
 
+  it("rejects a user or player of another Squad, and ids that are not strings", async () => {
+    db.insert(squads).values({ id: 2, name: "Two", slug: "two", ownerUserId: "outsider", inviteToken: "two-token", createdAt: NOW }).run()
+    db.insert(players).values({ puuid: "p3", riotId: "p3#EU", region: "eu" }).run()
+    db.insert(squadPlayers).values({ squadId: 2, puuid: "p3", addedAt: NOW }).run()
+    db.insert(squadMembers).values({ squadId: 2, userId: "outsider", role: "owner", joinedAt: NOW }).run()
+    const noSuchPerson = { ok: false, error: "That person is no longer in this Squad" }
+    const noSuchPlayer = { ok: false, error: "Pick a player tracked by this Squad" }
+    expect(await setMemberLinkedPlayer("squad", "outsider", "p1")).toEqual(noSuchPerson)
+    expect(await setMemberLinkedPlayer("squad", "member", "p3")).toEqual(noSuchPlayer)
+    expect(await setMemberLinkedPlayer("squad", { id: "member" } as unknown as string, "p1")).toEqual(noSuchPerson)
+    expect(await setMemberLinkedPlayer("squad", "member", { puuid: "p1" } as unknown as string)).toEqual(noSuchPlayer)
+    expect([linkOf("member"), linkOf("outsider")]).toEqual([null, null])
+  })
+
   it("keeps links with their people through an ownership transfer, and drops a removed Member's", async () => {
     await setMemberLinkedPlayer("squad", "other", "p1")
     await transferSquadOwnership("squad", "other")
