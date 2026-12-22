@@ -67,12 +67,17 @@ interface MatchTotals {
 const ratio = (numerator: number, denominator: number, scale = 1) => (denominator > 0 ? (numerator / denominator) * scale : null)
 
 function buildStat(allMatchTotals: MatchTotals[], pick: (totals: MatchTotals) => [number, number], scale = 1): OverviewStat {
-  const sums = allMatchTotals.reduce<[number, number]>(
-    ([numerator, denominator], totals) => { const [n, d] = pick(totals); return [numerator + n, denominator + d] }, [0, 0])
-  return {
-    value: ratio(sums[0], sums[1], scale),
-    series: allMatchTotals.map((totals) => ratio(...pick(totals), scale)).filter((point) => point !== null),
+  // One plain loop: this runs for six stats over every Match of every player, so per-Match allocations add up.
+  let numeratorSum = 0, denominatorSum = 0
+  const series: number[] = []
+  for (const totals of allMatchTotals) {
+    const [numerator, denominator] = pick(totals)
+    numeratorSum += numerator
+    denominatorSum += denominator
+    const point = ratio(numerator, denominator, scale)
+    if (point !== null) series.push(point)
   }
+  return { value: ratio(numeratorSum, denominatorSum, scale), series }
 }
 
 /**
