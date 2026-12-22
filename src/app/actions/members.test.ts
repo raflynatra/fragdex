@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { migrateDatabase, openDatabase } from "@/db/connection"
-import { players, squadMembers, squadPlayers, squads, users } from "@/db/schema"
+import { playerInvites, players, squadMembers, squadPlayers, squads, users } from "@/db/schema"
 
 const harness = vi.hoisted(() => ({ userId: null as string | null, database: null as unknown }))
 vi.mock("@/lib/session", () => ({
@@ -17,7 +17,7 @@ vi.mock("@/db/connection", async (importOriginal) => {
 })
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
 
-import { regenerateInviteLink, removeSquadMember, setMemberLinkedPlayer, transferSquadOwnership } from "./members"
+import { createPlayerInviteLink, regenerateInviteLink, removeSquadMember, revokePlayerInviteLink, setMemberLinkedPlayer, transferSquadOwnership } from "./members"
 
 const NOW = Date.parse("2026-11-20T12:00:00Z")
 let db: ReturnType<typeof openDatabase>["db"]
@@ -52,6 +52,17 @@ describe("Owner-only member actions", () => {
     expect(token()).toBe("current-token")
     expect(memberCount()).toBe(3)
     expect(db.select().from(squads).get()?.ownerUserId).toBe("owner")
+  })
+
+  it("lets the Owner create and revoke a personal link", async () => {
+    harness.userId = "owner"
+    db.insert(players).values({ puuid: "p1", riotId: "p1#EU", region: "eu" }).run()
+    db.insert(squadPlayers).values({ squadId: 1, puuid: "p1", addedAt: NOW }).run()
+    expect(await createPlayerInviteLink("squad", "p1")).toEqual({ ok: true })
+    expect(db.select().from(playerInvites).all()).toHaveLength(1)
+    expect(await revokePlayerInviteLink("squad", "p1")).toEqual({ ok: true })
+    expect(await revokePlayerInviteLink("squad", "p1")).toEqual({ ok: false, error: expect.any(String) })
+    expect(await createPlayerInviteLink("squad", { puuid: "p1" } as unknown as string)).toEqual({ ok: false, error: expect.any(String) })
   })
 
   it("lets the Owner regenerate the link", async () => {

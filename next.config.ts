@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // An Invite Link URL carries its token: `next dev` must not print it.
+  logging: { incomingRequests: { ignore: [/invite(\/|%2F)/i] } },
   images: {
     remotePatterns: [new URL("https://media.valorant-api.com/**")],
   },
