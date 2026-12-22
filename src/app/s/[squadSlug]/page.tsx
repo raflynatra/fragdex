@@ -1,4 +1,4 @@
-import { Suspense } from "react"
+import { cache, Suspense } from "react"
 import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox, LoadingBox } from "@/components/layout/state-box"
 import { RosterTable } from "./roster-table"
@@ -22,6 +22,14 @@ function agentPortraitUrl(db: ReturnType<typeof openDatabase>["db"], agentId: st
   return (isFeatured ? agentRow.imageUrl : bustPortrait) ?? agentRow.iconUrl ?? null
 }
 
+/** One directory read per render pass, shared by the title and the roster. The arguments stay primitives: `cache` compares them by identity. */
+const getSquadDirectory = cache((squadId: number, queueId: string, seasonId: string | null, newestSeasonId: string | null) => {
+  const { sqlite, db } = openDatabase()
+  const entries = getDirectory(db, getSquadTrackedPuuids(db, squadId), currentTimeMs(), queueId, seasonId, newestSeasonId)
+  sqlite.close()
+  return entries
+})
+
 /** Loading state shaped like the roster table. */
 function RosterSkeleton() {
   return <LoadingBox className="h-96" />
@@ -38,7 +46,7 @@ async function HomeTitle({ params, searchParams }: { params: Promise<{ squadSlug
   const modeLabel = playedModes.find((mode) => mode.value === queueId)?.label ?? queueId
   const actSeasonIds = getActSeasonIds(db, queueId)
   const seasonId = resolveAct(rawAct, actSeasonIds)
-  const entries = getDirectory(db, getSquadTrackedPuuids(db, squadId), currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null)
+  const entries = getSquadDirectory(squadId, queueId, seasonId, actSeasonIds[0] ?? null)
   const actLabel = seasonId === "all" || seasonId === null ? "All-time" : (getActLabel(db, seasonId) ?? "this Act")
   sqlite.close()
   const playedTodayCount = entries.filter((entry) => entry.today).length
@@ -59,14 +67,13 @@ async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ 
   const { squadId, user, role } = await requireSquadAccess(squadSlug)
   const nowMs = currentTimeMs()
   const { sqlite, db } = openDatabase()
-  const trackedPuuids = getSquadTrackedPuuids(db, squadId)
   const linkedPuuid = getLinkedPlayer(db, squadId, user.id)
   const playedModes = getPlayedModes(db)
   const queueId = resolveMode(rawMode, playedModes.map((mode) => mode.value))
   const modeLabel = playedModes.find((mode) => mode.value === queueId)?.label ?? queueId
   const actSeasonIds = getActSeasonIds(db, queueId)
   const seasonId = resolveAct(rawAct, actSeasonIds)
-  const entries = getDirectory(db, trackedPuuids, nowMs, queueId, seasonId, actSeasonIds[0] ?? null).sort((entryA, entryB) => Number(entryB.puuid === linkedPuuid) - Number(entryA.puuid === linkedPuuid))
+  const entries = getSquadDirectory(squadId, queueId, seasonId, actSeasonIds[0] ?? null).toSorted((entryA, entryB) => Number(entryB.puuid === linkedPuuid) - Number(entryA.puuid === linkedPuuid))
   const carriedParams = new URLSearchParams()
   if (typeof rawMode === "string") carriedParams.set("mode", rawMode)
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
