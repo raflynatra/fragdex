@@ -72,11 +72,11 @@ export function transferOwnership(db: Db, squadId: number, currentOwnerId: strin
 export function getSquadNameByInviteToken(db: Db, token: string): string | null {
   const groupName = db.select({ name: squads.name }).from(squads).where(eq(squads.inviteToken, token)).get()?.name
   if (groupName) return groupName
-  const invite = findPlayerInvite(db, token)
-  return invite && invite.holderUserId === null ? invite.squadName : null
+  return findPlayerInvite(db, token)?.squadName ?? null
 }
 
-// Personal Invite Links (#240): one person, one Tracked Player, one use.
+// Personal Invite Links (#240): one person, one Tracked Player, one use. Whoever links someone to a player deletes that player's
+// unused link in the same transaction, so a link only exists for a player nobody is linked to.
 
 /** The active Tracked Players nobody is linked to, by Riot ID, each with its unused personal link token (or null). */
 export function listInvitablePlayers(db: Db, squadId: number): { puuid: string; riotId: string; token: string | null }[] {
@@ -106,33 +106,27 @@ export function revokePlayerInvite(db: Db, squadId: number, puuid: string): Acco
   return removed ? { ok: true } : gone
 }
 
-/** The unused link behind a token, if its player is still active in the Squad, with who (if anyone) is linked to that player. */
+/** The unused link behind a token, if its player is still active in the Squad. */
 function findPlayerInvite(db: Db, token: string) {
-  const invite = db.select({ squadId: playerInvites.squadId, puuid: playerInvites.puuid, slug: squads.slug, squadName: squads.name }).from(playerInvites)
+  return db.select({ squadId: playerInvites.squadId, puuid: playerInvites.puuid, slug: squads.slug, squadName: squads.name }).from(playerInvites)
     .innerJoin(squads, eq(squads.id, playerInvites.squadId))
     .innerJoin(squadPlayers, and(eq(squadPlayers.squadId, playerInvites.squadId), eq(squadPlayers.puuid, playerInvites.puuid), eq(squadPlayers.status, "active")))
     .where(eq(playerInvites.token, token)).get()
-  if (!invite) return null
-  const holder = db.select({ userId: squadMembers.userId }).from(squadMembers)
-    .where(and(eq(squadMembers.squadId, invite.squadId), eq(squadMembers.linkedPuuid, invite.puuid))).get()
-  return { ...invite, holderUserId: holder?.userId ?? null }
 }
 
 export type PlayerInviteState =
   | { status: "invalid" }
-  | { status: "joinable" | "owner" | "linked-elsewhere" | "already-linked"; squadId: number; puuid: string; slug: string; squadName: string }
+  | { status: "joinable" | "owner" | "linked-elsewhere"; squadId: number; puuid: string; slug: string; squadName: string }
 
 /** What opening this personal link would do for this User. Read-only: a page render (and so a prefetch) never uses a link up. */
 export function readPlayerInvite(db: Db, userId: string, token: string): PlayerInviteState {
   const invite = findPlayerInvite(db, token)
-  if (!invite || (invite.holderUserId !== null && invite.holderUserId !== userId)) return { status: "invalid" }
-  const { holderUserId, ...target } = invite
-  if (holderUserId === userId) return { status: "already-linked", ...target }
+  if (!invite) return { status: "invalid" }
   const membership = db.select().from(squadMembers).where(and(eq(squadMembers.squadId, invite.squadId), eq(squadMembers.userId, userId))).get()
-  if (membership?.role === "owner") return { status: "owner", ...target }
+  if (membership?.role === "owner") return { status: "owner", ...invite }
   // A link to a removed player counts as unlinked, as everywhere else in the app.
   const isLinkedElsewhere = listActivePlayers(db, invite.squadId).some((trackedPlayer) => trackedPlayer.puuid === membership?.linkedPuuid)
-  return { status: isLinkedElsewhere ? "linked-elsewhere" : "joinable", ...target }
+  return { status: isLinkedElsewhere ? "linked-elsewhere" : "joinable", ...invite }
 }
 
 /**

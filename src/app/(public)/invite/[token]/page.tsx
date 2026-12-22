@@ -11,7 +11,6 @@ import { AcceptInvite } from "./accept-invite"
 const unchangedReasons = {
   owner: "You're the Owner of this Squad, so this link changed nothing. It's still unused: send it to the person it's for. To link yourself, use Settings.",
   "linked-elsewhere": "You're already linked to another player in this Squad, so this link changed nothing. It's still unused.",
-  "already-linked": "You're already linked to this player, so there was nothing to change.",
 }
 
 /**

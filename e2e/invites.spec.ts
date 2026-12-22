@@ -181,16 +181,14 @@ test("a personal link: create, replace, copy and revoke; open signed out, join a
     await page.goto("/s/squad")
     await expect(page.getByText(notFoundText)).toBeVisible()
 
-    // The two other "nothing changed" reasons, on a fresh link each.
-    const reopenWith = (linkedPuuid: string | null, linkToken: string) => readDatabase((db) => {
+    // The other "nothing changed" reason, on a fresh link.
+    const reopenWith = (linkedPuuid: string, linkToken: string) => readDatabase((db) => {
       db.update(squadMembers).set({ linkedPuuid }).where(eq(squadMembers.userId, inviteeId)).run()
       db.insert(playerInvites).values({ squadId: db.select().from(squads).where(eq(squads.slug, "squad")).get()!.id, puuid, token: linkToken, createdAt: Date.now() }).run()
     })
-    reopenWith(puuid, "e2e-already-linked-token")
-    await signInAs("e2e-invitee")
-    await page.goto("/invite/e2e-already-linked-token")
-    await expect(page.getByText("You're already linked to this player")).toBeVisible()
-    await capture("invite-already-linked")
+    await signInAs("e2e-invitee") // the person it linked gets the same page
+    await page.goto(invitePath)
+    await expect(page.getByRole("heading", { name: "This invite is no longer valid" })).toBeVisible()
     const otherPuuid = readDatabase((db) => {
       const seededPuuid = db.select().from(squadMembers).where(eq(squadMembers.userId, "user-e2e-signed-in-session")).get()!.linkedPuuid!
       db.update(squadMembers).set({ linkedPuuid: null }).where(eq(squadMembers.userId, "user-e2e-signed-in-session")).run()

@@ -7,7 +7,7 @@ import { deleteAccount, leaveSquad, setLinkedPlayer } from "./account"
 import { migrateDatabase, openDatabase } from "./connection"
 import { acceptPlayerInvite, createPlayerInvite, getOrCreateInviteToken, getSquadNameByInviteToken, listInvitablePlayers, readPlayerInvite, regenerateInviteToken, removeMember, revokePlayerInvite } from "./invites"
 import { playerAliases, playerInvites, players, squadMembers, squadPlayers, squads, syncJobs, users } from "./schema"
-import { queueDeleteSquad } from "./squads"
+import { claimUnownedSquad, queueDeleteSquad } from "./squads"
 
 const NOW = Date.parse("2026-11-20T12:00:00Z")
 let db: ReturnType<typeof openDatabase>["db"]
@@ -125,16 +125,12 @@ describe("opening a personal link", () => {
     expect(membership("member")!.linkedPuuid).toBe("p2")
   })
 
-  it("changes nothing for a Member linked to another player, an Owner, or the person already linked to this one", () => {
+  it("changes nothing for a Member linked to another player or an Owner", () => {
     const token = invite()
     setLinkedPlayer(db, 1, "member", "p2")
     expect(acceptPlayerInvite(db, "member", token).status).toBe("linked-elsewhere")
     expect(acceptPlayerInvite(db, "owner", token).status).toBe("owner") // an unlinked Owner
     expect([membership("member")!.linkedPuuid, membership("owner")!.linkedPuuid, tokenFor("p1")]).toEqual(["p2", null, token])
-    setLinkedPlayer(db, 1, "member", null)
-    setLinkedPlayer(db, 1, "member", "p1")
-    expect(acceptPlayerInvite(db, "member", token).status).toBe("already-linked")
-    expect(tokenFor("p1")).toBe(token)
   })
 })
 
@@ -152,6 +148,29 @@ describe("a link's life", () => {
     expect(getSquadNameByInviteToken(db, token)).toBeNull()
     unlink()
     expect(statusFor("joiner", token)).toBe("invalid")
+    expect(tokenFor("p1")).toBeUndefined()
+  })
+
+  it("is invalid for the person who was linked to its player by hand", () => {
+    const token = invite()
+    setLinkedPlayer(db, 1, "member", "p1")
+    expect(acceptPlayerInvite(db, "member", token)).toEqual({ status: "invalid" })
+  })
+
+  it("is kept when linking fails", () => {
+    setLinkedPlayer(db, 1, "member", "p1")
+    db.insert(playerInvites).values({ squadId: 1, puuid: "p1", token: "kept", createdAt: NOW }).run() // no real path: proves a failure deletes nothing
+    expect(setLinkedPlayer(db, 1, "owner", "p1")).toEqual({ ok: false, error: expect.stringContaining("already linked") })
+    expect(setLinkedPlayer(db, 1, "joiner", "p1")).toEqual({ ok: false, error: expect.any(String) }) // not in the Squad
+    expect(tokenFor("p1")).toBe("kept")
+  })
+
+  it("is deleted when the Operator claim links its player", () => {
+    db.update(squads).set({ ownerUserId: null }).where(eq(squads.id, 1)).run()
+    db.update(players).set({ isAdmin: true }).where(eq(players.puuid, "p1")).run()
+    invite()
+    expect(claimUnownedSquad(db, "joiner", NOW)).toBe(true)
+    expect(membership("joiner")?.linkedPuuid).toBe("p1")
     expect(tokenFor("p1")).toBeUndefined()
   })
 

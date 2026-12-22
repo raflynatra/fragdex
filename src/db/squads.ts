@@ -56,6 +56,7 @@ export function claimUnownedSquad(db: Db, userId: string, now: number = Date.now
     transaction.update(squads).set({ ownerUserId: userId }).where(eq(squads.id, unowned.id)).run()
     transaction.insert(squadMembers).values({ squadId: unowned.id, userId, role: "owner", ...link, joinedAt: now })
       .onConflictDoUpdate({ target: [squadMembers.squadId, squadMembers.userId], set: { role: "owner", ...link } }).run()
+    if (link.linkedPuuid) transaction.delete(playerInvites).where(and(eq(playerInvites.squadId, unowned.id), eq(playerInvites.puuid, link.linkedPuuid))).run() // a linked player has no personal link
     return true
   }, { behavior: "immediate" })
 }
