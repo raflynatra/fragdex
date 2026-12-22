@@ -232,7 +232,7 @@ test.describe("Tracked Player editor UI", () => {
     await avatar.hover() // opens on hover too (click is covered by the other flows)
     await expect(page.getByText("No Linked Player yet")).toBeVisible()
     await expect(page.getByRole("link", { name: "View profile" })).toHaveCount(0)
-    await expect(page.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/s/squad/settings")
+    await expect(page.getByRole("link", { name: "Settings", exact: true })).toHaveAttribute("href", "/s/squad/settings")
   })
 
   test("UF-1: Settings -> add form rejects bad input, adds a friend, reports an unknown Riot ID", async ({ page }) => {
