@@ -27,7 +27,7 @@ A person signed in with Discord or Google. Not a Tracked Player, though a User m
 _Avoid_: Account (in prose), player, member (a Member is a User within one Squad)
 
 **Owner**:
-The User who manages one Squad: its Tracked Players, API Key, Invite Link and Members. One per Squad; ownership can be transferred.
+The User who manages one Squad: its Tracked Players, API Key, Invite Links and Members. One per Squad; ownership can be transferred.
 _Avoid_: Admin (old single-squad term), moderator
 
 **Member**:
@@ -43,7 +43,7 @@ A User the Operator has allowed to create Squads. Everyone else can only join by
 _Avoid_: Approved user, premium
 
 **Invite Link**:
-A Squad's revocable link; a signed-in User who opens it becomes a Member.
+A link that lets a signed-in User into a Squad. There are two kinds. The **group link** is the Squad's one revocable link: anyone who opens it becomes a Member, without a Linked Player. A **personal link** is for one person: the Owner makes it for a Tracked Player nobody is linked to, and the first person it applies to becomes a Member (if not already) and is linked to that player, which uses the link up.
 _Avoid_: Invite code, join link
 
 **API Key**:
