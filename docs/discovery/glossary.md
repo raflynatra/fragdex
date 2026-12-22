@@ -17,7 +17,7 @@ Riot's permanent identifier for a player; the identity of a Tracked Player.
 _Avoid_: Player ID, account ID
 
 **Removal**:
-Taking a player off a Squad's list. They are hidden from that Squad at once. If no other Squad tracks them they stop syncing and their data is purged after a 24-hour grace period; re-adding them within it restores everything. Matches other Tracked Players were in are kept.
+Taking a player off a Squad's list. They are hidden from that Squad at once. If no other Squad tracks them they stop syncing and their data is purged after a 24-hour grace period; re-adding them within it restores everything except their unused personal Invite Link, which the Removal deletes. Matches other Tracked Players were in are kept.
 _Avoid_: Untrack, delete
 
 ## Accounts

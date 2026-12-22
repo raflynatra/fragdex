@@ -346,7 +346,7 @@ export const squadPlayers = sqliteTable(
 )
 
 // Unused personal Invite Links (#240): one per Tracked Player of a Squad. A used or revoked link is deleted, so it looks like an unknown one.
-// Linking anyone to that player deletes it in the same transaction, so it can't revive when they are unlinked.
+// Linking anyone to that player, or removing the player from the Squad, deletes it in the same transaction, so it can't revive on an unlink or an Undo.
 export const playerInvites = sqliteTable(
   "player_invites",
   {

@@ -1,11 +1,11 @@
 import { rmSync } from "node:fs"
 import { eq } from "drizzle-orm"
 import { beforeEach, describe, expect, it } from "vitest"
-import { purgePlayer, REMOVAL_GRACE_MS } from "@/worker/purge"
+import { REMOVAL_GRACE_MS } from "@/worker/purge"
 import { runPlayerJob } from "@/worker/player-jobs"
 import { deleteAccount, leaveSquad, setLinkedPlayer } from "./account"
 import { migrateDatabase, openDatabase } from "./connection"
-import { acceptPlayerInvite, createPlayerInvite, getOrCreateInviteToken, getSquadNameByInviteToken, listInvitablePlayers, readPlayerInvite, regenerateInviteToken, removeMember, revokePlayerInvite } from "./invites"
+import { acceptPlayerInvite, createPlayerInvite, getOrCreateInviteToken, getSquadNameByInviteToken, listInvitablePlayers, readPlayerInvite, regenerateInviteToken, removeMember, revokePlayerInvite, transferOwnership } from "./invites"
 import { playerAliases, playerInvites, players, squadMembers, squadPlayers, squads, syncJobs, users } from "./schema"
 import { claimUnownedSquad, queueDeleteSquad } from "./squads"
 
@@ -174,29 +174,35 @@ describe("a link's life", () => {
     expect(tokenFor("p1")).toBeUndefined()
   })
 
-  it("is off while the player is removed and back after an undo within 24 hours", async () => {
-    const token = invite()
+  it("is deleted when the player is removed, and an undo doesn't bring it back; another Squad's link stays", async () => {
+    db.insert(squadPlayers).values({ squadId: 2, puuid: "p1", addedAt: NOW }).run()
+    createPlayerInvite(db, 2, "p1", NOW)
+    const otherSquadToken = tokenFor("p1")!
+    invite()
+    const token = db.select().from(playerInvites).where(eq(playerInvites.squadId, 1)).get()!.token // tokenFor is ambiguous with two Squads
+    const tokensLeft = () => db.select().from(playerInvites).all().map((playerInvite) => playerInvite.token)
+    expect(tokensLeft()).toHaveLength(2)
     await runJob("remove_player", NOW)
-    expect(statusFor("joiner", token)).toBe("invalid")
-    expect(getSquadNameByInviteToken(db, token)).toBeNull()
+    expect(tokensLeft()).toEqual([otherSquadToken])
     await runJob("add_player", NOW + REMOVAL_GRACE_MS - 1)
-    expect(statusFor("joiner", token)).toBe("joinable")
+    expect(statusFor("joiner", token)).toBe("invalid")
+    expect(tokensLeft()).toEqual([otherSquadToken])
   })
 
-  it("is deleted when the player is added again after 24 hours, even if never purged", async () => {
-    db.insert(squadPlayers).values({ squadId: 2, puuid: "p1", addedAt: NOW }).run()
+  it("is deleted when it was created while the removal was still queued", async () => {
+    const job = db.insert(syncJobs).values({ kind: "remove_player", squadId: 1, puuid: "p1", status: "pending", createdAt: NOW }).returning().get()
     const token = invite()
-    await runJob("remove_player", NOW)
-    await runJob("add_player", NOW + REMOVAL_GRACE_MS)
+    await runPlayerJob(db, {} as Parameters<typeof runPlayerJob>[1], job.id, () => NOW)
     expect(statusFor("joiner", token)).toBe("invalid")
     expect(tokenFor("p1")).toBeUndefined()
+    expect(createPlayerInvite(db, 1, "p1", NOW)).toEqual({ ok: false, error: expect.any(String) })
   })
 
-  it("is deleted by the purge", async () => {
-    invite()
-    await runJob("remove_player", NOW)
-    expect(purgePlayer(db, "p1", () => NOW + REMOVAL_GRACE_MS)).toBe(true)
-    expect(db.select().from(playerInvites).all()).toEqual([])
+  it("is kept when the Owner transfers the Squad", () => {
+    const token = invite()
+    expect(transferOwnership(db, 1, "owner", "member")).toBe(true)
+    expect(tokenFor("p1")).toBe(token)
+    expect(statusFor("joiner", token)).toBe("joinable")
   })
 
   it("is deleted as soon as the Squad is", () => {

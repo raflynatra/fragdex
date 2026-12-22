@@ -76,7 +76,7 @@ export function getSquadNameByInviteToken(db: Db, token: string): string | null 
 }
 
 // Personal Invite Links (#240): one person, one Tracked Player, one use. Whoever links someone to a player deletes that player's
-// unused link in the same transaction, so a link only exists for a player nobody is linked to.
+// unused link in the same transaction, and so does whoever removes the player, so a link only exists for an active player nobody is linked to.
 
 /** The active Tracked Players nobody is linked to, by Riot ID, each with its unused personal link token (or null). */
 export function listInvitablePlayers(db: Db, squadId: number): { puuid: string; riotId: string; token: string | null }[] {
@@ -100,7 +100,7 @@ export function createPlayerInvite(db: Db, squadId: number, puuid: string, now: 
 }
 
 export function revokePlayerInvite(db: Db, squadId: number, puuid: string): AccountResult {
-  const gone: AccountResult = { ok: false, error: "That link is no longer there. Reload and try again" }
+  const gone: AccountResult = { ok: false, error: "That link is no longer there" }
   if (!listActivePlayers(db, squadId).some((trackedPlayer) => trackedPlayer.puuid === puuid)) return gone
   const removed = db.delete(playerInvites).where(and(eq(playerInvites.squadId, squadId), eq(playerInvites.puuid, puuid))).run().changes > 0
   return removed ? { ok: true } : gone
