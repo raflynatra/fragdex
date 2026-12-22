@@ -14,7 +14,7 @@ export type SignedInUser = { name: string; email: string; avatar: string | null 
 
 const authClient = createAuthClient()
 
-const itemClassName = "flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+const itemClassName = "flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
 const triggerClassName =
   "flex size-11 cursor-pointer items-center justify-center rounded-full outline-none ring-2 ring-transparent transition hover:scale-105 hover:ring-primary data-popup-open:ring-primary focus-visible:ring-ring sm:size-9"
 
@@ -86,8 +86,8 @@ function AccountMenuPopover({ admin, squadSlug, isOwner, user, isOperator, squad
               <span className="px-2 pt-1 text-xs text-muted-foreground">Squads</span>
               {squadAccess.squads.map((userSquad) => (
                 <Link key={userSquad.slug} href={`/s/${userSquad.slug}`} aria-current={userSquad.slug === squadSlug ? "page" : undefined}
-                  className={`${itemClassName} truncate aria-[current=page]:font-semibold aria-[current=page]:text-primary`} onClick={() => setIsOpen(false)}>
-                  {userSquad.name}
+                  className={`${itemClassName} aria-[current=page]:font-semibold aria-[current=page]:text-primary`} onClick={() => setIsOpen(false)}>
+                  <span className="truncate">{userSquad.name}</span>
                 </Link>
               ))}
             </nav>
