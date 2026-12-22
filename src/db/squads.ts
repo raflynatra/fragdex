@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, ne } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { players, squadApiKeys, squadMembers, squadPlayers, squads, syncJobs, users } from "./schema"
+import { playerInvites, players, squadApiKeys, squadMembers, squadPlayers, squads, syncJobs, users } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
 
@@ -56,6 +56,7 @@ export function claimUnownedSquad(db: Db, userId: string, now: number = Date.now
     transaction.update(squads).set({ ownerUserId: userId }).where(eq(squads.id, unowned.id)).run()
     transaction.insert(squadMembers).values({ squadId: unowned.id, userId, role: "owner", ...link, joinedAt: now })
       .onConflictDoUpdate({ target: [squadMembers.squadId, squadMembers.userId], set: { role: "owner", ...link } }).run()
+    if (link.linkedPuuid) transaction.delete(playerInvites).where(and(eq(playerInvites.squadId, unowned.id), eq(playerInvites.puuid, link.linkedPuuid))).run() // a linked player has no personal link
     return true
   }, { behavior: "immediate" })
 }
@@ -132,6 +133,7 @@ export function queueDeleteSquad(db: Db, squadId: number, now: number = Date.now
     transaction.delete(squadMembers).where(eq(squadMembers.squadId, squadId)).run()
     transaction.delete(squadApiKeys).where(eq(squadApiKeys.squadId, squadId)).run()
     transaction.update(squads).set({ inviteToken: null }).where(eq(squads.id, squadId)).run()
+    transaction.delete(playerInvites).where(eq(playerInvites.squadId, squadId)).run()
     transaction.insert(syncJobs).values({ kind: "delete_squad", squadId, status: "pending", createdAt: now }).run()
   })
 }

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm"
 import { writeConfigStatus } from "@/config/config-status"
 import { regionSchema, riotIdSchema } from "@/config/tracked-players"
-import { playerAliases, players, squadMembers, squadPlayers, squads, syncJobs } from "@/db/schema"
+import { playerAliases, playerInvites, players, squadMembers, squadPlayers, squads, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
 import { asKeyPool, type KeyPool } from "./key-pool"
 import type { Database } from "./normalize/raw-store"
@@ -53,11 +53,15 @@ async function addPlayer(db: Database, pool: KeyPool, squadId: number, riotId: s
   return keySquadId
 }
 
-/** Removes the player from this Squad only; syncing stops, and the purge clock starts, only when no Squad is left tracking them. */
+/**
+ * Removes the player from this Squad only; syncing stops, and the purge clock starts, only when no Squad is left tracking them.
+ * Their unused personal Invite Link from this Squad is deleted for good (#240): an Undo doesn't bring it back.
+ */
 function removePlayer(db: Database, squadId: number, puuid: string, now: () => number) {
   const squadRow = db.select().from(squadPlayers).where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.puuid, puuid))).get()
   if (!squadRow) throw new Error("player is not a Tracked Player of this Squad")
   db.transaction(() => {
+    db.delete(playerInvites).where(and(eq(playerInvites.squadId, squadId), eq(playerInvites.puuid, puuid))).run()
     if (squadRow.status !== "removed") db.update(squadPlayers).set({ status: "removed", removedAt: now() }).where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.puuid, puuid))).run()
     refreshPlayerTracking(db, puuid) // also on a re-run, healing a removal interrupted before the refresh
   })

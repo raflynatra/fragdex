@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { setLinkedPlayer, type AccountResult } from "@/db/account"
 import { openDatabase } from "@/db/connection"
-import { regenerateInviteToken, removeMember, transferOwnership } from "@/db/invites"
+import { createPlayerInvite, regenerateInviteToken, removeMember, revokePlayerInvite, transferOwnership } from "@/db/invites"
 import { requireSquadAccessForAction } from "@/lib/squad-access"
 
 // Owner-only, re-checked on every call (ADR-006). A Member or a non-member gets a thrown error, never a result.
@@ -31,6 +31,15 @@ export async function setMemberLinkedPlayer(squadSlug: string, userId: string, p
 /** Replaces the Invite Link token; the old link stops working. */
 export async function regenerateInviteLink(squadSlug: string): Promise<{ ok: true }> {
   return asOwner(squadSlug, (db, { squadId }) => (regenerateInviteToken(db, squadId), { ok: true as const }))
+}
+
+/** Creates the player's personal one-time Invite Link, replacing an unused one. */
+export async function createPlayerInviteLink(squadSlug: string, puuid: string): Promise<AccountResult> {
+  return asOwner(squadSlug, (db, { squadId }) => createPlayerInvite(db, squadId, puuid))
+}
+
+export async function revokePlayerInviteLink(squadSlug: string, puuid: string): Promise<AccountResult> {
+  return asOwner(squadSlug, (db, { squadId }) => revokePlayerInvite(db, squadId, puuid))
 }
 
 export async function removeSquadMember(squadSlug: string, userId: string): Promise<{ ok: boolean }> {

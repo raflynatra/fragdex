@@ -26,6 +26,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ set: () => {} }) }))
 
 import * as account from "./account"
 import * as apiKeys from "./api-keys"
+import * as inviteActions from "./invites"
 import * as linkBanner from "./link-banner"
 import * as members from "./members"
 import * as playerActions from "./players"
@@ -49,6 +50,9 @@ const ONLY: Record<string, Role[]> = {
   operator: ["operator"],
 }
 const MATRIX: { action: string; run: () => Promise<unknown>; allowed: Role[] }[] = [
+  { action: "acceptPersonalInvite", run: () => inviteActions.acceptPersonalInvite(new FormData()), allowed: ONLY.everyone },
+  { action: "createPlayerInviteLink", run: () => members.createPlayerInviteLink(SQUAD, "p1"), allowed: ONLY.owner },
+  { action: "revokePlayerInviteLink", run: () => members.revokePlayerInviteLink(SQUAD, "p1"), allowed: ONLY.owner },
   { action: "leaveSquad", run: () => account.leaveSquad(SQUAD), allowed: ONLY.members },
   { action: "deleteAccount", run: () => account.deleteAccount(), allowed: ONLY.everyone },
   { action: "saveApiKey", run: () => apiKeys.saveApiKey(SQUAD, "HDEV-key"), allowed: ONLY.owner },

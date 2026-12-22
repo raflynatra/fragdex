@@ -345,6 +345,19 @@ export const squadPlayers = sqliteTable(
   (table) => [primaryKey({ columns: [table.squadId, table.puuid] }), index("squad_players_puuid_idx").on(table.puuid)],
 )
 
+// Unused personal Invite Links (#240): one per Tracked Player of a Squad. A used or revoked link is deleted, so it looks like an unknown one.
+// Linking anyone to that player, or removing the player from the Squad, deletes it in the same transaction, so it can't revive on an unlink or an Undo.
+export const playerInvites = sqliteTable(
+  "player_invites",
+  {
+    squadId: integer("squad_id").notNull().references(() => squads.id, { onDelete: "cascade" }),
+    puuid: text("puuid").notNull(),
+    token: text("token").notNull().unique(), // stored as is, like squads.invite_token: the Owner copies it again later
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.squadId, table.puuid] })],
+)
+
 // One API Key per Squad (ADR-007), AES-256-GCM encrypted under the deployment key secret. Only the worker decrypts; the web app reads last4 and status.
 export const squadApiKeys = sqliteTable("squad_api_keys", {
   squadId: integer("squad_id").primaryKey().references(() => squads.id, { onDelete: "cascade" }),

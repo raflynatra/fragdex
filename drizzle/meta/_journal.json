@@ -71,6 +71,13 @@
       "when": 1797918907671,
       "tag": "0009_unique_linked_player",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797926785252,
+      "tag": "0010_player_invites",
+      "breakpoints": true
     }
   ]
 }
