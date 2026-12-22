@@ -41,7 +41,7 @@ export function InviteLinkControls({ squadSlug, inviteUrl }: { squadSlug: string
           <Button type="button" variant="outline" className="max-md:h-11" onClick={regenerate} disabled={isPending}>Regenerate</Button>
         </div>
       </div>
-      <p role="status" className="min-h-5 text-sm text-muted-foreground">{status}</p>
+      <p role="status" className="text-sm text-muted-foreground empty:sr-only">{status}</p>
     </div>
   )
 }
