@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { playerInvites, players, squadMembers, squadPlayers, squads } from "@/db/schema"
 import { seedSignedInUser } from "./auth-session"
 import { expect, SIGNED_IN_TOKEN, signedInCookie, test } from "./fixtures"
@@ -226,7 +226,7 @@ test("a personal link: create, replace, copy and revoke; open signed out, join a
       if (await joinButton.isVisible()) await joinButton.click({ timeout: 1000 })
       await expect(invalidHeading).toBeFocused({ timeout: 2000 })
     }).toPass()
-    await expect(racingTab.getByText("If you've already joined, you'll find the Squad under Go to your Squads.")).toBeVisible()
+    await expect(racingTab.getByText("If you've already joined, open it from your Squads below.")).toBeVisible()
     await racingTab.close()
 
     // Revoking a link that was just used: no reload advice, and focus stays on the page even with nobody left to pick.
@@ -248,6 +248,77 @@ test("a personal link: create, replace, copy and revoke; open signed out, join a
       db.delete(squadPlayers).where(eq(squadPlayers.puuid, puuid)).run()
       db.delete(players).where(eq(players.puuid, puuid)).run()
       db.update(squads).set({ name: squadName }).where(eq(squads.slug, "squad")).run()
+    })
+  }
+})
+
+test("several personal links: rows line up, feedback stays in view; no Tracked Players; a failed join keeps focus", async ({ page, context }) => {
+  const riotIds = [`${"W".repeat(16)}#${"W".repeat(5)}`, "Jett#1", "MiddlingName#EUW"]
+  const puuids = riotIds.map((_, playerIndex) => `puuid-e2e-row-${playerIndex}`)
+  const { squadId, emptySquadId } = readDatabase((db) => {
+    const squad = db.select().from(squads).where(eq(squads.slug, "squad")).get()!
+    for (const [playerIndex, riotId] of riotIds.entries()) {
+      db.insert(players).values({ puuid: puuids[playerIndex], riotId, region: "ap" }).run()
+      db.insert(squadPlayers).values({ squadId: squad.id, puuid: puuids[playerIndex], addedAt: Date.now() + playerIndex }).run()
+      db.insert(playerInvites).values({ squadId: squad.id, puuid: puuids[playerIndex], token: `e2e-row-token-${playerIndex}`, createdAt: Date.now() }).run()
+    }
+    const [emptySquad] = db.insert(squads).values({ name: "Empty", slug: "e2e-empty", ownerUserId: squad.ownerUserId, createdAt: Date.now() }).returning({ id: squads.id }).all()
+    db.insert(squadMembers).values({ squadId: emptySquad.id, userId: squad.ownerUserId!, role: "owner", joinedAt: Date.now() }).run()
+    seedSignedInUser(db, { token: "e2e-retry", email: "retry@example.test", name: "Retry" })
+    return { squadId: squad.id, emptySquadId: emptySquad.id }
+  })
+
+  try {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"])
+    await page.goto("/s/squad/settings?tab=members")
+    await expect(page.getByRole("heading", { name: "Members", exact: true })).toBeVisible()
+    const linkList = page.getByRole("list", { name: "Unused personal links" })
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 700 })
+      for (const riotId of riotIds) {
+        const copyButton = page.getByRole("button", { name: `Copy link for ${riotId}` })
+        const copied = linkList.getByRole("listitem").filter({ has: copyButton }).getByRole("status")
+        await expect(async () => { // a click before hydration copies nothing
+          await copyButton.evaluate((button) => button.scrollIntoView({ block: "center" }))
+          await copyButton.click()
+          await expect(copied).toHaveText(`Personal link for ${riotId} copied`, { timeout: 1000 })
+        }).toPass()
+        await expect(copied).toBeInViewport({ ratio: 1 })
+      }
+    }
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      const fieldLefts = await linkList.getByRole("textbox").evaluateAll((fields) => fields.map((field) => field.getBoundingClientRect().x))
+      expect(fieldLefts, `three rows at ${width}px`).toHaveLength(3)
+      expect(new Set(fieldLefts).size, `link fields line up at ${width}px`).toBe(1)
+    }
+    await page.setViewportSize({ width: 390, height: 900 }) // the longest Riot ID wraps, so nothing of it is cut off
+    expect(await linkList.getByText("W".repeat(16), { exact: true }).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+
+    await page.goto("/s/e2e-empty/settings?tab=members")
+    await expect(page.getByText("No Tracked Players yet. Add one under Tracked Players.")).toBeVisible()
+
+    await context.clearCookies()
+    await context.addCookies([signedInCookie("e2e-retry")])
+    await page.addInitScript(() => Object.defineProperty(document, "visibilityState", { get: () => "hidden" })) // join by the button only
+    await page.route("**/invite/e2e-row-token-0", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()))
+    await page.goto("/invite/e2e-row-token-0")
+    const joinButton = page.getByRole("button", { name: "Join Squad" })
+    const failure = page.getByRole("alert").filter({ hasText: "Something went wrong" })
+    await expect(async () => { // a key press before hydration does nothing
+      await joinButton.press("Enter")
+      await expect(failure).toBeVisible({ timeout: 1000 })
+    }).toPass()
+    await expect(joinButton).toBeFocused()
+  } finally {
+    readDatabase((db) => {
+      db.delete(playerInvites).run()
+      for (const puuid of puuids) {
+        db.delete(squadPlayers).where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.puuid, puuid))).run()
+        db.delete(players).where(eq(players.puuid, puuid)).run()
+      }
+      db.delete(squadMembers).where(eq(squadMembers.squadId, emptySquadId)).run()
+      db.delete(squads).where(eq(squads.id, emptySquadId)).run()
     })
   }
 })
