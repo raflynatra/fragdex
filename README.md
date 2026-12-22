@@ -116,7 +116,7 @@ Optional environment variables (defaults shown):
 
 ### Tracked Players
 
-Sign-in is required. Each Squad has its own Tracked Players, managed by the Squad's Owner on the Squad's Settings page (`/s/<squadSlug>/settings`). There the Owner can add a player (Riot ID as `Name#Tag` plus region), remove one and undo a removal within 24 hours. Adding starts a Backfill; progress shows in the sync chip. Each member can link themselves to one of the Squad's players (their Linked Player) on the Account page.
+Sign-in is required. Each Squad has its own Tracked Players, managed by the Squad's Owner on the Squad's Settings page (`/s/<squadSlug>/settings`). There the Owner can add a player (Riot ID as `Name#Tag` plus region), remove one and undo a removal within 24 hours. Adding starts a Backfill; progress shows in the sync chip. The Owner also links each person in the Squad to one of its players (their Linked Player) under Settings → Members, one person per player. The Account page shows the link read-only.
 
 There is no `tracked-players.json` import any more: a fresh instance starts empty and Squads are created in the app.
 

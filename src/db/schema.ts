@@ -7,6 +7,7 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core"
 
 // Timestamps are epoch milliseconds. Booleans are 0/1 integers.
@@ -325,7 +326,11 @@ export const squadMembers = sqliteTable(
     linkedPuuid: text("linked_puuid"), // the Linked Player: which Tracked Player this User is
     joinedAt: integer("joined_at").notNull(),
   },
-  (table) => [primaryKey({ columns: [table.squadId, table.userId] }), index("squad_members_user_idx").on(table.userId)],
+  (table) => [
+    primaryKey({ columns: [table.squadId, table.userId] }),
+    index("squad_members_user_idx").on(table.userId),
+    uniqueIndex("squad_members_linked_player_idx").on(table.squadId, table.linkedPuuid), // one person per player; nulls don't collide
+  ],
 )
 
 export const squadPlayers = sqliteTable(

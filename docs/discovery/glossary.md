@@ -51,7 +51,7 @@ A Squad's own HenrikDev key, saved by the Owner, stored encrypted and never show
 _Avoid_: Token, secret (in prose)
 
 **Linked Player**:
-The Tracked Player a User has marked as themselves in a Squad (unverified). Home features the viewer's Linked Player first.
+The Tracked Player that the Squad's Owner has marked a User as being. Each player is linked to at most one User per Squad, and the app does not verify who someone is. Home features the viewer's Linked Player first. Members see theirs on Account but can't change it.
 _Avoid_: Main account, claimed player
 
 ## Matches

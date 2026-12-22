@@ -62,7 +62,7 @@ These are binding for the revamp spec. Sources are #189 and the comments on #190
 
 **Settings tabs** (#196, built in #214): production uses the shared underline tab nav from `design-system.md` at every width, not the prototype's pill tabs and lg rail. The active tab is a `?tab=players|members|api-key|squad` link. The API Key banner and a new Squad open `?tab=api-key`.
 
-**Account** (#197, built in #215): the Squad picker is a `nav` of `aria-pressed` buttons (chips under the shared fade cue below md, a list at md and up). An Owner's Leave and Delete account are disabled up front with the reason shown; the server still enforces it. Leave uses the shared destructive style from `src/components/atoms/destructive-style.ts`, as do Delete account and the Settings removals. The page is `max-w-7xl`, wider than the prototype capture.
+**Account** (#197, built in #215; Linked Player changed in #239): the Linked Player is read-only text, not the prototype's radio tiles. A Member without one is told to ask the Owner, and the Owner gets a link to Settings → Members, where each person's row has a shadcn `Select`. The Squad picker is a `nav` of `aria-pressed` buttons (chips under the shared fade cue below md, a list at md and up). An Owner's Leave and Delete account are disabled up front with the reason shown; the server still enforces it. Leave uses the shared destructive style from `src/components/atoms/destructive-style.ts`, as do Delete account and the Settings removals. The page is `max-w-7xl`, wider than the prototype capture.
 
 **Admin scope** (#198, extends #161)
 - Admin gains a read-only Squads tab, API Key status and sync health. There is no quota view.

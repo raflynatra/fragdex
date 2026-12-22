@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { openDatabase } from "@/db/connection"
-import { deleteAccount as removeAccount, leaveSquad as removeMembership, setLinkedPlayer as updateLinkedPlayer, type AccountResult } from "@/db/account"
+import { deleteAccount as removeAccount, leaveSquad as removeMembership, type AccountResult } from "@/db/account"
 import { requireSquadAccessForAction } from "@/lib/squad-access"
 import { requireUserForAction } from "@/lib/session"
 
@@ -17,11 +17,6 @@ async function asMember(squadSlug: string, run: (db: ReturnType<typeof openDatab
   } finally {
     sqlite.close()
   }
-}
-
-/** Set (or, with null, clear) the caller's Linked Player in this Squad. */
-export async function setLinkedPlayer(squadSlug: string, puuid: string | null): Promise<AccountResult> {
-  return asMember(squadSlug, (db, squadId, userId) => updateLinkedPlayer(db, squadId, userId, puuid))
 }
 
 /** The caller leaves the Squad; the Owner is blocked. */

@@ -35,11 +35,11 @@ export function joinByInvite(db: Db, userId: string, token: string, now: number 
   return { status: inserted.changes > 0 ? "joined" : "already-member", slug: squad.slug }
 }
 
-export type MemberRow = { userId: string; name: string; avatar: string | null; role: "owner" | "member"; joinedAt: number }
+export type MemberRow = { userId: string; name: string; avatar: string | null; role: "owner" | "member"; joinedAt: number; linkedPuuid: string | null }
 
 /** The Squad's Members, Owner first, then by join date. */
 export function listMembers(db: Db, squadId: number): MemberRow[] {
-  return db.select({ userId: users.id, name: users.name, avatar: users.avatar, role: squadMembers.role, joinedAt: squadMembers.joinedAt }).from(squadMembers)
+  return db.select({ userId: users.id, name: users.name, avatar: users.avatar, role: squadMembers.role, joinedAt: squadMembers.joinedAt, linkedPuuid: squadMembers.linkedPuuid }).from(squadMembers)
     .innerJoin(users, eq(users.id, squadMembers.userId)).where(eq(squadMembers.squadId, squadId))
     .orderBy(sql`${squadMembers.role} = 'owner' desc`, asc(squadMembers.joinedAt), asc(users.name)).all()
 }

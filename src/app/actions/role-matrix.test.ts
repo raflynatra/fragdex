@@ -47,12 +47,12 @@ const ONLY: Record<string, Role[]> = {
   operator: ["operator"],
 }
 const MATRIX: { action: string; run: () => Promise<unknown>; allowed: Role[] }[] = [
-  { action: "setLinkedPlayer", run: () => account.setLinkedPlayer(SQUAD, "p1"), allowed: ONLY.members },
   { action: "leaveSquad", run: () => account.leaveSquad(SQUAD), allowed: ONLY.members },
   { action: "deleteAccount", run: () => account.deleteAccount(), allowed: ONLY.everyone },
   { action: "saveApiKey", run: () => apiKeys.saveApiKey(SQUAD, "HDEV-key"), allowed: ONLY.owner },
   { action: "removeApiKey", run: () => apiKeys.removeApiKey(SQUAD), allowed: ONLY.owner },
   { action: "regenerateInviteLink", run: () => members.regenerateInviteLink(SQUAD), allowed: ONLY.owner },
+  { action: "setMemberLinkedPlayer", run: () => members.setMemberLinkedPlayer(SQUAD, "member", "p1"), allowed: ONLY.owner },
   { action: "removeSquadMember", run: () => members.removeSquadMember(SQUAD, "other"), allowed: ONLY.owner },
   { action: "transferSquadOwnership", run: () => members.transferSquadOwnership(SQUAD, "other"), allowed: ONLY.owner },
   { action: "addPlayer", run: () => playerActions.addPlayer(SQUAD, "New#EUW", "eu"), allowed: ONLY.owner },

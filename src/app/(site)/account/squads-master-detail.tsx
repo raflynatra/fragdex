@@ -12,7 +12,7 @@ export function SquadsMasterDetail({ squads }: { squads: AccountSquad[] }) {
   const [selectedSquadId, setSelectedSquadId] = useState(squads[0]?.squadId)
   const selectedSquad = squads.find((squad) => squad.squadId === selectedSquadId) ?? squads[0] // after Leave the Squad is gone: fall back to the first
   return (
-    <div className="grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
       <ScrollCue className="md:overflow-visible md:pr-0 md:mask-none">
         <nav aria-label="Your Squads" className="flex gap-2 md:flex-col">
           {squads.map((squad) => (

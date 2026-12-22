@@ -129,7 +129,8 @@ export function resetPlayersToSeed() {
       transaction.delete(players).where(ne(players.puuid, admin.puuid)).run()
       transaction.delete(squadPlayers).where(ne(squadPlayers.puuid, admin.puuid)).run()
       transaction.update(squadPlayers).set({ status: "active", removedAt: null }).run()
-      transaction.update(squadMembers).set({ linkedPuuid: admin.puuid, role: "owner" }).run()
+      transaction.update(squadMembers).set({ linkedPuuid: null }).run() // one person per player, so only the seeded Owner is linked
+      transaction.update(squadMembers).set({ linkedPuuid: admin.puuid, role: "owner" }).where(eq(squadMembers.userId, "user-e2e-signed-in-session")).run()
       transaction.update(players).set({ riotId: ADMIN_RIOT_ID, status: "active", removedAt: null, isAdmin: true, backfillCursor: null, backfillDoneAt: FIXTURE_NOW }).where(eq(players.puuid, admin.puuid)).run()
       for (const riotId of [ADMIN_RIOT_ID, "oldname#1234"]) {
         transaction.insert(playerAliases).values({ riotId, puuid: admin.puuid, lastSeenAt: FIXTURE_NOW - (riotId === ADMIN_RIOT_ID ? 0 : 1) }).run()

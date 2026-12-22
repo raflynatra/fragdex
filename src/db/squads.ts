@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm"
+import { and, asc, eq, isNull, ne } from "drizzle-orm"
 import type { openDatabase } from "./connection"
 import { players, squadApiKeys, squadMembers, squadPlayers, squads, syncJobs, users } from "./schema"
 
@@ -30,9 +30,10 @@ export function getSquadTrackedPuuids(db: Db, squadId: number): string[] {
     .where(and(eq(squadPlayers.squadId, squadId), eq(squadPlayers.status, "active"))).all().map((row) => row.puuid)
 }
 
-/** The PUUID of the User's Linked Player in this Squad, or null (no Member row, or none linked). */
+/** The PUUID of the User's Linked Player in this Squad, or null (no Member row, none linked, or the player is removed: the link waits for an Undo). */
 export function getLinkedPlayer(db: Db, squadId: number, userId: string): string | null {
   return db.select({ linkedPuuid: squadMembers.linkedPuuid }).from(squadMembers)
+    .innerJoin(squadPlayers, and(eq(squadPlayers.squadId, squadMembers.squadId), eq(squadPlayers.puuid, squadMembers.linkedPuuid), eq(squadPlayers.status, "active")))
     .where(and(eq(squadMembers.squadId, squadId), eq(squadMembers.userId, userId))).get()?.linkedPuuid ?? null
 }
 
@@ -49,9 +50,12 @@ export function claimUnownedSquad(db: Db, userId: string, now: number = Date.now
     const legacyAdmin = transaction.select({ puuid: players.puuid }).from(players)
       .innerJoin(squadPlayers, and(eq(squadPlayers.puuid, players.puuid), eq(squadPlayers.squadId, unowned.id)))
       .where(eq(players.isAdmin, true)).get()
+    const isTaken = legacyAdmin !== undefined && transaction.select({ userId: squadMembers.userId }).from(squadMembers)
+      .where(and(eq(squadMembers.squadId, unowned.id), eq(squadMembers.linkedPuuid, legacyAdmin.puuid), ne(squadMembers.userId, userId))).get() !== undefined
+    const link = legacyAdmin && !isTaken ? { linkedPuuid: legacyAdmin.puuid } : {} // someone else's link stays theirs
     transaction.update(squads).set({ ownerUserId: userId }).where(eq(squads.id, unowned.id)).run()
-    transaction.insert(squadMembers).values({ squadId: unowned.id, userId, role: "owner", linkedPuuid: legacyAdmin?.puuid ?? null, joinedAt: now })
-      .onConflictDoUpdate({ target: [squadMembers.squadId, squadMembers.userId], set: { role: "owner", linkedPuuid: legacyAdmin?.puuid ?? null } }).run()
+    transaction.insert(squadMembers).values({ squadId: unowned.id, userId, role: "owner", ...link, joinedAt: now })
+      .onConflictDoUpdate({ target: [squadMembers.squadId, squadMembers.userId], set: { role: "owner", ...link } }).run()
     return true
   }, { behavior: "immediate" })
 }

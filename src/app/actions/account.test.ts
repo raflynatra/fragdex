@@ -17,9 +17,8 @@ vi.mock("@/db/connection", async (importOriginal) => {
 })
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
 
-import { getLinkedPlayer } from "@/db/squads"
 import { listAccountSquads, listSignInProviders } from "@/db/account"
-import { deleteAccount, leaveSquad, setLinkedPlayer } from "./account"
+import { deleteAccount, leaveSquad } from "./account"
 
 const NOW = Date.parse("2026-11-20T12:00:00Z")
 let db: ReturnType<typeof openDatabase>["db"]
@@ -43,41 +42,6 @@ beforeEach(() => {
     { squadId: 1, puuid: "p1", addedAt: NOW }, { squadId: 1, puuid: "p2", addedAt: NOW }, { squadId: 1, puuid: "p3", status: "removed", removedAt: NOW, addedAt: NOW },
     { squadId: 2, puuid: "p3", addedAt: NOW },
   ]).run()
-})
-
-const linked = (squadId: number, userId: string) => getLinkedPlayer(db, squadId, userId)
-
-describe("setLinkedPlayer", () => {
-  it("rejects signed out and a non-member", async () => {
-    await expect(setLinkedPlayer("alpha", "p1")).rejects.toThrow()
-    harness.userId = "outsider"
-    await expect(setLinkedPlayer("alpha", "p1")).rejects.toThrow()
-  })
-
-  it("sets, changes and clears only the caller's own row", async () => {
-    harness.userId = "member"
-    expect(await setLinkedPlayer("alpha", "p2")).toEqual({ ok: true })
-    expect(linked(1, "member")).toBe("p2")
-    expect(linked(1, "other")).toBe("p1")
-    expect(linked(2, "member")).toBeNull()
-    expect(await setLinkedPlayer("alpha", null)).toEqual({ ok: true })
-    expect(linked(1, "member")).toBeNull()
-    expect(linked(1, "other")).toBe("p1")
-  })
-
-  it("rejects a player outside the Squad, a removed player and an unknown puuid", async () => {
-    harness.userId = "member"
-    for (const puuid of ["p3", "nobody"]) expect(await setLinkedPlayer("alpha", puuid)).toEqual({ ok: false, error: expect.any(String) })
-    expect(linked(1, "member")).toBeNull()
-  })
-
-  it("changes only that Squad's featured player", async () => {
-    harness.userId = "member"
-    await setLinkedPlayer("alpha", "p1")
-    expect(linked(1, "member")).toBe("p1")
-    expect(linked(2, "member")).toBeNull()
-    expect(listAccountSquads(db, "member").map((squad) => [squad.slug, squad.linkedPuuid])).toEqual([["alpha", "p1"], ["beta", null]])
-  })
 })
 
 describe("leaveSquad", () => {
