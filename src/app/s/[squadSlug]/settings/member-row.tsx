@@ -70,7 +70,7 @@ export function MemberRow({ squadSlug, member, joinedLabel, isYou, linkedPuuid, 
         <span className="text-xs text-muted-foreground">Joined {joinedLabel}</span>
       </div>
       <RolePill role={member.role === "owner" ? "owner" : "member"} />
-      <div className="order-last flex w-full items-center gap-2 lg:order-none lg:w-96">
+      <div className="flex w-full items-center gap-2 lg:w-96">
         <span aria-hidden className="shrink-0 text-xs text-muted-foreground">Linked Player</span>
         <Select value={linkedPuuid ?? NONE} onValueChange={changeLink} items={linkOptions} disabled={isPending}>
           <SelectTrigger aria-label={`Linked Player for ${member.name}`} className="min-w-0 flex-1 max-md:data-[size=default]:h-11">
