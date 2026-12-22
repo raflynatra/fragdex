@@ -31,12 +31,12 @@ test.beforeEach(async ({ context }) => {
 test("Admin shows Users, Squads and Sync health tabs with counts", async ({ page }) => {
   await page.goto("/admin")
   await expect(page.getByRole("heading", { name: "Admin", level: 1 })).toBeVisible()
-  for (const label of ["Users", "Squads", "Sync health"]) await expect(page.getByRole("tab", { name: new RegExp(`^${label} \\d+( needs attention)?$`) })).toBeVisible()
-  await expect(page.getByRole("tab", { name: /^Users/ })).toHaveAttribute("aria-selected", "true")
+  for (const label of ["Users", "Squads", "Sync health"]) await expect(page.getByRole("link", { name: new RegExp(`^${label} \\d+( needs attention)?$`) })).toBeVisible()
+  await expect(page.getByRole("link", { name: /^Users/ })).toHaveAttribute("aria-current", "page")
   const usersTable = page.getByRole("table", { name: "Users" })
   await expect(usersTable.getByText(graceEmail)).toBeVisible()
-  await page.getByRole("tab", { name: /^Squads/ }).click()
-  await expect(page.getByRole("tab", { name: /^Squads/ })).toHaveAttribute("aria-selected", "true")
+  await page.getByRole("link", { name: /^Squads/ }).click()
+  await expect(page.getByRole("link", { name: /^Squads/ })).toHaveAttribute("aria-current", "page")
   await expect(usersTable).toHaveCount(0)
 })
 
@@ -55,16 +55,16 @@ test("Needs attention banner, tab dots, Squads and Sync health content", async (
   await expect(banner).toContainText(attentionSquadName)
   await expect(banner).toContainText("API Key invalid")
   await expect(banner).toContainText("no Squad")
-  await expect(page.getByRole("tab", { name: /^Users/ }).getByTestId("tab-attention-dot")).toHaveCount(0)
-  await expect(page.getByRole("tab", { name: /^Squads/ }).getByTestId("tab-attention-dot")).toHaveCount(1)
-  await expect(page.getByRole("tab", { name: /^Sync health/ }).getByTestId("tab-attention-dot")).toHaveCount(1)
-  await page.getByRole("tab", { name: /^Squads/ }).click()
+  await expect(page.getByRole("link", { name: /^Users/ }).getByTestId("tab-attention-dot")).toHaveCount(0)
+  await expect(page.getByRole("link", { name: /^Squads/ }).getByTestId("tab-attention-dot")).toHaveCount(1)
+  await expect(page.getByRole("link", { name: /^Sync health/ }).getByTestId("tab-attention-dot")).toHaveCount(1)
+  await page.getByRole("link", { name: /^Squads/ }).click()
   const squadsTable = page.getByRole("table", { name: "Squads" })
   const attentionRow = squadsTable.getByRole("row", { name: new RegExp(attentionSquadName) })
   await expect(attentionRow).toContainText("Grace Admin")
   await expect(attentionRow).toContainText("invalid")
   await expect(attentionRow).toContainText("wxyz")
-  await page.getByRole("tab", { name: /^Sync health/ }).click()
+  await page.getByRole("link", { name: /^Sync health/ }).click()
   await expect(page.getByText("Last successful sync:")).toBeVisible()
   await expect(page.getByRole("table", { name: "Recent jobs" }).getByText("e2e boom")).toBeVisible()
   await expect(page.getByRole("table", { name: "Recent jobs" }).getByText("All Squads").first()).toBeVisible()
@@ -104,16 +104,15 @@ test("switching on applies at once, with no confirm", async ({ page }) => {
   expect(canCreate()).toBe(true)
 })
 
-test("Home and End move between tabs, and Tab reaches the panel", async ({ page }) => {
-  await page.goto("/admin")
-  await page.getByRole("tab", { name: /^Users/ }).focus()
-  await page.keyboard.press("End")
-  await expect(page.getByRole("tab", { name: /^Sync health/ })).toBeFocused()
-  await expect(page.getByRole("tab", { name: /^Sync health/ })).toHaveAttribute("aria-selected", "true")
-  await page.keyboard.press("Home")
-  await expect(page.getByRole("tab", { name: /^Users/ })).toBeFocused()
-  await page.keyboard.press("Tab")
-  await expect(page.getByRole("tabpanel")).toBeFocused()
+test("tabs are ?tab= links and an unknown tab falls back to Users", async ({ page }) => {
+  await page.goto("/admin?tab=sync-health")
+  await expect(page.getByRole("link", { name: /^Sync health/ })).toHaveAttribute("aria-current", "page")
+  await expect(page.getByText("Last successful sync:")).toBeVisible()
+  await expect(page.getByRole("table", { name: "Users" })).toHaveCount(0)
+  await page.goto("/admin?tab=bogus")
+  await expect(page.getByRole("link", { name: /^Users/ })).toHaveAttribute("aria-current", "page")
+  await expect(page.getByRole("table", { name: "Users" })).toBeVisible()
+  await expect(page.getByRole("link", { name: /^Squads/ })).not.toHaveAttribute("aria-current", "page")
 })
 
 test("a non-Operator gets not found", async ({ page, context }) => {
@@ -132,7 +131,7 @@ test.describe("layout", () => {
       await expect(page.getByRole("table", { name: "Users" })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       if (width < 768) {
-        expect((await page.getByRole("tab", { name: /^Users/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        expect((await page.getByRole("link", { name: /^Users/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
         // The switch's hit area is wider than its track: a point 20px above its centre still lands on it.
         const switchBox = (await creatorSwitch(page).boundingBox())!
         const isHitAboveTrack = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="switch"]') !== null, { x: switchBox.x + switchBox.width / 2, y: switchBox.y + switchBox.height / 2 - 20 })

@@ -1,6 +1,7 @@
 import { getSyncHealth, listAdminSquads, listFailedJobs } from "@/db/admin-health"
 import { Suspense } from "react"
 import { notFound } from "next/navigation"
+import { TabNav } from "@/components/layout/tab-nav"
 import { SectionHeading } from "@/components/atoms/section-heading"
 import { RolePill, StatusPill } from "@/components/atoms/pills"
 import { DataTable, type Column } from "@/components/data-table/data-table"
@@ -11,7 +12,6 @@ import { currentTimeMs } from "@/lib/directory"
 import { findNeedsAttention } from "@/lib/admin-attention"
 import { readAuthEnv } from "@/lib/auth-env"
 import { requireUser } from "@/lib/session"
-import { AdminTabs } from "./admin-tabs"
 import { CreatorToggle } from "./creator-toggle"
 import { NeedsAttentionBanner } from "./needs-attention-banner"
 import { SquadsTable } from "./squads-table"
@@ -49,7 +49,11 @@ function UsersTable({ adminUsers, operatorEmail }: { adminUsers: AdminUser[]; op
   )
 }
 
-async function AdminContent() {
+const ADMIN_TAB_KEYS = ["users", "squads", "sync-health"] as const
+
+async function AdminContent({ searchParams }: Pick<PageProps<"/admin">, "searchParams">) {
+  const { tab: rawTab } = await searchParams
+  const activeTab = ADMIN_TAB_KEYS.find((tabKey) => tabKey === rawTab) ?? "users" // unknown falls back to Users
   const currentUser = await requireUser()
   const operatorEmail = readAuthEnv().OPERATOR_EMAIL
   if (!isOperator(currentUser, operatorEmail)) notFound()
@@ -64,23 +68,28 @@ async function AdminContent() {
   return (
     <>
       <NeedsAttentionBanner flaggedSquads={flaggedSquads} reasonsBySquadId={attention.reasonsBySquadId} unattributedFailureCount={attention.unattributedFailureCount} />
-      <AdminTabs tabs={[
-        { key: "users", label: "Users", count: adminUsers.length, content: <UsersTable adminUsers={adminUsers} operatorEmail={operatorEmail} /> },
-        { key: "squads", label: "Squads", count: adminSquads.length, isFlagged: attention.isSquadsTabFlagged, content: <SquadsTable adminSquads={adminSquads} reasonsBySquadId={attention.reasonsBySquadId} /> },
+      <TabNav ariaLabel="Admin sections" activeKey={activeTab} items={[
+        { key: "users", label: "Users", href: "/admin?tab=users", count: adminUsers.length },
+        { key: "squads", label: "Squads", href: "/admin?tab=squads", count: adminSquads.length, isFlagged: attention.isSquadsTabFlagged },
         // The count is the failed jobs of the last 24 h: bounded, and it matches the red figure inside the tab.
-        { key: "health", label: "Sync health", count: health.failedCount, isFlagged: attention.isHealthTabFlagged, content: <SyncHealthPanel health={health} unattributedFailureCount={attention.unattributedFailureCount} nowMs={nowMs} /> },
+        { key: "sync-health", label: "Sync health", href: "/admin?tab=sync-health", count: health.failedCount, isFlagged: attention.isHealthTabFlagged },
       ]} />
+      <div className="mt-4">
+        {activeTab === "users" && <UsersTable adminUsers={adminUsers} operatorEmail={operatorEmail} />}
+        {activeTab === "squads" && <SquadsTable adminSquads={adminSquads} reasonsBySquadId={attention.reasonsBySquadId} />}
+        {activeTab === "sync-health" && <SyncHealthPanel health={health} unattributedFailureCount={attention.unattributedFailureCount} nowMs={nowMs} />}
+      </div>
     </>
   )
 }
 
-export default function AdminPage() {
+export default function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <div className="px-4 py-6 sm:px-6">
       <SectionHeading as="h1" className="mb-1">Admin</SectionHeading>
       <p className="mb-4 text-sm text-muted-foreground">Only Creators can create Squads. The Operator is always one.</p>
       <Suspense fallback={<LoadingBox className="h-24" />}>
-        <AdminContent />
+        <AdminContent searchParams={searchParams} />
       </Suspense>
     </div>
   )
