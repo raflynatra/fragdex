@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { players, squadMembers, squadPlayers, squads, users } from "@/db/schema"
 import { E2E_AUTH_ENV } from "./auth-env"
 import { seedSignedInUser } from "./auth-session"
-import { expect, signedInCookie, test } from "./fixtures"
+import { expect, SIGNED_IN_TOKEN, signedInCookie, test } from "./fixtures"
 import { ADMIN_RIOT_ID, readDatabase } from "./harness"
 
 // Retry the click: a Squad page hydrates after first paint, and a click before that opens nothing.
@@ -204,24 +204,29 @@ function seedAccountUser(token: string, roles: ["owner" | "member", "owner" | "m
   })
 }
 
-// The Account page is client-hydrated: React attaches __reactProps$ to the Squad chips once it has, and a radio clicked before that would save nothing.
+// The Account page is client-hydrated: React attaches __reactProps$ to the Squad chips once it has, and a click before that does nothing.
 async function gotoAccount(page: import("@playwright/test").Page) {
   await page.goto("/account")
   await page.waitForFunction(() => Object.keys(document.querySelector("nav[aria-label='Your Squads'] button") ?? {}).some((key) => key.startsWith("__reactProps")))
 }
 
-test("a Linked Player set on /account features them on that Squad's Home only, and the menu switches Squads", async ({ page, context }) => {
+test("Account shows the Linked Player of each Squad read-only, and the menu switches Squads", async ({ page, context }) => {
   seedAccountUser("e2e-acct-link", ["member", "member"])
+  const riotId = `LinkableA#${"e2e-acct-link".length}a`
+  readDatabase((db) => db.update(squadMembers).set({ linkedPuuid: "puuid-e2e-acct-link-a" })
+    .where(and(eq(squadMembers.userId, "user-e2e-acct-link"), eq(squadMembers.squadId, db.select().from(squads).where(eq(squads.slug, "e2e-acct-link-a")).get()!.id))).run())
   await signInAs(context, "e2e-acct-link")
   await gotoAccount(page)
   const panel = page.getByRole("region", { name: /^Account [AB]$/ })
-  await expect(panel.getByRole("link", { name: "Account A" })).toBeVisible()
-  await panel.getByText(`LinkableA#${"e2e-acct-link".length}a`, { exact: true }).click()
-  await expect(panel.getByText("Saved")).toBeVisible()
+  await expect(panel.getByText(riotId, { exact: true })).toBeVisible()
+  await expect(panel.getByRole("radio")).toHaveCount(0)
+  await expect(panel.getByRole("link", { name: /Settings/ })).toHaveCount(0)
+  await page.getByRole("navigation", { name: "Your Squads" }).getByRole("button", { name: /Account B/ }).click()
+  await expect(panel.getByText("Not linked yet. Ask the Owner to link you.")).toBeVisible()
   // Seeded players have no Matches, so Home lists no cards; the Squad chrome (avatar menu) shows the Linked Player instead.
   await page.goto("/s/e2e-acct-link-a")
   await openAccountMenu(page)
-  await expect(page.getByText(`LinkableA#${"e2e-acct-link".length}a`)).toBeVisible()
+  await expect(page.getByText(riotId)).toBeVisible()
   await page.goto("/s/e2e-acct-link-b")
   await openAccountMenu(page)
   await expect(page.getByText("No Linked Player yet")).toBeVisible()
@@ -230,27 +235,86 @@ test("a Linked Player set on /account features them on that Squad's Home only, a
   await expect(page).toHaveURL(/\/s\/e2e-acct-link-a$/)
 })
 
-test("the Linked Player set on /account shows the You marker on the seeded Squad's Home", async ({ page }) => {
+test("the Owner links a Member in Settings, who sees You on Home and a read-only Account; a taken player isn't offered and unlinking works", async ({ page, context }) => {
   const seededOwnerWhere = eq(squadMembers.userId, "user-e2e-signed-in-session")
   const seededLinkedPuuid = readDatabase((db) => db.select().from(squadMembers).where(seededOwnerWhere).get()!.linkedPuuid)
   expect(seededLinkedPuuid).toBeTruthy()
+  const memberId = readDatabase((db) => {
+    const userId = seedSignedInUser(db, { token: "e2e-linkee", email: "linkee@example.test", name: "Linkee" })
+    db.insert(squadMembers).values({ squadId: db.select().from(squads).where(eq(squads.slug, "squad")).get()!.id, userId, role: "member", joinedAt: Date.now() }).run()
+    return userId
+  })
+  const linkOfMember = () => readDatabase((db) => db.select().from(squadMembers).where(eq(squadMembers.userId, memberId)).get()!.linkedPuuid)
+  const row = (name: string) => page.getByRole("listitem").filter({ hasText: name })
+  const control = (name: string) => page.getByRole("combobox", { name: `Linked Player for ${name}` })
+  async function openOptions(name: string) {
+    await expect(async () => { // a click before hydration opens nothing
+      await control(name).click()
+      await expect(page.getByRole("option", { name: "Not linked" })).toBeVisible({ timeout: 1000 })
+    }).toPass()
+  }
+  async function choose(name: string, option: string) {
+    await openOptions(name)
+    await page.getByRole("option", { name: option }).click()
+    await expect(row(name).getByText("Saved")).toBeVisible()
+  }
   const youMarker = page.getByRole("table", { name: "Tracked Players" }).getByRole("row").filter({ has: page.getByRole("link", { name: ADMIN_RIOT_ID }) }).getByText("You", { exact: true })
-  async function chooseLinkedPlayer(label: string) {
-    await gotoAccount(page)
-    const panel = page.getByRole("region").filter({ hasText: "Which Tracked Player are you?" }) // the seeded Squad's name is not Account A/B
-    await panel.getByText(label, { exact: true }).click()
-    await expect(panel.getByText("Saved")).toBeVisible()
+  try {
+    await page.goto("/s/squad/settings?tab=members")
+    await expect(control("E2E Player")).toContainText(ADMIN_RIOT_ID)
+    await openOptions("Linkee")
+    await expect(page.getByRole("option", { name: ADMIN_RIOT_ID })).toHaveCount(0) // taken by the Owner
+    await page.keyboard.press("Escape")
+    await choose("E2E Player", "Not linked")
+    await choose("Linkee", ADMIN_RIOT_ID)
+    await expect(control("Linkee")).toContainText(ADMIN_RIOT_ID)
+    await openOptions("E2E Player")
+    await expect(page.getByRole("option", { name: ADMIN_RIOT_ID })).toHaveCount(0)
+    await page.keyboard.press("Escape")
+
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto("/s/squad/settings?tab=members")
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+      expect((await row("Linkee").getByText("Linkee", { exact: true }).boundingBox())!.width).toBeGreaterThan(40) // #214: the name must not collapse
+      if (width < 768) {
+        for (const target of [control("Linkee"), row("Linkee").getByRole("button", { name: "Remove" }), row("Linkee").getByRole("button", { name: "Make Owner" })]) {
+          expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        }
+      }
+      await page.screenshot({ path: `test-results/239/members-${width}.png`, fullPage: true })
+      await page.goto("/account")
+      await expect(page.getByRole("link", { name: "Manage links in Settings → Members" })).toHaveAttribute("href", "/s/squad/settings?tab=members")
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+      await page.screenshot({ path: `test-results/239/account-owner-${width}.png`, fullPage: true })
+    }
+
+    await signInAs(context, "e2e-linkee")
+    await page.goto("/s/squad")
+    await expect(youMarker).toBeVisible()
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto("/account")
+      await expect(page.getByRole("region", { name: /./ }).getByText(ADMIN_RIOT_ID, { exact: true })).toBeVisible()
+      await expect(page.getByRole("radio")).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+      await page.screenshot({ path: `test-results/239/account-member-${width}.png`, fullPage: true })
+    }
+
+    await signInAs(context, SIGNED_IN_TOKEN)
+    await page.goto("/s/squad/settings?tab=members")
+    await choose("Linkee", "Not linked")
+    expect(linkOfMember()).toBeNull()
+    await signInAs(context, "e2e-linkee")
     await page.goto("/s/squad")
     await expect(page.getByRole("link", { name: ADMIN_RIOT_ID })).toBeVisible()
-  }
-  try {
-    await chooseLinkedPlayer("None")
     await expect(youMarker).toHaveCount(0)
-    await chooseLinkedPlayer(ADMIN_RIOT_ID)
-    await expect(youMarker).toBeVisible()
   } finally {
     // Leave the shared seed as found for the specs that follow.
-    readDatabase((db) => db.update(squadMembers).set({ linkedPuuid: seededLinkedPuuid }).where(seededOwnerWhere).run())
+    readDatabase((db) => {
+      db.delete(squadMembers).where(eq(squadMembers.userId, memberId)).run()
+      db.update(squadMembers).set({ linkedPuuid: seededLinkedPuuid }).where(seededOwnerWhere).run()
+    })
   }
 })
 
