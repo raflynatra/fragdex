@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { AgentIcon } from "@/components/atoms/agent-icon"
+import { RiotId } from "@/components/atoms/riot-id"
 import { Button } from "@/components/ui/button"
 import type { PlayerRowData } from "@/lib/player-rows"
 import { carryParams, profileHref } from "@/lib/act-filter"
@@ -21,14 +22,8 @@ type Props = {
 }
 
 export function PlayerRow({ row, agent, nowMs, squadSlug, carriedQuery, otherTrackedCount, isBusy, onRemove, onUndo, onDismiss }: Props) {
-  const [name, tag] = row.riotId.split("#")
+  const [name] = row.riotId.split("#")
   const isLinked = row.status === "active" || row.status === "backfilling" || row.status === "queued"
-  const idContent = (
-    <>
-      <span className="truncate">{name}</span>
-      {tag !== undefined && <span className="shrink-0 text-muted-foreground">#{tag}</span>}
-    </>
-  )
 
   if (row.status === "error") {
     return (
@@ -52,12 +47,12 @@ export function PlayerRow({ row, agent, nowMs, squadSlug, carriedQuery, otherTra
       {isLinked ? (
         <Link
           href={carryParams(profileHref(squadSlug, row.riotId), new URLSearchParams(carriedQuery))}
-          className="flex min-w-0 flex-1 rounded-md font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 flex-1 rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {idContent}
+          <RiotId riotId={row.riotId} />
         </Link>
       ) : (
-        <span className="flex min-w-0 flex-1 font-semibold">{idContent}</span>
+        <RiotId riotId={row.riotId} className="flex-1" />
       )}
       <div className="flex shrink-0 items-center gap-2 xl:w-24">
         <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs uppercase text-muted-foreground">{row.region}</span>

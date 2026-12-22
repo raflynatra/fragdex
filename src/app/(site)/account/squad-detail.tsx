@@ -7,10 +7,13 @@ import { cn } from "cn"
 import { leaveSquad } from "@/app/actions/account"
 import { destructiveConfirmClassName, destructiveTriggerClassName } from "@/components/atoms/destructive-style"
 import { RolePill } from "@/components/atoms/pills"
+import { RiotId } from "@/components/atoms/riot-id"
 import { Button } from "@/components/ui/button"
 import type { AccountSquad } from "@/db/account"
 
 const SERVER_ERROR = "Something went wrong. Try again."
+// The label carries the Squad name (up to 50 characters), so it wraps inside the button.
+const leaveButtonClassName = "h-auto min-h-7 max-w-full shrink py-1 whitespace-normal wrap-anywhere max-md:min-h-11"
 const formatJoined = (joinedAt: number) => new Date(joinedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
 
 /** The detail side of Account: one Squad's stats, the Linked Player (read-only; the Owner changes it in Settings) and a two-step Leave. An Owner's Leave is disabled with its reason. */
@@ -40,7 +43,7 @@ export function SquadDetail({ squad }: { squad: AccountSquad }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Link href={`/s/${squad.slug}`} className="rounded-md font-display text-xl font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{squad.name}</Link>
+        <Link href={`/s/${squad.slug}`} className="min-w-0 rounded-md font-display text-xl font-semibold wrap-anywhere outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{squad.name}</Link>
         <RolePill role={squad.role} />
       </div>
       <dl className="grid grid-cols-3 gap-3">
@@ -55,7 +58,7 @@ export function SquadDetail({ squad }: { squad: AccountSquad }) {
         <h3 className="font-medium">Linked Player</h3>
         {linkedRiotId ? (
           <>
-            <p className="mt-1 break-words font-semibold">{linkedRiotId}</p>
+            <p className="mt-1"><RiotId riotId={linkedRiotId} /></p>
             <p className="mt-0.5 text-xs text-muted-foreground">Featured first on this Squad&apos;s Home.</p>
           </>
         ) : (
@@ -70,18 +73,18 @@ export function SquadDetail({ squad }: { squad: AccountSquad }) {
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
         {squad.role === "owner" ? (
           <>
-            <Button size="sm" variant="outline" className="max-md:h-11" disabled aria-describedby={leaveReasonId}>Leave {squad.name}</Button>
+            <Button size="sm" variant="outline" className={leaveButtonClassName} disabled aria-describedby={leaveReasonId}>Leave {squad.name}</Button>
             <span id={leaveReasonId} className="text-xs text-muted-foreground">Owners can&apos;t leave: transfer ownership or delete the Squad first</span>
           </>
         ) : isConfirmingLeave ? (
           <>
-            <Button size="sm" variant="outline" className={cn("max-md:h-11", destructiveConfirmClassName)} disabled={isPending} onClick={() => run(() => leaveSquad(squad.slug), () => router.refresh())}>
+            <Button size="sm" variant="outline" className={cn(leaveButtonClassName, destructiveConfirmClassName)} disabled={isPending} onClick={() => run(() => leaveSquad(squad.slug), () => router.refresh())}>
               Confirm leave {squad.name}
             </Button>
             <Button size="sm" variant="outline" className="max-md:h-11" onClick={() => { setIsConfirmingLeave(false); setError(null); requestAnimationFrame(() => leaveButtonRef.current?.focus()) }}>Cancel</Button>
           </>
         ) : (
-          <Button ref={leaveButtonRef} size="sm" variant="outline" className={cn("max-md:h-11", destructiveTriggerClassName)} onClick={() => setIsConfirmingLeave(true)}>
+          <Button ref={leaveButtonRef} size="sm" variant="outline" className={cn(leaveButtonClassName, destructiveTriggerClassName)} onClick={() => setIsConfirmingLeave(true)}>
             Leave {squad.name}
           </Button>
         )}
