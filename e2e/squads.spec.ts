@@ -257,6 +257,7 @@ test("the Owner links a Member in Settings, who sees You on Home and a read-only
     await openOptions(name)
     await page.getByRole("option", { name: option }).click()
     await expect(row(name).getByText("Saved")).toBeVisible()
+    await expect(control(name)).toBeFocused()
   }
   const youMarker = page.getByRole("table", { name: "Tracked Players" }).getByRole("row").filter({ has: page.getByRole("link", { name: ADMIN_RIOT_ID }) }).getByText("You", { exact: true })
   try {
@@ -266,7 +267,39 @@ test("the Owner links a Member in Settings, who sees You on Home and a read-only
     await expect(page.getByRole("option", { name: ADMIN_RIOT_ID })).toHaveCount(0) // taken by the Owner
     await page.keyboard.press("Escape")
     await choose("E2E Player", "Not linked")
-    await choose("Linkee", ADMIN_RIOT_ID)
+
+    // The player gets taken while the options are open: the change is refused and focus stays on the control.
+    await openOptions("Linkee")
+    readDatabase((db) => db.update(squadMembers).set({ linkedPuuid: seededLinkedPuuid }).where(seededOwnerWhere).run())
+    await page.getByRole("option", { name: ADMIN_RIOT_ID }).click()
+    await expect(row("Linkee").getByRole("alert")).toContainText("already linked")
+    await expect(control("Linkee")).toBeFocused()
+    await choose("E2E Player", "Not linked")
+
+    // Hold the save: the control keeps focus, is marked busy and sends no second change.
+    let sentChanges = 0
+    let releaseSave = () => {}
+    const saveHeld = new Promise<void>((resolve) => { releaseSave = resolve })
+    await page.route("**/s/squad/settings**", async (route) => {
+      if (route.request().method() === "POST") {
+        sentChanges++
+        await saveHeld
+      }
+      await route.continue()
+    })
+    await openOptions("Linkee")
+    await page.getByRole("option", { name: ADMIN_RIOT_ID }).click()
+    await expect(control("Linkee")).toHaveAttribute("aria-busy", "true")
+    await expect(control("Linkee")).toBeFocused()
+    await openOptions("Linkee")
+    await page.getByRole("option", { name: "Not linked" }).click()
+    await page.keyboard.press("Escape")
+    releaseSave()
+    await expect(row("Linkee").getByText("Saved")).toBeVisible()
+    await expect(control("Linkee")).toBeFocused()
+    expect(sentChanges).toBe(1)
+    await page.unroute("**/s/squad/settings**")
+    await expect(row("Linkee").getByText("Saved")).toHaveCount(0, { timeout: 8000 })
     await expect(control("Linkee")).toContainText(ADMIN_RIOT_ID)
     await openOptions("E2E Player")
     await expect(page.getByRole("option", { name: ADMIN_RIOT_ID })).toHaveCount(0)

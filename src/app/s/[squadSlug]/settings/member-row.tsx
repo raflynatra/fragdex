@@ -1,7 +1,7 @@
 "use client"
 
 import { RolePill } from "@/components/atoms/pills"
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { cn } from "cn"
 import { Check } from "lucide-react"
 import { removeSquadMember, setMemberLinkedPlayer, transferSquadOwnership } from "@/app/actions/members"
@@ -28,6 +28,11 @@ export function MemberRow({ squadSlug, member, joinedLabel, isYou, linkedPuuid, 
   const [confirming, setConfirming] = useState<"remove" | "transfer" | null>(null)
   const [error, setError] = useState("")
   const [isSaved, setIsSaved] = useState(false)
+  useEffect(() => {
+    if (!isSaved) return
+    const timer = setTimeout(() => setIsSaved(false), 4000)
+    return () => clearTimeout(timer)
+  }, [isSaved])
   const linkOptions = [{ value: NONE, label: "Not linked" }, ...playerOptions.map((trackedPlayer) => ({ value: trackedPlayer.puuid, label: trackedPlayer.riotId }))]
 
   function changeLink(nextValue: string | null) {
@@ -72,8 +77,9 @@ export function MemberRow({ squadSlug, member, joinedLabel, isYou, linkedPuuid, 
       <RolePill role={member.role === "owner" ? "owner" : "member"} />
       <div className="flex w-full items-center gap-2 lg:w-96">
         <span aria-hidden className="shrink-0 text-xs text-muted-foreground">Linked Player</span>
-        <Select value={linkedPuuid ?? NONE} onValueChange={changeLink} items={linkOptions} disabled={isPending}>
-          <SelectTrigger aria-label={`Linked Player for ${member.name}`} className="min-w-0 flex-1 max-md:data-[size=default]:h-11">
+        <Select value={linkedPuuid ?? NONE} onValueChange={changeLink} items={linkOptions} readOnly={isPending}>
+          {/* readOnly, not disabled: a disabled trigger drops focus to <body> */}
+          <SelectTrigger aria-label={`Linked Player for ${member.name}`} aria-busy={isPending} className="min-w-0 flex-1 aria-busy:opacity-50 max-md:data-[size=default]:h-11">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
