@@ -48,10 +48,20 @@ function AccountMenuPopover({ admin, squadSlug, isOwner, user, isOperator, squad
             </span>
             <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">You</span>
           </div>
+        ) : isOwner ? (
+          <div className="flex flex-col border-t border-border pt-1">
+            <Link
+              href={carriedParams ? carryParams(`/s/${squadSlug}/settings?tab=members`, carriedParams) : `/s/${squadSlug}/settings?tab=members`}
+              className={`${itemClassName} text-muted-foreground underline underline-offset-4`}
+              onClick={() => setIsOpen(false)}
+            >
+              No Linked Player yet
+            </Link>
+          </div>
         ) : (
-          <p className="border-t border-border px-2 py-1.5 text-muted-foreground">No Linked Player yet</p>
+          <p className="border-t border-border px-2 py-1.5 text-muted-foreground">No Linked Player yet. Ask the Owner to link you.</p>
         )}
-        {squadSlug !== null && <nav aria-label="Admin" className="flex flex-col border-t border-border pt-1">
+        {squadSlug !== null && (admin || isOwner) && <nav aria-label="Admin" className="flex flex-col border-t border-border pt-1">
           {admin && (
             <Link
               href={carriedParams ? carryParams(profileHref(squadSlug, admin.riotId), carriedParams) : profileHref(squadSlug, admin.riotId)}
