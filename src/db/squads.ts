@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, ne } from "drizzle-orm"
 import type { openDatabase } from "./connection"
-import { players, squadApiKeys, squadMembers, squadPlayers, squads, syncJobs, users } from "./schema"
+import { playerInvites, players, squadApiKeys, squadMembers, squadPlayers, squads, syncJobs, users } from "./schema"
 
 type Db = ReturnType<typeof openDatabase>["db"]
 
@@ -132,6 +132,7 @@ export function queueDeleteSquad(db: Db, squadId: number, now: number = Date.now
     transaction.delete(squadMembers).where(eq(squadMembers.squadId, squadId)).run()
     transaction.delete(squadApiKeys).where(eq(squadApiKeys.squadId, squadId)).run()
     transaction.update(squads).set({ inviteToken: null }).where(eq(squads.id, squadId)).run()
+    transaction.delete(playerInvites).where(eq(playerInvites.squadId, squadId)).run()
     transaction.insert(syncJobs).values({ kind: "delete_squad", squadId, status: "pending", createdAt: now }).run()
   })
 }
