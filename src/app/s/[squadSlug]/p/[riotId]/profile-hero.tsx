@@ -32,7 +32,7 @@ export interface ProfileHeroProps {
 
 const pictureClassName = "size-12 ring-2 ring-primary ring-offset-2 ring-offset-card sm:size-16"
 
-/** Winner A, compact band: full-width, no radius, two short rows (identity, then rank + RR + Last 10) and the tab row. */
+/** Winner A, compact band (48 px taller from xl, where the agent art shows): full-width, no radius, two short rows (identity, then rank + RR + Last 10) and the tab row. */
 export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, mapSplashUrl, agent, cardUrl, rank, rankLabelPrefix, peakRankName, lastTen, compareHref, tabs }: ProfileHeroProps) {
   const isUnderThreshold = isUnderRankThreshold(matchCount)
   return (
@@ -45,10 +45,10 @@ export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, map
         <img
           src={agent.portraitUrl}
           alt=""
-          className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-1/3 object-contain object-right opacity-50 [mask-image:linear-gradient(to_right,transparent,black_50%)] xl:block"
+          className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-1/3 max-w-lg object-cover object-[50%_12%] opacity-50 [mask-image:linear-gradient(to_right,transparent,black_50%)] xl:block"
         />
       )}
-      <div className="relative mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-5">
+      <div className="relative mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-5 xl:pt-9">
         <div className="flex items-center gap-3">
           {cardUrl
             ? <span aria-hidden className="inline-flex shrink-0"><AgentIcon iconUrl={cardUrl} name={riotId} className={pictureClassName} showTitle={false} /></span> // decorative: the Riot ID is beside it
@@ -61,7 +61,7 @@ export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, map
           </div>
           <Link href={compareHref} className={buttonVariants({ variant: "outline", className: "bg-background/80 max-md:h-11 max-md:px-4 dark:bg-background/80" })}>Compare</Link>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 pb-3 sm:mt-4">
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 pb-3 sm:mt-4 xl:mt-8 xl:pb-7">
           {rank ? (
             <div className="flex min-w-64 flex-1 items-center gap-3 md:max-w-xl">
               <RankEmblem iconUrl={rank.iconUrl} name={rank.name} size={44} />
