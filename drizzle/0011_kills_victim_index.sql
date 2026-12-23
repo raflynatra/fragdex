@@ -1,0 +1,1 @@
+CREATE INDEX `kills_victim_match_idx` ON `kills` (`victim_puuid`,`match_id`);

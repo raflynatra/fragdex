@@ -77,7 +77,7 @@ SQLite (WAL) via Drizzle + better-sqlite3 `[SPEC §6]`. `raw_matches` is the sou
 | `sync_jobs` | see `docs/api/api-contracts.md` §3.2 | `[ADR-3]` (name: C-2) |
 
 ## 2. Indexes (proposed)
-`matches(queue_id, season_id, started_at)`, `match_players(puuid, match_id)`, `match_players(match_id, party_id)`, `kills(match_id, round_no, time_ms)`, `mmr_history(puuid, date)`, `sync_jobs(status, created_at)`.
+`matches(queue_id, season_id, started_at)`, `match_players(puuid, match_id)`, `match_players(match_id, party_id)`, `kills(match_id, round_no, time_ms)`, `kills(killer_puuid, match_id)`, `kills(victim_puuid, match_id)`, `mmr_history(puuid, date)`, `sync_jobs(status, created_at)`.
 
 ## 3. Transformation rules (normalize)
 1. Decompress → validate with Zod (fields above only) → derive rows in one transaction; re-running is idempotent (delete derived rows for the match, insert again).
