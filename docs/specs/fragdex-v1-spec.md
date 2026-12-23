@@ -72,7 +72,7 @@ Requirement IDs FR-1..FR-11 map to features F1..F11. Detail lives in the feature
 Server-only query layer `[AC] 3.5`, computed at request time per Mode and Act: `getProfileSummary`, `getAgentStats`, `getMapStats`, `getWeaponStats`, `getTeammateStats`, `getMatchHistory`, `getMatchDetail`, `getDirectory`, `getAwards`, `getRecords`, `getCompare`, `getSyncStatus`, with `filter = { queueId, seasonId | "all" }`. Formulas in section 7.
 
 ### FR-5 App shell (F5)
-- Sticky header: logo "FRAGDEX" with tagline "Valorant squad stats", nav (Home, Squad only), Mode select, Act select, sync chip with popover (recent jobs and "Sync now"), Admin avatar. No search in v1.
+- Sticky header: logo "FRAGDEX" with tagline "Valorant squad stats", nav (Home, Squad only), Mode select (only Modes the app has a name for, #251), Act select, sync chip with popover (recent jobs and "Sync now"), Admin avatar. No search in v1.
 - Failure banner under the header only when a job failed. Tab title "Fragdex · Valorant squad stats". Footer: Riot "isn't endorsed by Riot Games" notice naming Fragdex, plus "Data: HenrikDev · Assets: valorant-api.com".
 - Mode and Act live in the URL (`mode`, `act`; `act=all` is All-time) and are carried across links. Defaults: `competitive`; newest Act with at least 1 non-Excluded Match.
 - Live refresh: poll the latest job time every 10 s; on change `router.refresh()` keeping scroll and tab.
@@ -108,7 +108,7 @@ Server-only query layer `[AC] 3.5`, computed at request time per Mode and Act: `
 Fetch agents, maps, competitive tiers, weapons, seasons from valorant-api.com into `content`; refresh when a stored Match carries a new `metadata.game_version`. Images hot-linked from `media.valorant-api.com` (allowed in `next.config.ts`). Fetch failure keeps the previous cache. Missing row falls back to the name in the Match JSON.
 
 ### FR-11 Compare `/compare?players=...` (F11, added S-2)
-- 2-5 Tracked Players for the current Mode and Act. Chip row (x removes, "+ add" popover).
+- 2-5 Tracked Players for the current Mode and Act. Chip row (x removes, "+ Add" popover).
 - Stat duel table: rank (current, or "Peak · {Act}"), Matches, Win%, ACS, Performance Score, K/D, ADR, HS%, KAST, First Bloods, First Deaths, Clutches won; best value per row bold in accent colour (lower is better for First Deaths; ties highlight all).
 - Together and Head-to-Head: one row per pair, sorted by Matches together, expandable to latest 5 Matches. Agents and Maps: top 3 agents and win% per map per player.
 - No prototype exists; layout per `ui-specifications.md`.

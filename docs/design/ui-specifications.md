@@ -30,7 +30,7 @@ Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · na
 - Teammates: table (teammate, Matches together, win% bar, Head-to-Head W–L) + Stacks (A-6).
 
 ## Compare (no prototype; F11)
-- Chip row: selected players (avatar, Riot ID, ×) + "+ add" popover listing other Tracked Players, max 5.
+- Chip row: selected players (avatar, Riot ID, ×) + "+ Add" popover listing other Tracked Players, max 5.
 - Stat duel table: player headers (agent portrait, Riot ID, rank) as columns; rows Matches, Win%, ACS, Performance Score, K/D, ADR, HS%, KAST, First Bloods, First Deaths, Clutches won; best value per row bold in the accent colour.
 - Together & Head-to-Head: pair list rows "A + B · Together N · win% bar · H2H W–L", expandable to the latest 5 Matches (`MatchRow`).
 - Agents & Maps: aligned per-player columns, top 3 agents and win% per map.

@@ -196,11 +196,11 @@ test.describe("Compare: grouped table", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
     })
 
-    test("at 390px the + add options and header names are at least 44px tall", async ({ page }) => {
+    test("at 390px the + Add options and header names are at least 44px tall", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 900 })
       await page.goto("/s/squad/compare?players=Player0-1000,Player4-1004")
       expect((await statTable(page).locator("thead th a").first().boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      await page.getByRole("button", { name: "+ add" }).click()
+      await page.getByRole("button", { name: "+ Add" }).click()
       const option = page.getByRole("dialog").getByRole("link").first()
       // The popover zooms in on open, so poll until it settles at full size.
       await expect.poll(async () => (await option.boundingBox())!.height).toBeGreaterThanOrEqual(44)
@@ -213,10 +213,10 @@ test.describe("Compare: grouped table", () => {
       expect(new Set(nameTops).size).toBe(1)
     })
 
-    test("at 390px the chip remove links and + add are at least 44px tall", async ({ page }) => {
+    test("at 390px the chip remove links and + Add are at least 44px tall", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 900 })
       await page.goto(comparePath)
-      for (const control of [page.getByRole("link", { name: /^Remove / }).first(), page.getByRole("button", { name: "+ add" })]) {
+      for (const control of [page.getByRole("link", { name: /^Remove / }).first(), page.getByRole("button", { name: "+ Add" })]) {
         expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       }
     })

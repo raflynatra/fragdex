@@ -10,8 +10,8 @@ export interface ModeOption {
 }
 
 /**
- * Nicer names for queue ids. Only competitive/unrated are verified (fixture `queue.name`); the rest were not verified
- * against live Henrik data. The Match table stores no `queue.name`, so unknown ids fall back to the raw queue_id.
+ * Names of the Modes the Mode selector offers, by queue id. A Mode without a name here is hidden (#251): its Matches stay stored,
+ * and adding its name brings them back.
  */
 export const MODE_LABELS: Record<string, string> = {
   competitive: "Competitive",
@@ -26,7 +26,7 @@ export const MODE_LABELS: Record<string, string> = {
   ggteam: "Escalation",
 }
 
-/** Modes with at least one non-Excluded Match; Competitive is always listed first. 8-team Modes never reach `matches`. */
+/** Named Modes with at least one non-Excluded Match; Competitive is always listed first. 8-team Modes never reach `matches`. */
 export function getPlayedModes(db: ReturnType<typeof openDatabase>["db"]): ModeOption[] {
   const playedQueueIds = db
     .selectDistinct({ queueId: matches.queueId })
@@ -34,6 +34,6 @@ export function getPlayedModes(db: ReturnType<typeof openDatabase>["db"]): ModeO
     .where(and(eq(matches.isCustom, false), eq(matches.isRemake, false)))
     .all()
     .map((row) => row.queueId)
-  const otherQueueIds = playedQueueIds.filter((queueId) => queueId !== DEFAULT_MODE).sort()
-  return [DEFAULT_MODE, ...otherQueueIds].map((queueId) => ({ value: queueId, label: MODE_LABELS[queueId] ?? queueId }))
+  const otherQueueIds = playedQueueIds.filter((queueId) => queueId !== DEFAULT_MODE && Object.hasOwn(MODE_LABELS, queueId)).sort()
+  return [DEFAULT_MODE, ...otherQueueIds].map((queueId) => ({ value: queueId, label: MODE_LABELS[queueId] }))
 }

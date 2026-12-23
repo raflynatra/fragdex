@@ -120,7 +120,7 @@ export default async function ComparePage(props: PageProps<"/s/[squadSlug]/compa
       <ChipRow chips={chips} addOptions={addOptions} />
       {puuids.length >= MIN_COMPARE_PLAYERS && <CompareLegend />}
       {puuids.length < MIN_COMPARE_PLAYERS ? (
-        <EmptyBox message="Add a friend to compare" hint="Pick at least two Tracked Players with + add." />
+        <EmptyBox message="Add a friend to compare" hint="Pick at least two Tracked Players with + Add." />
       ) : (
         <>
           <StatTable players={comparePlayers} rankLabelPrefix={isPeakRank ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null} />
