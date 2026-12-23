@@ -4,7 +4,7 @@ import { AddPlayerPopover } from "./add-player-popover"
 
 export interface PlayerChip { riotId: string; removeHref: string }
 
-/** One chip per selected player (x removes via the URL) plus the "+ add" popover while under 5 players. */
+/** One chip per selected player (x removes via the URL) plus the "+ Add" popover while under 5 players. */
 export function ChipRow({ chips, addOptions }: { chips: PlayerChip[]; addOptions: { riotId: string; href: string }[] }) {
   return (
     <div className="flex flex-wrap items-center gap-2">

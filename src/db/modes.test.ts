@@ -15,16 +15,16 @@ describe("getPlayedModes", () => {
     expect(getPlayedModes(db)).toEqual([{ value: "competitive", label: "Competitive" }])
   })
 
-  it("lists played non-Excluded Modes with labels, falling back to the stored id", () => {
+  it("lists played non-Excluded Modes with labels, and hides Modes without a name or an id", () => {
     const { db } = openDatabase(":memory:")
     migrateDatabase(db)
     addMatch(db, "a", { queueId: "unrated" })
     addMatch(db, "b", { queueId: "newmode" })
+    addMatch(db, "blank", { queueId: "" })
     addMatch(db, "c", { queueId: "deathmatch", isCustom: true })
     addMatch(db, "d", { queueId: "spikerush", isRemake: true })
     expect(getPlayedModes(db)).toEqual([
       { value: "competitive", label: "Competitive" },
-      { value: "newmode", label: "newmode" },
       { value: "unrated", label: "Unrated" },
     ])
   })
