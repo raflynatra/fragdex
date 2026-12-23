@@ -166,7 +166,7 @@ Do not create a Squad in the app before the worker has run once. The legacy migr
 Version 2.0.0 needs sign-in and new settings, so it doesn't start on a 1.0.0 setup until you do this:
 
 1. Stop the app and copy the `data/` folder somewhere safe. The upgrade changes the database, and nothing changes it back.
-2. Get the new version, then run `npm install`.
+2. Get the new version, then run `npm install`. If it stops at `better-sqlite3` asking for Python, run `npm install --ignore-scripts` instead: the package already includes built files.
 3. Fill in the new values in `.env.local` (see [Local setup](#local-setup)). Keep `HENRIKDEV_API_KEY` for the first start: the worker encrypts it into your first Squad.
 4. Run `npm run build` and `npm start`, and follow [Local first start](#local-first-start) for an existing database: let the worker run before you sign in with the `OPERATOR_EMAIL` account.
 5. Once the Squad's Settings show the API Key as "Valid", you can delete `HENRIKDEV_API_KEY`. `tracked-players.json` is no longer read.
