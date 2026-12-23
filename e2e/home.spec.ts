@@ -395,7 +395,7 @@ test.describe("the banner for a viewer with no Linked Player", () => {
     expect(dismissal).toMatchObject({ value: "1", path: "/", httpOnly: true, sameSite: "Lax", secure: false }) // the e2e base URL is http
     const lifetimeDays = (dismissal.expires - Date.now() / 1000) / 86_400
     expect(lifetimeDays).toBeGreaterThan(364)
-    expect(lifetimeDays).toBeLessThanOrEqual(365)
+    expect(lifetimeDays).toBeLessThan(365.001) // the browser and Node clocks differ by a few ms
 
     await page.goBack() // the Squad page
     await expect(page).toHaveURL(/\/squad$/)
