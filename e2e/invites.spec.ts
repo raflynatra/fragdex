@@ -278,9 +278,9 @@ test("several personal links: rows line up, feedback stays in view; no Tracked P
       for (const riotId of riotIds) {
         const copyButton = page.getByRole("button", { name: `Copy link for ${riotId}` })
         const copied = linkList.getByRole("listitem").filter({ has: copyButton }).getByRole("status")
-        await expect(async () => { // a click before hydration copies nothing
+        await expect(async () => { // a key press before hydration copies nothing
           await copyButton.evaluate((button) => button.scrollIntoView({ block: "center" }))
-          await copyButton.click()
+          await copyButton.press("Enter") // not click(): while the page settles after the resize, its own scroll can leave the button at the bottom edge
           await expect(copied).toHaveText(`Personal link for ${riotId} copied`, { timeout: 1000 })
         }).toPass()
         await expect(copied).toBeInViewport({ ratio: 1 })

@@ -27,12 +27,13 @@ export type CabinetHolder = {
 const labelClassName = "text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
 
 /** Trophy cabinet: one card per player holding anything, Awards and Records each under their own label. Players under 10 Matches are listed greyed below. */
-export function TrophyCabinet({ squadSlug, holders, unranked, query, agentIcons }: {
+export function TrophyCabinet({ squadSlug, holders, unranked, query, agentIcons, cardUrls }: {
   squadSlug: string
   holders: CabinetHolder[]
   unranked: { puuid: string; riotId: string; matchCount: number }[]
   query: string
   agentIcons: AgentIcons
+  cardUrls: Map<string, string>
 }) {
   const carded = new Set(holders.map((holder) => holder.puuid))
   const unrankedWithoutCard = unranked.filter((player) => !carded.has(player.puuid))
@@ -46,7 +47,7 @@ export function TrophyCabinet({ squadSlug, holders, unranked, query, agentIcons 
             <li key={holder.puuid} data-muted={holder.isUnranked || undefined} className={cn("flex flex-col gap-3 rounded-lg border bg-card p-4", holder.isMvp ? "border-amber-400/40 md:col-span-2" : "border-border", holder.isUnranked && "opacity-60")}>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Link href={carryParams(profileHref(squadSlug, holder.riotId), new URLSearchParams(query))} className="inline-flex min-w-0 items-center gap-1.5 font-display text-xl font-semibold hover:underline max-md:min-h-11 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <HolderIcon player={holder} agentIcons={agentIcons} />
+                  <HolderIcon player={holder} cardUrl={cardUrls.get(holder.puuid)} agentIcons={agentIcons} />
                   <span className="truncate">{holder.riotId}</span>
                 </Link>
                 {holder.isMvp && <span className="inline-flex items-center gap-1 text-sm font-semibold text-amber-400"><Crown aria-hidden className="size-4" />Squad MVP</span>}

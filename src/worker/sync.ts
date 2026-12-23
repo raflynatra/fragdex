@@ -15,6 +15,7 @@ const PAGE_SIZE = 10
 export const MAX_SYNC_PAGES = 3
 export const SYNC_INTERVAL_MS = 15 * 60_000 // ADR-007 (was 30 min, A-7)
 export const JOB_POLL_MS = 2_000 // A-7
+export const CARD_REFRESH_MS = 24 * 60 * 60_000 // #247
 
 /**
  * Registers one player: restores a removed one within the grace period (no API call), else resolves the Riot ID and
@@ -40,13 +41,17 @@ export async function registerPlayer(db: Database, henrik: HenrikClient, { riotI
   }
   const [name, tag] = riotId.split("#")
   let puuid: string
+  let cardId: string | undefined
   try {
-    puuid = (await henrik.getAccount(name, tag)).puuid
+    const account = await henrik.getAccount(name, tag)
+    puuid = account.puuid
+    cardId = account.card?.id
   } catch (error) {
     if (error instanceof HenrikMissingApiKeyError) throw error // every player would fail; surfaced as the config error
     console.warn(`[worker] could not resolve ${riotId}, keeping the known player:`, error instanceof Error ? error.message : error)
     return null
   }
+  const card = { ...(cardId && { cardId }), cardCheckedAt: now() } // no card in the answer keeps the stored one
   db.transaction(() => {
     if (expiredRemovedPuuid) purgePlayer(db, expiredRemovedPuuid, now)
     const knownPlayer = db.select().from(players).where(eq(players.puuid, puuid)).get()
@@ -54,8 +59,8 @@ export async function registerPlayer(db: Database, henrik: HenrikClient, { riotI
       db.insert(playerAliases).values({ riotId: knownPlayer.riotId.toLowerCase(), puuid, lastSeenAt: now() }).onConflictDoNothing().run()
     }
     db.insert(players)
-      .values({ puuid, riotId, region, isAdmin: isAdmin ?? false })
-      .onConflictDoUpdate({ target: players.puuid, set: { riotId, region, ...(isAdmin === undefined ? {} : { isAdmin }), status: "active", removedAt: null } })
+      .values({ puuid, riotId, region, isAdmin: isAdmin ?? false, ...card })
+      .onConflictDoUpdate({ target: players.puuid, set: { riotId, region, ...card, ...(isAdmin === undefined ? {} : { isAdmin }), status: "active", removedAt: null } })
       .run()
     db.insert(playerAliases)
       .values({ riotId: riotId.toLowerCase(), puuid, lastSeenAt: now() })
@@ -138,7 +143,25 @@ async function savePage(db: Database, henrik: HenrikClient, player: typeof playe
   return { fetchedMatches, matchIds, knownIds }
 }
 
-/** Syncs one player: pages matches until a page holds only known Matches, then appends MMR rows. */
+/**
+ * Looks up the player's in-game card once a day. It is decoration: any failure but a rejected key only warns and waits a day.
+ * ponytail: looks up by Riot ID (the confirmed endpoint), so a renamed player keeps the old card; use a by-puuid lookup once it is recorded.
+ */
+async function refreshPlayerCard(db: Database, henrik: HenrikClient, player: typeof players.$inferSelect, now: () => number) {
+  if (player.cardCheckedAt !== null && now() - player.cardCheckedAt < CARD_REFRESH_MS) return
+  const [name, tag] = player.riotId.split("#")
+  let cardId: string | undefined
+  try {
+    const account = await henrik.getAccount(name, tag)
+    if (account.puuid === player.puuid) cardId = account.card?.id // someone else may have taken an old Riot ID
+  } catch (error) {
+    if (error instanceof HenrikMissingApiKeyError) throw error // withPlayerKey moves on to the next key
+    console.warn(`[worker] could not refresh the player card of ${player.riotId}:`, error instanceof Error ? error.message : error)
+  }
+  db.update(players).set({ ...(cardId && { cardId }), cardCheckedAt: now() }).where(eq(players.puuid, player.puuid)).run()
+}
+
+/** Syncs one player: pages matches until a page holds only known Matches, then appends MMR rows and refreshes the player card when due. */
 async function syncPlayer(db: Database, henrik: HenrikClient, player: typeof players.$inferSelect, jobId: number, now: () => number, progress: { page: number; matchesSaved: number }) {
   for (let page = 0; page < MAX_SYNC_PAGES; page++) {
     const { fetchedMatches, matchIds, knownIds } = await savePage(db, henrik, player, page * PAGE_SIZE, now, progress)
@@ -166,6 +189,7 @@ async function syncPlayer(db: Database, henrik: HenrikClient, player: typeof pla
     // Matches are normalized before RR rows exist; re-evaluate the Remake flag now that this one does.
     refreshRemakeFlag(db, entry.match_id)
   }
+  await refreshPlayerCard(db, henrik, player, now)
 }
 
 /** Runs one claimed sync job over its player (or every active player). Ends done or failed, never left running. */

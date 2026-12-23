@@ -1,7 +1,7 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { migrate } from "drizzle-orm/better-sqlite3/migrator"
 import { beforeEach, describe, expect, it } from "vitest"
 import { purgePlayer, REMOVAL_GRACE_MS } from "@/worker/purge"
@@ -16,7 +16,7 @@ let db: ReturnType<typeof openDatabase>["db"]
 function seed(database: typeof db) {
   for (const id of ["ann", "bob", "cat"]) database.insert(users).values({ id, name: id, email: `${id}@example.test`, createdAt: new Date(NOW), updatedAt: new Date(NOW) }).run()
   database.insert(squads).values([{ id: 1, name: "One", slug: "one", createdAt: NOW }, { id: 2, name: "Two", slug: "two", createdAt: NOW }]).run()
-  for (const puuid of ["p1", "p2"]) database.insert(players).values({ puuid, riotId: `${puuid}#EU`, region: "eu" }).run()
+  for (const puuid of ["p1", "p2"]) database.run(sql`insert into players (puuid, riot_id, region) values (${puuid}, ${`${puuid}#EU`}, 'eu')`) // raw: the migration test seeds a schema older than Drizzle's
   database.insert(squadPlayers).values([{ squadId: 1, puuid: "p1", addedAt: NOW }, { squadId: 1, puuid: "p2", addedAt: NOW }, { squadId: 2, puuid: "p1", addedAt: NOW }]).run()
 }
 const member = (userId: string, linkedPuuid: string | null = null, squadId = 1, joinedAt = NOW) => ({ squadId, userId, role: "member" as const, linkedPuuid, joinedAt })

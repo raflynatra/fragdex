@@ -19,7 +19,8 @@ Use: resolve Riot ID → PUUID and region (config reconciliation).
 | `data.puuid` | string (UUID) | Player identity `[G]` |
 | `data.region` | string, e.g. `ap` | Region for later calls (config `region` per player, M-1 decided 2026-11-27) |
 | `data.name`, `data.tag` | string | Current Riot ID |
-| `data.card`, `data.account_level`, `data.last_update` | — | Unused |
+| `data.card.id` | string (GUID), optional | The in-game player card, stored on `players.card_id` (#247). The picture is `https://media.valorant-api.com/playercards/<id>/smallart.png`. Read when a player is added and once a day during Sync |
+| `data.account_level`, `data.last_update` | — | Unused |
 
 ### 1.3 `GET /valorant/v4/by-puuid/matches/{region}/pc/{puuid}?size={1..10}&start={offset}` — CONFIRMED
 Use: Sync (page 0) and Backfill (paging). Returns full Match objects `{status, data: Match[]}`; same shape as v4 match details `[DN]`. Optional filters `mode`/`queue`/`map` exist but are not used (all Modes are saved `[SPEC §2]`).

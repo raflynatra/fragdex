@@ -56,7 +56,7 @@ export async function seedFixtureDatabase(databasePath: string, fixturesDirector
   try {
     migrateDatabase(db)
     const riotId = `${account.name}#${account.tag}`
-    db.insert(players).values({ puuid: account.puuid, riotId, region: account.region, isAdmin: true, backfillDoneAt: FIXTURE_NOW }).run()
+    db.insert(players).values({ puuid: account.puuid, riotId, region: account.region, isAdmin: true, backfillDoneAt: FIXTURE_NOW, cardId: account.card?.id }).run()
     db.insert(playerAliases).values({ riotId: riotId.toLowerCase(), puuid: account.puuid, lastSeenAt: FIXTURE_NOW }).run()
     migrateLegacyPlayersIntoSquad(db, () => FIXTURE_NOW) // what the worker does at start: the player lands in the Squad "Squad"
 

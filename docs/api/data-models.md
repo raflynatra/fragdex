@@ -15,6 +15,8 @@ SQLite (WAL) via Drizzle + better-sqlite3 `[SPEC §6]`. `raw_matches` is the sou
 | | `removed_at` | int (ms) | null unless removed |
 | | `backfill_cursor` | int | next `start` offset; null when done |
 | | `backfill_done_at` | int (ms) | **Δ** marks Backfill complete (distinguishes "done" from "never started") |
+| | `card_id` | text | in-game player card id (#247); null = none known, the main agent shows |
+| | `card_checked_at` | int (ms) | last card lookup, successful or not; Sync looks again after 24 h |
 | `player_aliases` | `riot_id` | text | PK (lower-cased) |
 | | `puuid` | text | FK → players |
 | | `last_seen_at` | int (ms) | |
