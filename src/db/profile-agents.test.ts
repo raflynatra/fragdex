@@ -40,10 +40,10 @@ describe("getProfileAgentStats", () => {
     const [jett, reyna, sage] = getProfileAgentStats(db, "p1", "competitive", "act")
     expect([jett.agentId, reyna.agentId, sage.agentId]).toEqual(["jett", "reyna", "sage"])
     expect(jett).toEqual({
-      agentId: "jett", matches: 3, share: 60, winPercent: 50, // 1 W / (1 W + 1 L)
+      agentId: "jett", matches: 3, winPercent: 50, // 1 W / (1 W + 1 L)
       kd: 45 / 40, acs: 12100 / 56, adr: 7600 / 56, hsPercent: 25,
     })
-    expect(sage).toMatchObject({ matches: 1, share: 20, winPercent: 100, kd: null, acs: 3250 / 13, hsPercent: null }) // no deaths, no shots
+    expect(sage).toMatchObject({ matches: 1, winPercent: 100, kd: null, acs: 3250 / 13, hsPercent: null }) // no deaths, no shots
     expect(reyna).toMatchObject({ winPercent: 0, kd: 0.5 })
     // The main agent is the most played, by the same ordering.
     expect(getMainAgentIds(db, "act").get("p1")).toBe("jett")
