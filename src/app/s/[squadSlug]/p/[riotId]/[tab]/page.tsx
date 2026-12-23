@@ -126,7 +126,7 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
       if (tierName) tierNames[tierId] = tierName
     }
   }
-  const cardUrls = getPlayerCardUrls(db, teammates.map((teammate) => teammate.puuid))
+  const cardUrls = getPlayerCardUrls(db, [lookup.puuid, ...teammates.map((teammate) => teammate.puuid)])
   const teammateIconUrls: Record<string, string | null> = {} // the player card, else the main agent
   const teammateRanks: Record<string, { name: string; iconUrl: string | null } | null> = {}
   if (tab === "overview" || tab === "teammates") for (const teammate of teammates) {
@@ -153,6 +153,7 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
         isAllTime={seasonId === "all"}
         mapSplashUrl={mapRow?.imageUrl ?? null}
         agent={agentRow ? { name: agentRow.name ?? "?", iconUrl: agentRow.iconUrl, portraitUrl: agentRow.imageUrl } : null}
+        cardUrl={cardUrls.get(lookup.puuid) ?? null}
         rank={entry.rank && rankName ? {
           name: rankName,
           iconUrl: tierRow?.imageUrl ?? null,

@@ -16,6 +16,8 @@ export interface ProfileHeroProps {
   isAllTime: boolean
   mapSplashUrl: string | null
   agent: { name: string; iconUrl: string | null; portraitUrl: string | null } | null
+  /** The player card, shown instead of the main agent's icon when there is one. */
+  cardUrl: string | null
   /** Current rank, or the Act's peak for a past Act (`isPeak`). Null: not ranked yet. */
   rank: { name: string; iconUrl: string | null; colour: string | null; rr: number | null; isPeak: boolean } | null
   /** "Peak · V26 · ACT VI" for a past Act, else null. */
@@ -28,8 +30,10 @@ export interface ProfileHeroProps {
   tabs?: ReactNode
 }
 
+const pictureClassName = "size-12 ring-2 ring-primary ring-offset-2 ring-offset-card sm:size-16"
+
 /** Winner A, compact band: full-width, no radius, two short rows (identity, then rank + RR + Last 10) and the tab row. */
-export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, mapSplashUrl, agent, rank, rankLabelPrefix, peakRankName, lastTen, compareHref, tabs }: ProfileHeroProps) {
+export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, mapSplashUrl, agent, cardUrl, rank, rankLabelPrefix, peakRankName, lastTen, compareHref, tabs }: ProfileHeroProps) {
   const isUnderThreshold = isUnderRankThreshold(matchCount)
   return (
     <header
@@ -46,7 +50,9 @@ export function ProfileHero({ riotId, isLinkedPlayer, matchCount, isAllTime, map
       )}
       <div className="relative mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-5">
         <div className="flex items-center gap-3">
-          {agent && <AgentIcon iconUrl={agent.iconUrl} name={agent.name} className="size-12 ring-2 ring-primary ring-offset-2 ring-offset-card sm:size-16" />}
+          {cardUrl
+            ? <span aria-hidden className="inline-flex shrink-0"><AgentIcon iconUrl={cardUrl} name={riotId} className={pictureClassName} showTitle={false} /></span> // decorative: the Riot ID is beside it
+            : agent && <AgentIcon iconUrl={agent.iconUrl} name={agent.name} className={pictureClassName} />}
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-display text-2xl font-bold sm:text-4xl">{riotId}</h1>
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
