@@ -11,6 +11,7 @@ export async function ApiKeySection({ squadId, squadSlug }: { squadId: number; s
   return (
     <section aria-labelledby="api-key-heading">
       <SectionHeading as="h2" id="api-key-heading">API Key</SectionHeading>
+      <p className="mt-1 text-sm text-muted-foreground">Your own HenrikDev key; this Squad syncs with your rate limit.</p>
       <ApiKeyEditor squadSlug={squadSlug} keyView={keyView} />
     </section>
   )

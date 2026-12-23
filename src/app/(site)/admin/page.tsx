@@ -38,7 +38,7 @@ function UsersTable({ adminUsers, operatorEmail }: { adminUsers: AdminUser[]; op
       key: "squads", label: "Squads", priority: 2, width: "w-48 xl:w-72",
       cell: (adminUser) => adminUser.squads.length === 0
         ? <span className="text-muted-foreground">No Squads</span>
-        : <span className="flex flex-wrap gap-x-2 gap-y-1 font-sans">{adminUser.squads.map((squad) => <span key={squad.slug} className="inline-flex items-center gap-1">{squad.name} <RolePill role={squad.role} /></span>)}</span>,
+        : <span className="flex flex-wrap gap-x-2 gap-y-1">{adminUser.squads.map((squad) => <span key={squad.slug} className="inline-flex items-center gap-1">{squad.name} <RolePill role={squad.role} /></span>)}</span>,
     },
   ]
   return (

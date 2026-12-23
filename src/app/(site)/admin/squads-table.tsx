@@ -34,7 +34,7 @@ export function SquadsTable({ adminSquads, reasonsBySquadId }: { adminSquads: Ad
     { key: "owner", label: "Owner", priority: 2, width: "w-28 lg:w-36", cell: (adminSquad) => adminSquad.ownerName ?? <span className="text-muted-foreground">Unclaimed</span> },
     { key: "members", label: "Members", priority: 2, align: "right", width: "w-20", cell: (adminSquad) => adminSquad.memberCount },
     { key: "players", label: "Players", priority: 2, align: "right", width: "w-20", cell: (adminSquad) => adminSquad.activePlayerCount },
-    { key: "created", label: "Created", priority: 3, width: "w-28", cell: (adminSquad) => createdFormat.format(adminSquad.createdAt) },
+    { key: "created", label: "Created", priority: 3, width: "w-28", cell: (adminSquad) => <span className="whitespace-nowrap font-mono">{createdFormat.format(adminSquad.createdAt)}</span> },
     { key: "reason", label: "Key reason", priority: 3, width: "w-48 xl:w-64", cell: (adminSquad) => adminSquad.key?.lastError ?? <span className="text-muted-foreground">-</span> },
   ]
   return (
