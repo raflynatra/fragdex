@@ -17,15 +17,3 @@ export function WinPercent({ percent, sample }: { percent: number | null; sample
     </span>
   )
 }
-
-/** A count with a teal bar for its share (the bar hides below sm to leave room for the name). */
-export function ShareBar({ count, percent, label }: { count: number; percent: number; label: string }) {
-  return (
-    <span className="flex items-center justify-end gap-2">
-      <span className="h-2 w-16 overflow-hidden rounded-full bg-muted max-sm:hidden" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} aria-valuetext={`${percent.toFixed(0)}%`}>
-        <span className="block h-full bg-primary" style={{ width: `${Math.max(percent, 4)}%` }} />
-      </span>
-      <span className="min-w-6 text-right">{count}</span>
-    </span>
-  )
-}

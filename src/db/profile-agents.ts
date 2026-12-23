@@ -9,8 +9,6 @@ type Db = ReturnType<typeof openDatabase>["db"]
 export interface AgentStats {
   agentId: string
   matches: number
-  /** Share of the player's counted Matches, 0-100. */
-  share: number
   /** Draws excluded; null on zero division. */
   winPercent: number | null
   kd: number | null
@@ -41,7 +39,6 @@ export function getProfileAgentStats(db: Db, puuid: string, queueId: string, sea
       return {
         agentId,
         matches: agentRows.length,
-        share: ratio(agentRows.length, rows.length, 100)!,
         winPercent: ratio(wins, wins + losses, 100),
         kd: ratio(sum((row) => row.kills), sum((row) => row.deaths)),
         acs: ratio(sum((row) => row.score), sum((row) => row.rounds)),

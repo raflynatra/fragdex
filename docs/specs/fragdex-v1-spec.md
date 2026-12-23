@@ -87,10 +87,10 @@ Server-only query layer `[AC] 3.5`, computed at request time per Mode and Act: `
 - Tabs as URL segments with counts: Overview, Matches, Agents, Maps, Weapons, Teammates.
   - Overview: sidebar (Top maps, Plays with); 6 stat cards with sparkline and Squad Standing (ACS, Performance Score, K/D, ADR, HS%, KAST; Win% dropped, Q7); round impact strip (First Bloods, Clutches, Multi-kills); top-3 agent cards; 5 latest Matches with "All matches".
   - Matches: grouped by day (W-L, avg ACS, net RR) over Match rows.
-  - Agents: table (agent and role, share bar, Win%, K/D, ACS, ADR, HS%).
+  - Agents: table (agent and role, Matches, Win%, K/D, ACS, ADR, HS%).
   - Maps: tiles (name, Win%, attack/defense split, Matches and ACS).
-  - Weapons: table (art and category, kills bar and share, longest kill in m); only `weapon.type == "Weapon"`; no HS%. (K/D-with-weapon column added later by v1.1 #138.)
-  - Teammates: table (teammate, Matches together, Win% bar, Head-to-Head W-L) plus Stacks.
+  - Weapons: table (art and category, kills and share, longest kill in m); only `weapon.type == "Weapon"`; no HS%. (K/D-with-weapon column added later by v1.1 #138; the bars in Agents, Weapons and Teammates were removed by #249.)
+  - Teammates: table (teammate, Matches together, Win%, Head-to-Head W-L) plus Stacks.
 
 ### FR-8 Match `/m/[matchId]` (F8)
 - Header: map splash, "{mode} · {date} · {length}", VICTORY / DEFEAT / DRAW with score, map, each Team's average rank.

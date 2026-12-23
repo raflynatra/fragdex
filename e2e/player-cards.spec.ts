@@ -52,12 +52,17 @@ test("a Tracked Player's card shows beside their name; a player without one keep
 
   await page.goto(profilePath)
   await expect(page.getByRole("region", { name: "Plays with" }).locator(cardImage)).toHaveCount(1)
-  await expect(page.locator("main header").first().locator(cardImage)).toHaveCount(0) // the hero keeps the agent
+  const hero = page.locator("main header").first()
+  await expect(hero.locator(cardImage)).toHaveCount(1)
+  await expect(hero.locator('img[src*="/agents/"]')).toHaveCount(1) // the large art behind stays the agent
+  await page.goto(`/s/squad/p/${cardless.riotId.replace("#", "-")}`)
+  await expect(hero.locator(cardImage)).toHaveCount(0)
+  await expect(hero.locator('img[src*="/agents/"]')).toHaveCount(2)
 
   for (const tab of ["matches", "agents"]) {
     await page.goto(`${profilePath}/${tab}`)
     await expect(page.locator('main img[src*="/agents/"]').first()).toBeAttached()
-    await expect(page.locator(`main ${cardImage}`)).toHaveCount(0)
+    await expect(page.locator(`main ${cardImage}`)).toHaveCount(1) // only the hero's
   }
 
   await page.goto("/s/squad/settings")

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 import { AgentIcon } from "@/components/atoms/agent-icon"
 import { RankEmblem } from "@/components/atoms/rank-emblem"
 import { DataTable, HiddenColumnNote, type Column } from "@/components/data-table/data-table"
-import { LOW_SAMPLE, WinPercent } from "@/components/data-table/win-percent"
+import { WinPercent } from "@/components/data-table/win-percent"
 import { winPercentTone } from "./top-maps"
 import { SectionHeading } from "@/components/atoms/section-heading"
 
@@ -25,16 +25,7 @@ function teammateColumns({ squadSlug, query, iconUrls, ranks }: Teammates, showH
       </span>
     ) },
     { key: "together", label: "Together", priority: 1, align: "right", width: "w-16", cell: (row) => row.matchesTogether },
-    { key: "win", label: "Win% together", priority: 1, align: "right", width: "w-28 whitespace-nowrap sm:w-36", cell: (row) => {
-      const percent = togetherWinPercent(row)
-      const sample = row.together.wins + row.together.losses
-      return (
-        <span className="flex items-center justify-end gap-2">
-          <span className="h-2 w-12 overflow-hidden rounded-full bg-muted max-sm:hidden"><span className={cn("block h-full", sample < LOW_SAMPLE ? "bg-muted-foreground" : percent !== null && percent < 50 ? "bg-loss" : "bg-win")} style={{ width: `${percent ?? 0}%` }} /></span>
-          <WinPercent percent={percent} sample={sample} />
-        </span>
-      )
-    } },
+    { key: "win", label: "Win% together", priority: 1, align: "right", width: "w-28 whitespace-nowrap sm:w-36", cell: (row) => <WinPercent percent={togetherWinPercent(row)} sample={row.together.wins + row.together.losses} /> },
     ...(showHeadToHead ? [{
       key: "h2h", label: "Head-to-Head", priority: 2 as const, align: "right" as const, width: "w-28",
       cell: (row: TeammateRow) => (hasHeadToHeadMatches(row) ? <><span className="text-win">{row.headToHead.wins}</span>–<span className="text-loss">{row.headToHead.losses}</span></> : <span className="text-muted-foreground" title="No Head-to-Head Matches yet">—</span>),

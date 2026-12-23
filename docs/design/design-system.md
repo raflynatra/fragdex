@@ -43,7 +43,7 @@ This file is the yardstick for the page revamp: every page follows it.
 - your team on Match;
 - the Owner role pill;
 - "leads the stat" on Compare, explained by a legend line;
-- neutral data bars (Matches share, kills share).
+- neutral data bars (Squad vs solo on the Maps tab).
 
 Teal never means win, and is never used for Award names.
 
@@ -114,6 +114,7 @@ Every data table uses one pattern.
 - **Empty column:** when a column is empty for every row (Head-to-Head), hide it and show one muted note under the table, in a dashed-border box. The column returns once any row has data.
 - **Sample size:** win% under 5 Matches is muted with "n<5". A player under 10 Matches in the Mode and Act is greyed out and can't lead a stat (Squad Standing, Awards, Compare).
 - **Filters:** use the shadcn `Select`, never a native `<select>`.
+- **No bars beside numbers** in the Agents, Weapons and Teammates tables (#249).
 - **Pagination:** 20 rows per page with Newer and Older links and a range label.
 
 ## Responsive and overflow
@@ -121,7 +122,7 @@ Every data table uses one pattern.
 - Design at 1440, 768 and 390 px. There is never any horizontal page overflow.
 - Content that must scroll sideways inside a card (a chart, a chip row, a swipe row) shows a right-edge fade as the scroll cue, and snaps where it is a row of cards. Use one cue everywhere.
 - Touch targets are at least 44 px below md.
-- **A Tracked Player's small picture** is their in-game player card, falling back to their main agent: Home roster, Squad, Compare, Teammates, Plays with and Settings (#247). Where the agent is the information (Match rows, scoreboards, Rounds, Agents), and on the Profile hero, it stays the agent.
+- **A Tracked Player's small picture** is their in-game player card, falling back to their main agent: Home roster, Squad, Compare, Teammates, Plays with and Settings (#247), and the round picture in the Profile hero (#249). Where the agent is the information (Match rows, scoreboards, Rounds, Agents), and in the hero's large art, it stays the agent.
 - Decorative art (portraits, splashes) dims or hides on mobile. Entity art (agent icons, rank emblems, map thumbnails) stays.
 
 ## Components

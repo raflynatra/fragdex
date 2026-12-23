@@ -20,14 +20,14 @@ Sticky header: logo "FRAGDEX" + small muted tagline "Valorant squad stats" · na
 - Below: two columns — Recent Matches (map thumb, score, who, agents, time) · Highlights (3 Award rows, icon, holder, value).
 
 ## Profile
-- Hero: map splash of last Match behind, agent portrait faded right; agent icon, label ("Your profile" / "Tracked Player") + Matches this Act, Riot ID; rank emblem, rank name, RR bar, peak; last-10 pips; one "Compare" button → F11 (M-3); right: Act progress card (solid RR, dashed tier steps before RR data).
+- Hero: map splash of last Match behind, agent portrait faded right; player card (else main agent icon, #249), label ("Your profile" / "Tracked Player") + Matches this Act, Riot ID; rank emblem, rank name, RR bar, peak; last-10 pips; one "Compare" button → F11 (M-3); right: Act progress card (solid RR, dashed tier steps before RR data).
 - Tabs with counts: Overview · Matches · Agents · Maps · Weapons · Teammates.
 - Overview: left sidebar (Top maps with thumbnails and win %, Plays with) · main: 6 stat cards (3 × 2) with sparkline and Squad Standing ("best in squad" in teal) · round impact strip (First Bloods, Clutches, Multi-kills) · top-3 agent portrait cards · Recent matches (5) with "All matches →".
 - Matches: grouped by day header (W-L, avg ACS, net RR) over `MatchRow`s.
-- Agents: table (agent + role, share bar, Win%, K/D, ACS, ADR, HS%).
+- Agents: table (agent + role, Matches, Win%, K/D, ACS, ADR, HS%).
 - Maps: 4-column map-art tiles (name, win %, attack/defense split bar, Matches · ACS) that pick a map via `?map=`; the selected map shows a detail panel: K/D · ADR · HS% · avg RR, agent breakdown, squad vs solo win %, and its 5 latest Matches.
-- Weapons: table (weapon art + category, kills bar + share, longest kill m, K/D with the weapon: kills / deaths to it, v1.1 #138 reversing M-8). No HS%.
-- Teammates: table (teammate, Matches together, win% bar, Head-to-Head W–L) + Stacks (A-6).
+- Weapons: table (weapon art + category, kills + share, longest kill m, K/D with the weapon: kills / deaths to it, v1.1 #138 reversing M-8). No HS%.
+- Teammates: table (teammate, Matches together, win%, Head-to-Head W–L) + Stacks (A-6).
 
 ## Compare (no prototype; F11)
 - Chip row: selected players (avatar, Riot ID, ×) + "+ add" popover listing other Tracked Players, max 5.
