@@ -21,12 +21,12 @@ export function SyncHealthPanel({ health, unattributedFailureCount, nowMs }: { h
     { key: "job", label: "Job", priority: 1, cell: (job) => <><p className="truncate font-display font-semibold">{kindLabel(job.kind)}</p>{job.error && <p className="break-words text-xs text-destructive">{job.error}</p>}</> },
     { key: "status", label: "Status", priority: 1, width: "w-24", cell: (job) => <StatusPill tone={jobTones[job.status]}>{job.status}</StatusPill> },
     { key: "squad", label: "Squad", priority: 2, width: "w-32 lg:w-44", cell: (job) => job.squadName ?? <span className="text-muted-foreground">All Squads</span> },
-    { key: "time", label: "Time", priority: 2, width: "w-24", cell: (job) => formatAgo(job.at, nowMs) },
+    { key: "time", label: "Time", priority: 2, width: "w-24", cell: (job) => <span className="whitespace-nowrap font-mono">{formatAgo(job.at, nowMs)}</span> },
   ]
   return (
     <div className="space-y-4">
       <p className="text-sm">Last successful sync: <span className="font-semibold">{health.lastSyncedAt == null ? "none yet" : formatAgo(health.lastSyncedAt, nowMs)}</span></p>
-      {unattributedFailureCount > 0 && <p className="text-sm text-destructive">{unattributedFailureCount} failed {unattributedFailureCount === 1 ? "job" : "jobs"} in the last 24 h belong to no Squad.</p>}
+      {unattributedFailureCount > 0 && <p className="text-sm text-destructive">{unattributedFailureCount} failed {unattributedFailureCount === 1 ? "job" : "jobs"} in the last 24 h {unattributedFailureCount === 1 ? "belongs" : "belong"} to no Squad.</p>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Figure label="Pending" value={health.pendingCount} />
         <Figure label="Running" value={health.runningCount} />

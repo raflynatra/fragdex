@@ -16,6 +16,12 @@ const SETTINGS_TABS = [
   { key: "squad", label: "Squad" },
 ] as const
 
+async function SettingsSubtitle({ params }: Pick<PageProps<"/s/[squadSlug]/settings">, "params">) {
+  const { squadSlug } = await params
+  const { name } = await requireSquadAccess(squadSlug, { role: "owner" })
+  return <>{name} · Owner only</>
+}
+
 /** Owner-only Squad Settings: four tabs (`?tab=`), one section component per concern, each given the Squad. */
 async function SettingsSections({ params, searchParams }: PageProps<"/s/[squadSlug]/settings">) {
   const { squadSlug } = await params
@@ -46,7 +52,10 @@ async function SettingsSections({ params, searchParams }: PageProps<"/s/[squadSl
 export default function SettingsPage(props: PageProps<"/s/[squadSlug]/settings">) {
   return (
     <div className="space-y-8 p-6">
-      <SectionHeading as="h1">Settings</SectionHeading>
+      <div>
+        <SectionHeading as="h1">Settings</SectionHeading>
+        <p className="mt-1 min-h-5 text-sm text-muted-foreground wrap-anywhere"><Suspense><SettingsSubtitle params={props.params} /></Suspense></p>
+      </div>
       <Suspense fallback={<LoadingBox className="h-64" />}>
         <SettingsSections {...props} />
       </Suspense>

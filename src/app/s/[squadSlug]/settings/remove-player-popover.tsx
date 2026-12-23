@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { destructiveConfirmClassName, destructiveTriggerClassName } from "@/components/atoms/destructive-style"
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
@@ -18,7 +19,7 @@ export function RemovePlayerPopover({ riotId, otherTrackedCount, isBusy, onConfi
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger
-        render={<Button variant="outline" disabled={isBusy} className={destructiveTriggerClassName} />}
+        render={<Button variant="outline" disabled={isBusy} className={cn("max-md:h-11", destructiveTriggerClassName)} />}
       >
         Remove<span className="sr-only"> {riotId}</span>
       </PopoverTrigger>

@@ -1,5 +1,5 @@
-import { and, eq } from "drizzle-orm"
-import { players, squadMembers, squadPlayers, squads, users } from "@/db/schema"
+import { and, eq, like } from "drizzle-orm"
+import { players, squadMembers, squadPlayers, squads, syncJobs, users } from "@/db/schema"
 import { E2E_AUTH_ENV } from "./auth-env"
 import { seedSignedInUser } from "./auth-session"
 import { expect, SIGNED_IN_TOKEN, signedInCookie, test } from "./fixtures"
@@ -426,6 +426,7 @@ test("Settings has four tabs, each opens its section, and no tab overflows the p
       await page.goto("/s/e2e-tabs-squad/settings")
       await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: tabName }).click()
       await expect(page.getByRole("heading", { name: headingName, exact: true })).toBeVisible()
+      await expect(page.getByText("Tabs Squad · Owner only")).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
     }
   }
@@ -437,6 +438,58 @@ test("Settings has four tabs, each opens its section, and no tab overflows the p
   expect(inviteBox!.y + inviteBox!.height).toBeLessThanOrEqual(copyBox!.y) // the input sits above its buttons
   await page.goto("/s/e2e-tabs-squad/settings?tab=api-key")
   await expect(page.getByRole("region", { name: "API Key" }).getByText("No key")).toBeVisible()
+  await expect(page.getByText("Your own HenrikDev key; this Squad syncs with your rate limit.")).toBeVisible()
+  await expect(page.getByLabel("HenrikDev API Key")).toHaveAccessibleDescription("Stored encrypted. Only the last four characters are ever shown.")
+})
+
+test("Settings player rows at 390 px: name, Region, status and Remove on two lines, buttons 44 px tall, no overflow", async ({ page, context }) => {
+  test.skip(!process.env.E2E_PRODUCTION, "needs real Tailwind")
+  seedOwnedSquad("e2e-rows-owner", "Rows Squad", "e2e-rows-squad")
+  const longRiotId = `${"W".repeat(16)}#${"W".repeat(5)}`
+  readDatabase((db) => {
+    const squadId = db.select({ id: squads.id }).from(squads).where(eq(squads.slug, "e2e-rows-squad")).get()!.id
+    const now = Date.now()
+    db.insert(players).values([{ puuid: "e2e-row-short", riotId: "KhongGuan#9880", region: "eu" }, { puuid: "e2e-row-long", riotId: longRiotId, region: "eu" }, { puuid: "e2e-row-gone", riotId: "Gone#EUW", region: "eu" }, { puuid: "e2e-row-fill", riotId: "NewRecruit#4821", region: "eu" }, { puuid: "e2e-row-queue", riotId: "Queued#EUW", region: "eu" }]).run()
+    db.insert(squadPlayers).values([
+      { squadId, puuid: "e2e-row-short", status: "active", addedAt: now },
+      { squadId, puuid: "e2e-row-long", status: "active", addedAt: now },
+      { squadId, puuid: "e2e-row-gone", status: "removed", addedAt: now, removedAt: now },
+      { squadId, puuid: "e2e-row-fill", status: "active", addedAt: now },
+      { squadId, puuid: "e2e-row-queue", status: "active", addedAt: now },
+    ]).run()
+    db.insert(syncJobs).values([
+      { kind: "backfill", puuid: "e2e-row-fill", squadId, status: "running", progress: { page: 1, matchesSaved: 37 }, createdAt: now },
+      { kind: "backfill", puuid: "e2e-row-queue", squadId, status: "pending", createdAt: now },
+    ]).run()
+  })
+  await signInAs(context, "e2e-rows-owner")
+  try {
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto("/s/e2e-rows-squad/settings")
+      const rowOf = (riotId: string) => page.getByRole("listitem").filter({ hasText: riotId })
+      await expect(rowOf("Gone#EUW")).toContainText("to undo")
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await page.screenshot({ path: `test-results/236/players-${width}.png`, fullPage: true })
+      if (width !== 390) continue
+      for (const riotId of ["KhongGuan#9880", longRiotId]) {
+        const row = rowOf(riotId)
+        for (const text of ["eu", "Active"]) await expect(row.getByText(text, { exact: true })).toBeVisible()
+        const rowBox = (await row.boundingBox())!
+        const removeBox = (await row.getByRole("button", { name: /^Remove/ }).boundingBox())!
+        if (riotId !== longRiotId) expect(await row.locator("span.truncate").evaluate((name) => name.scrollWidth <= name.clientWidth)).toBe(true) // an ordinary name is never cut off
+        expect(rowBox.height).toBeLessThanOrEqual(72)
+        expect(removeBox.height).toBeGreaterThanOrEqual(44)
+        expect(rowBox.x + rowBox.width - removeBox.x - removeBox.width).toBeLessThanOrEqual(16) // on the right edge
+      }
+      expect((await rowOf("Gone#EUW").getByRole("button", { name: /^Undo/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+  } finally {
+    readDatabase((db) => {
+      db.delete(syncJobs).where(like(syncJobs.puuid, "e2e-row-%")).run()
+      db.delete(players).where(like(players.puuid, "e2e-row-%")).run()
+    })
+  }
 })
 
 // The longest strings the app accepts: a 50-character Squad name and a 16 + 5 character Riot ID, both of wide glyphs.

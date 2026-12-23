@@ -18,7 +18,7 @@ export function PlayerStatus({ row, nowMs }: { row: PlayerRowData; nowMs: number
     const text = describeProgress({ kind: "backfill", status: "running", progress: { page: 0, matchesSaved: row.saved ?? 0 } })
     return (
       <div className="space-y-1.5">
-        <span className="inline-flex items-center gap-2 rounded-full bg-primary/15 px-2 py-0.5 font-mono text-xs text-primary"><StatusDot active />{text}</span>
+        <span className="inline-flex items-center gap-2 rounded-xl bg-primary/15 px-2 py-0.5 font-mono text-xs text-primary"><StatusDot active />{text}</span>
         <ProgressBar label={`Backfill progress for ${row.riotId}`} />
       </div>
     )

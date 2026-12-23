@@ -114,11 +114,12 @@ export function ApiKeyEditor({ squadSlug, keyView }: { squadSlug: string; keyVie
             autoComplete="off"
             spellCheck={false}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "api-key-error" : undefined}
+            aria-describedby={error ? "api-key-error api-key-hint" : "api-key-hint"}
           />
           <Button type="submit" disabled={isPending}>{keyView ? "Replace" : "Save"}</Button>
         </div>
         {error && <p id="api-key-error" role="alert" className="text-xs text-destructive">{error}</p>}
+        <p id="api-key-hint" className="text-xs text-muted-foreground">Stored encrypted. Only the last four characters are ever shown.</p>
       </form>
     </div>
   )
