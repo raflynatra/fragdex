@@ -91,7 +91,7 @@ The body sets `font-variant-numeric: tabular-nums`.
 ## Shape and spacing
 
 - **Radius:** base `0.5rem`. Cards are `rounded-xl`, the floating cards on public pages are `rounded-2xl`, and pills are `rounded-full`.
-- **Exception:** the Profile hero is a full-width compact band with no radius.
+- **Exception:** the Profile hero is a full-width compact band with no radius. From xl it is 48 px taller and shows the main agent zoomed in to the head and upper body (#253).
 - **Width:** every in-app page is `max-w-7xl` with `px-4 sm:px-6`, including Squad, Account and the landing sections. Narrower content goes inside that width; it doesn't replace it.
 - **Spacing:** sections are separated by `gap-8`.
 
