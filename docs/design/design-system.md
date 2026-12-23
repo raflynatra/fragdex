@@ -98,7 +98,7 @@ The body sets `font-variant-numeric: tabular-nums`.
 ## App shell (shell A)
 
 The shell is a two-tier top bar.
-- **Row 1:** brand, Squad switcher, player search, sync chip and avatar menu.
+- **Row 1:** brand, Squad switcher, player search, sync chip and avatar menu. Player search lists the Squad's Tracked Players with their pictures; Enter opens the first match, and Mode and Act are kept (#255).
 - **Row 2:** nav (Home, Squad, Compare), with Mode and Act on the right with visible labels.
 - **Below md:** Mode and Act move to their own row.
 - **Account and Admin:** these pages are outside a Squad. They hide Mode and Act and show a single nav item, but keep the Squad switcher.
@@ -122,7 +122,7 @@ Every data table uses one pattern.
 - Design at 1440, 768 and 390 px. There is never any horizontal page overflow.
 - Content that must scroll sideways inside a card (a chart, a chip row, a swipe row) shows a right-edge fade as the scroll cue, and snaps where it is a row of cards. Use one cue everywhere.
 - Touch targets are at least 44 px below md.
-- **A Tracked Player's small picture** is their in-game player card, falling back to their main agent: Home roster, Squad, Compare, Teammates, Plays with and Settings (#247), and the round picture in the Profile hero (#249). Where the agent is the information (Match rows, scoreboards, Rounds, Agents), and in the hero's large art, it stays the agent.
+- **A Tracked Player's small picture** is their in-game player card, falling back to their main agent: Home roster, Squad, Compare, Teammates, Plays with, Settings (#247) and player search, and the round picture in the Profile hero (#249). Where the agent is the information (Match rows, scoreboards, Rounds, Agents), and in the hero's large art, it stays the agent.
 - Decorative art (portraits, splashes) dims or hides on mobile. Entity art (agent icons, rank emblems, map thumbnails) stays.
 
 ## Components

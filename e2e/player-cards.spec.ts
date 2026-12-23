@@ -65,6 +65,29 @@ test("a Tracked Player's card shows beside their name; a player without one keep
     await expect(page.locator(`main ${cardImage}`)).toHaveCount(1) // only the hero's
   }
 
+  await page.goto("/s/squad?mode=competitive&act=all")
+  const searchInput = page.getByRole("textbox", { name: "Player name" })
+  const results = page.getByRole("dialog").getByRole("listitem")
+  await expect(async () => { // a click before hydration does nothing
+    await page.getByRole("button", { name: "Search players" }).click()
+    await expect(searchInput).toBeFocused({ timeout: 1000 })
+  }).toPass()
+  await expect(results.locator(cardImage)).toHaveCount(2)
+  await expect(results.filter({ hasText: cardless.riotId }).locator('img[src*="/agents/"]')).toHaveCount(1)
+  await searchInput.press("Enter") // nothing typed: stays open
+  await expect(results).toHaveCount(3)
+  await searchInput.fill("nobody")
+  await searchInput.press("Enter")
+  await expect(page.getByText("No Tracked Player matches")).toBeVisible()
+  await searchInput.fill(friend.riotId.toUpperCase())
+  await expect(results.getByRole("link", { name: friend.riotId, exact: true })).toHaveAttribute("href", /mode=competitive&act=all$/)
+  await searchInput.press("Enter")
+  await expect(page).toHaveURL(new RegExp(`/p/${friend.riotId.replace("#", "-")}/overview\\?mode=competitive&act=all$`))
+  await expect(searchInput).toHaveCount(0)
+  await page.getByRole("button", { name: "Search players" }).click()
+  await expect(searchInput).toHaveValue("")
+  await expect(results).toHaveCount(3)
+
   await page.goto("/s/squad/settings")
   await expect(page.getByRole("listitem").filter({ hasText: friend.riotId }).locator(cardImage)).toHaveCount(1)
 })
