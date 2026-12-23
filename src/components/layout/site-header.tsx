@@ -6,7 +6,10 @@ import { getCurrentUser, isOperatorUser } from "@/lib/session"
 import { requireSquadAccess } from "@/lib/squad-access"
 import { profileHref } from "@/lib/act-filter"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { resolveAgentIcons } from "@/components/squad/holder-icon"
+import { getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
+import { getPlayerCardUrls } from "@/db/player-cards"
 import { players } from "@/db/schema"
 import { canCreateSquads, getLinkedPlayer, getSquadTrackedPuuids, getUser, listUserSquads } from "@/db/squads"
 import { readAuthEnv } from "@/lib/auth-env"
@@ -75,8 +78,16 @@ async function SquadChrome({ squadParams }: { squadParams: SquadParams }) {
   const linkedPuuid = getLinkedPlayer(db, squadId, user.id)
   const linkedPlayer = linkedPuuid ? db.select().from(players).where(eq(players.puuid, linkedPuuid)).get() : null
   const trackedPuuids = getSquadTrackedPuuids(db, squadId)
+  const cardUrls = getPlayerCardUrls(db, trackedPuuids)
+  const cardlessPuuids = trackedPuuids.filter((puuid) => !cardUrls.has(puuid))
+  const mainAgentIds = cardlessPuuids.length ? getMainAgentIds(db, "all", "competitive", cardlessPuuids) : new Map<string, string>() // counts Matches, and this runs on every page: skip it once everyone has a card
+  const agentIcons = resolveAgentIcons(db, mainAgentIds.values())
   const trackedPlayers = trackedPuuids.length
-    ? db.select({ riotId: players.riotId }).from(players).where(inArray(players.puuid, trackedPuuids)).orderBy(asc(players.riotId)).all().map((player) => ({ riotId: player.riotId, href: profileHref(squadSlug, player.riotId) }))
+    ? db.select({ puuid: players.puuid, riotId: players.riotId }).from(players).where(inArray(players.puuid, trackedPuuids)).orderBy(asc(players.riotId)).all().map((player) => ({
+        riotId: player.riotId,
+        href: profileHref(squadSlug, player.riotId),
+        pictureUrl: cardUrls.get(player.puuid) ?? agentIcons[mainAgentIds.get(player.puuid) ?? ""]?.iconUrl ?? null,
+      }))
     : []
   sqlite.close()
   const squadAccess = readSquadAccess(user.id)
