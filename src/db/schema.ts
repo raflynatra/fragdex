@@ -185,6 +185,7 @@ export const kills = sqliteTable(
   (table) => [
     index("kills_match_round_time_idx").on(table.matchId, table.roundNo, table.timeMs),
     index("kills_killer_match_idx").on(table.killerPuuid, table.matchId), // Weapons tab and hero counts read one killer's kills
+    index("kills_victim_match_idx").on(table.victimPuuid, table.matchId), // Weapons tab counts one player's deaths
   ],
 )
 

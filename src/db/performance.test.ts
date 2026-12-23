@@ -39,6 +39,7 @@ const WORST_CASE = process.env.PERF_WORST_CASE === "1";
 const ROUNDS_PER_MATCH = 24;
 const KILLS_PER_ROUND = 8;
 const SEASON_COUNT = 6;
+const WEAPON_COUNT = 18; // Valorant's guns
 const NFR_4_BUDGET_MS = 1000;
 const NOW = Date.parse("2026-11-20T12:00:00Z");
 
@@ -66,7 +67,7 @@ function buildSyntheticDatabase() {
     "insert into rounds (match_id, round_no, result, winning_team, first_blood_puuid) values (?, ?, 'Elimination', 'Red', ?)",
   );
   const insertKill = sqlite.prepare(
-    "insert into kills (match_id, round_no, time_ms, killer_puuid, victim_puuid, weapon_name) values (?, ?, ?, ?, ?, 'Vandal')",
+    "insert into kills (match_id, round_no, time_ms, killer_puuid, victim_puuid, weapon_id, weapon_name, weapon_type, distance_cm) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
   );
   const insertMmr = sqlite.prepare(
     "insert into mmr_history (puuid, match_id, rr, rr_change, tier_id, season_id, date) values (?, ?, 50, 10, 20, ?, ?)",
@@ -131,6 +132,9 @@ function buildSyntheticDatabase() {
           participants[(matchIndex + roundNo) % PARTICIPANTS_PER_MATCH],
         );
         for (let killIndex = 0; killIndex < KILLS_PER_ROUND; killIndex++) {
+          const killNumber = matchIndex * 7 + roundNo * 5 + killIndex;
+          const weaponIndex = killNumber % WEAPON_COUNT;
+          const isAbilityKill = killNumber % 25 === 0;
           insertKill.run(
             matchId,
             roundNo,
@@ -140,6 +144,10 @@ function buildSyntheticDatabase() {
               (roundNo + killIndex + 1 + (killIndex % 3)) %
                 PARTICIPANTS_PER_MATCH
             ],
+            isAbilityKill ? null : `weapon-${weaponIndex}`,
+            isAbilityKill ? null : `Weapon ${weaponIndex}`,
+            isAbilityKill ? "Ability" : "Weapon",
+            500 + (killNumber % 40) * 100,
           );
         }
       }
@@ -225,7 +233,10 @@ describe("NFR-4: stats queries, scoped to a Squad, stay under 1 s with ~10 playe
           if (selectedMapId) getProfileMapDetail(db, squadPuuids, puuids[0], queueId, seasonId, selectedMapId);
           if (tab === "overview" || tab === "matches" || selectedMapId)
             getProfileMatches(db, squadPuuids, puuids[0], queueId, seasonId, tab === "matches" ? undefined : 5, selectedMapId);
-          if (tab === "weapons") getProfileWeapons(db, puuids[0], queueId, seasonId);
+          if (tab === "weapons") {
+            const weapons = getProfileWeapons(db, puuids[0], queueId, seasonId);
+            expect(weapons.some((weapon) => weapon.kills > 0 && weapon.deaths > 0)).toBe(true);
+          }
           getProfileTeammates(db, squadPuuids, puuids[0], queueId, seasonId);
           getMainAgentIds(db, seasonId, queueId, squadPuuids);
         });
