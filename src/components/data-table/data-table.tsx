@@ -68,7 +68,7 @@ export function DataTable<Row>({ label, columns, rows, rowKey, rowLabel, isRowMu
             <div role="cell" className="min-w-0 flex-1">{primaryColumn.cell(row)}</div>
             {otherColumns.map((column) => <div key={column.key} role="cell" className={cellClassName(column)}>{column.cell(row)}</div>)}
           </>}
-          panel={rowExpandVisibility !== null ? <><PanelList heading={panelHeading?.(row)} items={hiddenColumns.map((column) => ({ key: column.key, label: column.label, value: column.cell(row), className: detail && column.priority === 3 ? "lg:hidden" : panelItemClass[column.priority] }))} />{detail}</> : null}
+          panel={rowExpandVisibility !== null ? <><PanelList heading={panelHeading?.(row)} items={hiddenColumns.map((column) => ({ key: column.key, label: column.label, value: column.cell(row), isNumeric: column.align === "right", className: detail && column.priority === 3 ? "lg:hidden" : panelItemClass[column.priority] }))} />{detail}</> : null}
         />
         )
       })}

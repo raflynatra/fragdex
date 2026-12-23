@@ -26,7 +26,7 @@ function pairColumns(showHeadToHead: boolean): Column<PairRow>[] {
     { key: "record", label: "W–L", priority: 2, align: "right", width: "w-16", cell: (pair) => (pair.together.matches ? `${pair.together.wins}–${pair.together.losses}` : "—") },
     ...(showHeadToHead ? [{
       key: "h2h", label: "Head-to-Head", priority: 3 as const, align: "right" as const, width: "w-36",
-      cell: (pair: PairRow) => (hasHeadToHead(pair) ? <>{nameOf(pair.aRiotId)} <span className="text-win">{pair.headToHead.wins}</span>–<span className="text-loss">{pair.headToHead.losses}</span></> : <span className="text-muted-foreground" title="No Head-to-Head Matches yet">—</span>),
+      cell: (pair: PairRow) => (hasHeadToHead(pair) ? <><span className="font-sans">{nameOf(pair.aRiotId)}</span> <span className="text-win">{pair.headToHead.wins}</span>–<span className="text-loss">{pair.headToHead.losses}</span></> : <span className="text-muted-foreground" title="No Head-to-Head Matches yet">—</span>),
     }] : []),
   ]
 }

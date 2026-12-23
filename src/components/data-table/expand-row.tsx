@@ -49,8 +49,8 @@ export function ExpandRow({ label, summary, panel, expandVisibility, className, 
   )
 }
 
-/** The labelled list inside an expanded row; each item carries the class that hides it at widths where its column already shows in the row. */
-export function PanelList({ heading, items }: { heading?: ReactNode; items: { key: string; label: string; value: ReactNode; className?: string }[] }) {
+/** The labelled list inside an expanded row. Numbers (`isNumeric`) are mono, text is Inter. Each item carries the class that hides it at widths where its column already shows in the row. */
+export function PanelList({ heading, items }: { heading?: ReactNode; items: { key: string; label: string; value: ReactNode; isNumeric?: boolean; className?: string }[] }) {
   return (
     <>
       {heading && <p className="mb-2 break-all font-display text-base font-semibold">{heading}</p>}
@@ -58,7 +58,7 @@ export function PanelList({ heading, items }: { heading?: ReactNode; items: { ke
         {items.map((item) => (
           <div key={item.key} className={cn("min-w-0", item.className)}>
             <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{item.label}</dt>
-            <dd className="font-mono text-sm">{item.value}</dd>
+            <dd className={cn("text-sm", item.isNumeric && "font-mono")}>{item.value}</dd>
           </div>
         ))}
       </dl>

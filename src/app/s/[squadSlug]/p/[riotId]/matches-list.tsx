@@ -103,10 +103,10 @@ export function MatchRow({ squadSlug, match, query, hideMap = false }: { squadSl
           <span role="cell" className={cn("w-20 shrink-0 whitespace-nowrap text-right font-mono text-sm max-sm:hidden", match.rrChange !== null && signedColour(match.rrChange))} title={match.rrChange === null ? "RR not tracked before tracking began" : undefined}>{rrText}</span>
         </>}
         panel={<PanelList items={[
-          { key: "acs", label: "ACS", value: match.acs === null ? "—" : Math.round(match.acs) },
-          { key: "adr", label: "ADR", value: match.adr === null ? "—" : Math.round(match.adr) },
-          { key: "hs", label: "HS%", value: formatPercentWhole(match.hsPercent) },
-          { key: "rr", label: "RR", value: <span className={match.rrChange === null ? undefined : signedColour(match.rrChange)}>{rrText}</span>, className: "sm:hidden" },
+          { key: "acs", label: "ACS", value: match.acs === null ? "—" : Math.round(match.acs), isNumeric: true },
+          { key: "adr", label: "ADR", value: match.adr === null ? "—" : Math.round(match.adr), isNumeric: true },
+          { key: "hs", label: "HS%", value: formatPercentWhole(match.hsPercent), isNumeric: true },
+          { key: "rr", label: "RR", value: <span className={match.rrChange === null ? undefined : signedColour(match.rrChange)}>{rrText}</span>, isNumeric: true, className: "sm:hidden" },
           ...(match.partyIcons.length > 0 ? [{ key: "party", label: "Teammates", value: <span className="flex -space-x-2">{match.partyIcons.map((teammate) => <AgentIcon key={teammate.puuid} iconUrl={teammate.iconUrl} name={teammate.name} size="sm" />)}</span> }] : []),
         ]} />}
       />
