@@ -64,7 +64,7 @@ docker compose build
 docker compose up -d
 ```
 
-Migrations run again before the containers restart.
+Migrations run again before the containers restart. Take a [backup](#backups) first: nothing undoes a migration.
 
 ### Backups
 
@@ -141,7 +141,7 @@ npm run build
 npm start
 ```
 
-Open <http://localhost:3000>. The worker syncs at start, every 30 minutes and whenever a sync is queued from the app. Stopping either process stops both.
+Open <http://localhost:3000>. The worker syncs at start, every 15 minutes and whenever a sync is queued from the app. Stopping either process stops both.
 
 For development, `npm run dev` starts only the web app, not the worker. Run the worker in a second terminal:
 
@@ -160,6 +160,18 @@ On an existing database from before Squads (one that already has players), follo
 2. Then sign in with the account whose email is `OPERATOR_EMAIL`. That first sign-in claims the Squad as Owner and links you to the old admin player.
 
 Do not create a Squad in the app before the worker has run once. The legacy migration only runs while no Squad exists, so creating one first means the old players are never migrated.
+
+### Upgrading from 1.0.0
+
+Version 2.0.0 needs sign-in and new settings, so it doesn't start on a 1.0.0 setup until you do this:
+
+1. Stop the app and copy the `data/` folder somewhere safe. The upgrade changes the database, and nothing changes it back.
+2. Get the new version, then run `npm install`.
+3. Fill in the new values in `.env.local` (see [Local setup](#local-setup)). Keep `HENRIKDEV_API_KEY` for the first start: the worker encrypts it into your first Squad.
+4. Run `npm run build` and `npm start`, and follow [Local first start](#local-first-start) for an existing database: let the worker run before you sign in with the `OPERATOR_EMAIL` account.
+5. Once the Squad's Settings show the API Key as "Valid", you can delete `HENRIKDEV_API_KEY`. `tracked-players.json` is no longer read.
+
+Old page links (`/p/...`, `/m/...`, `/squad`, `/compare`) no longer work. Pages now live under `/s/<squad>/...`.
 
 ## Try it with demo data
 
