@@ -1,6 +1,7 @@
 import { resolveAgentIcons } from "@/components/squad/holder-icon"
 import { getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
+import { getPlayerCardUrls } from "@/db/player-cards"
 import { getPlayerEditorRows } from "@/db/player-editor"
 import { currentTimeMs } from "@/lib/directory"
 import { validateRegionInput } from "@/lib/tracked-player-input"
@@ -13,9 +14,13 @@ export async function PlayersSection({ squadId, squadSlug, carriedQuery }: { squ
   const rows = getPlayerEditorRows(db, squadId, nowMs)
   const mainAgents = getMainAgentIds(db)
   const agentIcons = resolveAgentIcons(db, mainAgents.values())
+  const cardUrls = getPlayerCardUrls(db, rows.flatMap((row) => row.puuid ?? []))
   sqlite.close()
 
+  // The player card, else the main agent.
   const rowAgents = Object.fromEntries(rows.flatMap((row) => {
+    const cardUrl = row.puuid ? cardUrls.get(row.puuid) : undefined
+    if (cardUrl) return [[row.id, { iconUrl: cardUrl, name: row.riotId }]]
     const agentIcon = row.puuid ? agentIcons[mainAgents.get(row.puuid) ?? ""] : undefined
     return agentIcon ? [[row.id, agentIcon]] : []
   }))

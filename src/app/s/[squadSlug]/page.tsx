@@ -9,6 +9,7 @@ import { getActLabel, getContent, getContentName } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getActSeasonIds } from "@/db/match-filter"
 import { getPlayedModes } from "@/db/modes"
+import { getPlayerCardUrls } from "@/db/player-cards"
 import { carryParams, profileHref, resolveAct, resolveMode } from "@/lib/act-filter"
 import { linkBannerCookieName } from "@/lib/link-banner"
 import { currentTimeMs, homeEmptyKind } from "@/lib/directory"
@@ -81,13 +82,15 @@ async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ 
   if (typeof rawAct === "string") carriedParams.set("act", rawAct)
   const mainAgents = getSquadMainAgentIds(squadId, queueId, seasonId)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
+  const playerCardUrls = getPlayerCardUrls(db, entries.map((entry) => entry.puuid))
   const cardProps = new Map(
     entries.map((entry) => {
       const agentId = mainAgents.get(entry.puuid)
       const tierId = entry.rank ? String(entry.rank.tierId) : null
       const tierRow = tierId ? getContent(db, "tier", tierId) : null
       return [entry.puuid, {
-        mainAgent: agentId ? { portraitUrl: agentPortraitUrl(db, agentId, entry.puuid === linkedPuuid), name: getContentName(db, "agent", agentId) ?? "?" } : null,
+        pictureUrl: playerCardUrls.get(entry.puuid) ?? (agentId ? agentPortraitUrl(db, agentId, entry.puuid === linkedPuuid) : null),
+        mainAgentName: agentId ? (getContentName(db, "agent", agentId) ?? "?") : null,
         rank: tierId ? { name: getContentName(db, "tier", tierId) ?? "Ranked", iconUrl: tierRow?.imageUrl ?? null, colour: (tierRow?.extra as { color?: string | null } | null)?.color ?? null } : null,
       }]
     }),
@@ -106,7 +109,8 @@ async function TrackedPlayerCards({ params, searchParams }: { params: Promise<{ 
     entry,
     isLinkedPlayer: entry.puuid === linkedPuuid,
     href: carryParams(profileHref(squadSlug, entry.riotId), carriedParams),
-    mainAgent: cardProps.get(entry.puuid)!.mainAgent,
+    pictureUrl: cardProps.get(entry.puuid)!.pictureUrl,
+    mainAgentName: cardProps.get(entry.puuid)!.mainAgentName,
     rank: cardProps.get(entry.puuid)!.rank,
     rankLabelPrefix: entry.rank?.isPeak ? `Peak${actLabel ? ` · ${actLabel}` : ""}` : null,
   }))

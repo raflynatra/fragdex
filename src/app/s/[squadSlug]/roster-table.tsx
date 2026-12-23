@@ -14,7 +14,9 @@ export interface RosterRow {
   /** The viewer's Linked Player: first row, marked "You". */
   isLinkedPlayer: boolean
   href: string
-  mainAgent: { portraitUrl: string | null; name: string } | null
+  /** The player card, else the main agent's portrait. */
+  pictureUrl: string | null
+  mainAgentName: string | null
   rank: { name: string; iconUrl: string | null; colour: string | null } | null
   /** e.g. "Peak · V26 · ACT VI" for a past Act. */
   rankLabelPrefix: string | null
@@ -40,17 +42,17 @@ export function RosterTable({ rows, nowMs }: { rows: RosterRow[]; nowMs: number 
       key: "player",
       label: "Player",
       priority: 1,
-      cell: ({ entry, href, isLinkedPlayer, mainAgent }) => (
+      cell: ({ entry, href, isLinkedPlayer, pictureUrl, mainAgentName }) => (
         <span className="flex min-w-0 items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {mainAgent?.portraitUrl ? <img src={mainAgent.portraitUrl} alt="" className="size-9 shrink-0 rounded-full bg-muted object-cover object-top" /> : <span aria-hidden className="size-9 shrink-0 rounded-full bg-muted" />}
+          {pictureUrl ? <img src={pictureUrl} alt="" className="size-9 shrink-0 rounded-full bg-muted object-cover object-top" /> : <span aria-hidden className="size-9 shrink-0 rounded-full bg-muted" />}
           <span className="min-w-0">
             <span className="block min-w-0">
               <Link href={href} title={entry.riotId} className="block truncate rounded-sm font-display text-base font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:flex max-md:min-h-11 max-md:items-center">{entry.riotId}</Link>
             </span>
             <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
               {isLinkedPlayer && <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-primary">You</span>}
-              <span className="whitespace-nowrap">{mainAgent && `${mainAgent.name} · `}{entry.matchCount} Matches</span>
+              <span className="whitespace-nowrap">{mainAgentName && `${mainAgentName} · `}{entry.matchCount} Matches</span>
             </span>
           </span>
         </span>

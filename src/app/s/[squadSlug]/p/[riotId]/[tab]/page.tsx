@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox } from "@/components/layout/state-box"
+import { getPlayerCardUrls } from "@/db/player-cards"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getLinkedPlayer, getSquadTrackedPuuids } from "@/db/squads"
@@ -125,11 +126,12 @@ export default async function ProfileTabPage(props: PageProps<"/s/[squadSlug]/p/
       if (tierName) tierNames[tierId] = tierName
     }
   }
-  const teammateIconUrls: Record<string, string | null> = {}
+  const cardUrls = getPlayerCardUrls(db, teammates.map((teammate) => teammate.puuid))
+  const teammateIconUrls: Record<string, string | null> = {} // the player card, else the main agent
   const teammateRanks: Record<string, { name: string; iconUrl: string | null } | null> = {}
   if (tab === "overview" || tab === "teammates") for (const teammate of teammates) {
     const teammateAgentId = mainAgentIds.get(teammate.puuid)
-    teammateIconUrls[teammate.puuid] = teammateAgentId ? (getContent(db, "agent", teammateAgentId)?.iconUrl ?? null) : null
+    teammateIconUrls[teammate.puuid] = cardUrls.get(teammate.puuid) ?? (teammateAgentId ? (getContent(db, "agent", teammateAgentId)?.iconUrl ?? null) : null)
     const teammateTierId = directory.find((candidate) => candidate.puuid === teammate.puuid)?.rank?.tierId
     const teammateTier = teammateTierId ? getContent(db, "tier", String(teammateTierId)) : null
     teammateRanks[teammate.puuid] = teammateTier ? { name: teammateTier.name ?? "Rank", iconUrl: teammateTier.imageUrl } : null

@@ -1,5 +1,6 @@
 import { requireSquadAccess } from "@/lib/squad-access"
 import { EmptyBox } from "@/components/layout/state-box"
+import { getPlayerCardUrls } from "@/db/player-cards"
 import { getActLabel, getContent, getContentName, getMainAgentIds } from "@/content/cache"
 import { openDatabase } from "@/db/connection"
 import { getSquadTrackedPuuids } from "@/db/squads"
@@ -49,6 +50,7 @@ export default async function ComparePage(props: PageProps<"/s/[squadSlug]/compa
   const seasonId = resolveAct(rawAct, actSeasonIds)
   const directory = getDirectory(db, trackedPuuids, currentTimeMs(), queueId, seasonId, actSeasonIds[0] ?? null)
   const mainAgentIds = getMainAgentIds(db, seasonId, queueId, trackedPuuids)
+  const cardUrls = getPlayerCardUrls(db, puuids)
   const actLabel = seasonId !== "all" && seasonId !== null ? getActLabel(db, seasonId) : null
 
   const agentsMapsByPuuid = new Map((puuids.length < MIN_COMPARE_PLAYERS ? [] : getCompareAgentsMaps(db, puuids, queueId, seasonId)).map((entry) => [entry.puuid, entry]))
@@ -76,7 +78,7 @@ export default async function ComparePage(props: PageProps<"/s/[squadSlug]/compa
     return {
       riotId: entry.riotId,
       profileHref: `${profileHref(squadSlug, entry.riotId)}${carriedParams.size ? `?${carriedParams}` : ""}`,
-      agent: agentRow ? { name: agentRow.name ?? "?", iconUrl: agentRow.iconUrl } : null,
+      picture: cardUrls.has(puuid) ? { name: entry.riotId, url: cardUrls.get(puuid)! } : agentRow ? { name: agentRow.name ?? "?", url: agentRow.iconUrl } : null,
       rank: entry.rank ? { name: getContentName(db, "tier", String(entry.rank.tierId)) ?? "Ranked", iconUrl: tierRow?.imageUrl ?? null } : null,
       values,
       topAgents: agentsMapsByPuuid.get(puuid)?.topAgents ?? [],

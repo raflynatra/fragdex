@@ -4,6 +4,7 @@ import { LoadingBox } from "@/components/layout/state-box"
 import { SectionHeading } from "@/components/atoms/section-heading"
 import { AWARD_ROWS } from "@/components/squad/award-rows"
 import { resolveAgentIcons } from "@/components/squad/holder-icon"
+import { getPlayerCardUrls } from "@/db/player-cards"
 import { getActLabel, getContent } from "@/content/cache"
 import { getAwards, type AwardKey } from "@/db/awards"
 import { openDatabase } from "@/db/connection"
@@ -93,7 +94,7 @@ async function Cabinet({ params, searchParams }: { params: Promise<{ squadSlug: 
           </p>
         </div>
         <SectionHeading as="h2">Trophy cabinet</SectionHeading>
-        <TrophyCabinet squadSlug={squadSlug} holders={holders} unranked={awards.unranked} query={query} agentIcons={agentIcons} />
+        <TrophyCabinet squadSlug={squadSlug} holders={holders} unranked={awards.unranked} query={query} agentIcons={agentIcons} cardUrls={getPlayerCardUrls(db, trackedPuuids)} />
       </>
     )
   } finally {

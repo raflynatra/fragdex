@@ -10,7 +10,11 @@ const weapon = z.object({ id: z.string().nullable(), name: z.string().nullable()
 
 export const accountSchema = z.object({
   status: z.number(),
-  data: z.object({ puuid: z.string(), region: z.string(), name: z.string(), tag: z.string() }),
+  data: z.object({
+    puuid: z.string(), region: z.string(), name: z.string(), tag: z.string(),
+    // Decoration only, so a missing or odd card never fails the lookup. guid, not uuid: card ids don't carry an RFC version digit.
+    card: z.object({ id: z.guid() }).optional().catch(undefined),
+  }),
 })
 
 const roundPlayerStats = z.object({

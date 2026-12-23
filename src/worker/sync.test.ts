@@ -8,7 +8,7 @@ import { migrateDatabase, openDatabase } from "@/db/connection"
 import { getTrackedPlayerCards } from "@/db/stats"
 import { matches, mmrHistory, players, rawMatches, squadPlayers, squads, syncJobs } from "@/db/schema"
 import type { HenrikClient } from "@/lib/henrikdev/client"
-import { matchesSchema } from "@/lib/henrikdev/schemas"
+import { accountSchema, matchesSchema } from "@/lib/henrikdev/schemas"
 import { buildMatch } from "./normalize/test-match"
 import { enqueueBackfillIfNeeded, enqueueSyncIfIdle, processNextJob, registerConfigPlayers, startWorkerLoop } from "./sync"
 
@@ -128,6 +128,62 @@ describe("Sync jobs", () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe("Player cards (#247)", () => {
+  const firstCard = "514ea59a-448c-ba70-9ebb-5faff372b6e2"
+  const secondCard = "1711d20d-4b1c-c64a-14be-d4ae58a457c6"
+  const DAY_MS = 24 * 60 * 60_000
+  const cardOf = (db: ReturnType<typeof setup>["db"]) => db.select({ cardId: players.cardId, cardCheckedAt: players.cardCheckedAt }).from(players).get()
+  async function setupCards() {
+    const getAccount = vi.fn().mockResolvedValue({ ...account("puuid-1"), card: { id: firstCard } })
+    const { db, henrik } = setup({ getAccount, getMatches: vi.fn().mockResolvedValue([]), getMmrHistory: vi.fn().mockResolvedValue({ history: [] }) })
+    await registerConfigPlayers(db, henrik, config, () => 0)
+    db.delete(syncJobs).run()
+    const syncAt = async (time: number) => {
+      enqueueSyncIfIdle(db, () => time)
+      await processNextJob(db, henrik, () => time)
+      return db.select().from(syncJobs).all().at(-1)!.status
+    }
+    return { db, getAccount, syncAt }
+  }
+
+  it("is stored when the player is added, with no extra request, and refreshed at most once a day", async () => {
+    const { db, getAccount, syncAt } = await setupCards()
+    expect(cardOf(db)).toEqual({ cardId: firstCard, cardCheckedAt: 0 })
+    getAccount.mockResolvedValue({ ...account("puuid-1"), card: { id: secondCard } })
+    await syncAt(DAY_MS - 1)
+    expect(getAccount).toHaveBeenCalledTimes(1)
+    await syncAt(DAY_MS)
+    await syncAt(DAY_MS + 1)
+    expect(getAccount).toHaveBeenCalledTimes(2)
+    expect(cardOf(db)).toEqual({ cardId: secondCard, cardCheckedAt: DAY_MS })
+  })
+
+  it("fills in a player stored before cards existed on their first Sync", async () => {
+    const { db, syncAt } = await setupCards()
+    db.update(players).set({ cardId: null, cardCheckedAt: null }).run()
+    await syncAt(5)
+    expect(cardOf(db)).toEqual({ cardId: firstCard, cardCheckedAt: 5 })
+  })
+
+  it.each([
+    ["the lookup fails", () => Promise.reject(new Error("api down"))],
+    ["the account has no card", () => Promise.resolve(account("puuid-1"))],
+    ["the Riot ID now belongs to someone else", () => Promise.resolve({ ...account("puuid-2"), card: { id: secondCard } })],
+  ])("keeps the stored card and finishes the Sync when %s", async (_case, answer) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const { db, getAccount, syncAt } = await setupCards()
+    getAccount.mockImplementation(answer)
+    expect(await syncAt(DAY_MS)).toBe("done")
+    expect(cardOf(db)).toEqual({ cardId: firstCard, cardCheckedAt: DAY_MS })
+  })
+
+  it("accepts the recorded card id, and an odd card never fails the account lookup", () => {
+    const recorded = JSON.parse(readFileSync(path.resolve(__dirname, "../../tests/fixtures/henrikdev/account-v1.json"), "utf8"))
+    expect(accountSchema.parse(recorded).data.card).toEqual({ id: firstCard })
+    for (const card of [undefined, null, "x", { id: "../../evil" }]) expect(accountSchema.parse({ ...recorded, data: { ...recorded.data, card } }).data.card).toBeUndefined()
   })
 })
 

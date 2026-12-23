@@ -15,12 +15,14 @@ export function resolveAgentIcons(db: ReturnType<typeof openDatabase>["db"], age
   return agentIcons
 }
 
-/** A holder's main-agent avatar; falls back to the Riot ID initials when there is no main agent. */
-export function HolderIcon({ player, agentIcons, size = "sm" }: {
+/** A holder's player card (decorative: the Riot ID is beside it), else their main-agent avatar, else a generic glyph. */
+export function HolderIcon({ player, cardUrl, agentIcons, size = "sm" }: {
   player: { riotId: string; agentId: string | null }
+  cardUrl?: string
   agentIcons: AgentIcons
   size?: "default" | "sm" | "lg"
 }) {
+  if (cardUrl) return <span aria-hidden className="inline-flex shrink-0"><AgentIcon iconUrl={cardUrl} name={player.riotId} size={size} showTitle={false} /></span>
   const agentIcon = player.agentId ? agentIcons[player.agentId] : undefined
   return <AgentIcon iconUrl={agentIcon?.iconUrl ?? null} name={agentIcon?.name ?? player.riotId} size={size} />
 }

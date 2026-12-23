@@ -11,7 +11,8 @@ import { cn } from "cn"
 export interface ComparePlayer {
   riotId: string
   profileHref: string
-  agent: { name: string; iconUrl: string | null } | null
+  /** The player card, else the main agent's icon. */
+  picture: { name: string; url: string | null } | null
   rank: { name: string; iconUrl: string | null } | null
   values: DuelValues
   topAgents: CompareAgentsMaps["topAgents"]
@@ -60,7 +61,7 @@ export function StatTable({ players, rankLabelPrefix }: { players: ComparePlayer
             {players.map((player) => (
               <th key={player.riotId} scope="col" data-muted={isGreyed(player) || undefined} className={cn(cellClassName, "py-3 text-left align-top font-normal", isGreyed(player) && "text-muted-foreground")}>
                 <Link href={player.profileHref} title={player.riotId} aria-label={player.riotId} className="flex min-w-0 items-center gap-1.5 rounded text-sm font-semibold text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
-                  {player.agent && <AgentIcon iconUrl={player.agent.iconUrl} name={player.agent.name} size="sm" className="max-sm:hidden" showTitle={false} />}
+                  {player.picture && <AgentIcon iconUrl={player.picture.url} name={player.picture.name} size="sm" className="max-sm:hidden" showTitle={false} />}
                   <span className={cn("min-w-0 truncate", isGreyed(player) && "text-muted-foreground")}>{player.riotId.split("#")[0]}</span>
                 </Link>
                 <p className="mt-1 flex min-w-0 items-center gap-1 text-xs font-normal text-muted-foreground">

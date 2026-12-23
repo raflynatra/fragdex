@@ -24,6 +24,8 @@ export const players = sqliteTable("players", {
   removedAt: integer("removed_at"),
   backfillCursor: integer("backfill_cursor"),
   backfillDoneAt: integer("backfill_done_at"),
+  cardId: text("card_id"), // in-game player card (valorant-api playercards id); null = none known, show the main agent
+  cardCheckedAt: integer("card_checked_at"), // last card lookup, successful or not
 })
 
 export const playerAliases = sqliteTable("player_aliases", {
