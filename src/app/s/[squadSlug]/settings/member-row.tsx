@@ -106,7 +106,7 @@ export function MemberRow({ squadSlug, member, joinedLabel, isYou, linkedPuuid, 
       {member.role !== "owner" && (
         confirming ? (
           <div className="flex w-full flex-wrap items-center gap-2 lg:justify-end">
-            <span className="min-w-0 text-sm wrap-anywhere">{confirming === "remove" ? `Remove ${member.name}?` : `Make ${member.name} the Owner? You become a Member.`}</span>
+            <span className="min-w-0 text-sm wrap-anywhere">{confirming === "remove" ? `Remove ${member.name}? The group link changes too, so they can't rejoin with it.` : `Make ${member.name} the Owner? You become a Member.`}</span>
             <div className="flex shrink-0 items-center gap-2">
               <Button type="button" variant={confirming === "remove" ? "outline" : "default"} size="sm" className={cn("max-md:h-11", confirming === "remove" && destructiveConfirmClassName)} disabled={isPending} onClick={() => run(confirming === "remove" ? removeSquadMember : transferSquadOwnership)}>Confirm</Button>
               <Button type="button" variant="ghost" size="sm" className="max-md:h-11" autoFocus disabled={isPending} onClick={cancelConfirm}>Cancel</Button>

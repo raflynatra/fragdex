@@ -91,7 +91,7 @@ Source: F03, UF-4, `src/worker/purge.ts`. Use a player who shares at least one M
 - [ ] As the Owner, link the Member to a player under Settings → Members. Expected: the Member sees "You" on that player's row on Home.
 - [ ] Create a personal link for a player nobody is linked to. Expected: it works once, and opening it again after it was used says "This invite is no longer valid".
 - [ ] Regenerate the group link. Expected: the old one says "This invite is no longer valid".
-- [ ] Remove the Member. Expected: the Squad's pages show not found for them.
+- [ ] Remove the Member. Expected: the Squad's pages show not found for them, the group link changes, and the link they joined with says "This invite is no longer valid".
 
 ## 8. Pages render real data
 
