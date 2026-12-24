@@ -1,6 +1,6 @@
 # Fragdex v1.1 (spec and ticket draft)
 
-Status: approved (owner, 2026-12-08). Baseline: v1.0.0 (`54be543`). Still local-only (ADR-2: LAN, no accounts, no hosting).
+Status: approved (owner, 2026-12-08). Baseline: v0.1.0 (`54be543`, first published as v1.0.0). Still local-only (ADR-2: LAN, no accounts, no hosting).
 
 ## Decisions (owner, 2026-12-08)
 
