@@ -89,7 +89,7 @@ export function createWorkerHarness(henrikBaseUrl: string) {
   let output = ""
 
   return {
-    start() {
+    start(environmentOverrides: Record<string, string> = {}) {
       // The tsx CLI is run through node directly (no shell), so killing the child ends the whole worker.
       child = spawn(process.execPath, ["node_modules/tsx/dist/cli.mjs", "--tsconfig", "tsconfig.json", "worker.ts"], {
         env: {
@@ -98,6 +98,7 @@ export function createWorkerHarness(henrikBaseUrl: string) {
           FRAGDEX_CONFIG_STATUS_PATH: CONFIG_STATUS_PATH,
           HENRIKDEV_BASE_URL: henrikBaseUrl,
           KEY_ENCRYPTION_SECRET: E2E_KEY_ENCRYPTION_SECRET,
+          ...environmentOverrides,
         },
         stdio: ["ignore", "pipe", "pipe"],
       })

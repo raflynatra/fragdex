@@ -1,4 +1,5 @@
 import { readFileSync, rmSync } from "node:fs"
+import { readConfigStatus, writeConfigStatus } from "@/config/config-status"
 import { type Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { eq, inArray, count } from "drizzle-orm"
@@ -60,6 +61,22 @@ async function reloadUntil(page: Page, check: () => Promise<void>) {
     await check()
   }).toPass({ timeout: 30_000, intervals: [500] })
 }
+
+test("a failed worker start shows the setup banner; a good start clears it and keeps the unresolved Riot IDs", async ({ page }) => {
+  const setupBanner = page.getByText("Setup problem: Missing required environment variable: KEY_ENCRYPTION_SECRET")
+  worker().start({ KEY_ENCRYPTION_SECRET: "" })
+  await waitFor("startup error recorded", () => readConfigStatus(CONFIG_STATUS_PATH).error).toContain("KEY_ENCRYPTION_SECRET")
+  await worker().stop()
+  await page.goto("/s/squad")
+  await expect(setupBanner).toBeVisible()
+
+  writeConfigStatus({ error: readConfigStatus(CONFIG_STATUS_PATH).error, unresolvedRiotIds: [UNKNOWN_RIOT_ID], checkedAt: 1 }, CONFIG_STATUS_PATH)
+  startWorker()
+  await waitFor("startup error cleared", () => readConfigStatus(CONFIG_STATUS_PATH)).toEqual({ error: null, unresolvedRiotIds: [UNKNOWN_RIOT_ID] })
+  await page.reload()
+  await expect(page.getByText("1 Tracked Player", { exact: false }).first()).toBeVisible()
+  await expect(setupBanner).toHaveCount(0)
+})
 
 test.describe("UF-1 admin adds a friend", () => {
   test("new Riot ID: Player created, Backfill runs, card appears on Home", async ({ page }) => {
