@@ -161,9 +161,11 @@ On an existing database from before Squads (one that already has players), follo
 
 Do not create a Squad in the app before the worker has run once. The legacy migration only runs while no Squad exists, so creating one first means the old players are never migrated.
 
-### Upgrading from 1.0.0
+### Upgrading from 0.1.0
 
-Version 2.0.0 needs sign-in and new settings, so it doesn't start on a 1.0.0 setup until you do this:
+Version 0.1.0 was first published as 1.0.0 in December 2026, so an older copy may still call itself 1.0.0. If yours has no sign-in, it's 0.1.0.
+
+Version 1.0.0 needs sign-in and new settings, so it doesn't start on a 0.1.0 setup until you do this:
 
 1. Stop the app and copy the `data/` folder somewhere safe. The upgrade changes the database, and nothing changes it back.
 2. Get the new version, then run `npm install`. If it stops at `better-sqlite3` asking for Python, run `npm install --ignore-scripts` instead: the package already includes built files.
