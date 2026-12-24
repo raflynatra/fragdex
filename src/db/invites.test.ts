@@ -58,8 +58,10 @@ describe("joinByInvite", () => {
   it("lets a removed Member rejoin only with the current link", () => {
     const db = seed()
     const old = getOrCreateInviteToken(db, 1)
-    expect(removeMember(db, 1, "member")).toBe(true)
-    const current = regenerateInviteToken(db, 1)
+    const otherSquadToken = getOrCreateInviteToken(db, 2)
+    expect(removeMember(db, 1, "member")).toBe(true) // replaces the link by itself
+    const current = getOrCreateInviteToken(db, 1)
+    expect(getOrCreateInviteToken(db, 2)).toBe(otherSquadToken)
     expect(joinByInvite(db, "member", old)).toEqual({ status: "invalid" })
     expect(roles(db)).toEqual(["owner:owner"])
     expect(joinByInvite(db, "member", current).status).toBe("joined")
@@ -72,10 +74,12 @@ describe("Members", () => {
     joinByInvite(db, "joiner", getOrCreateInviteToken(db, 1), NOW + 9)
     expect(listMembers(db, 1).map((member) => [member.userId, member.role, member.joinedAt])).toEqual([["owner", "owner", NOW], ["member", "member", NOW + 1], ["joiner", "member", NOW + 9]])
   })
-  it("never removes the Owner", () => {
+  it("never removes the Owner, and keeps the link when nobody was removed", () => {
     const db = seed()
+    const token = getOrCreateInviteToken(db, 1)
     expect(removeMember(db, 1, "owner")).toBe(false)
     expect(removeMember(db, 1, "joiner")).toBe(false)
+    expect(getOrCreateInviteToken(db, 1)).toBe(token)
   })
 })
 
