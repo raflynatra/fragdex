@@ -1,4 +1,6 @@
 # Caddy gets and renews the TLS certificate for SITE_ADDRESS by itself (the domain must point at this host, ports 80 and 443 open).
 {$SITE_ADDRESS} {
+	# browsers then use HTTPS only, for a year
+	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy app:3000
 }
