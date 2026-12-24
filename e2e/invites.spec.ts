@@ -44,6 +44,22 @@ test("a second User joins by link, is no Owner, and a regenerated link kills the
   await expect(page.getByRole("heading", { name: "This invite is no longer valid" })).toBeVisible()
   await page.goto("/s/squad")
   await expect(page.getByText(notFoundText)).toBeVisible()
+
+  // Removing a Member replaces the group link too, so they can't rejoin with the one they have.
+  await signInAs(SIGNED_IN_TOKEN)
+  await page.goto("/s/squad/settings?tab=members")
+  const linkBeforeRemoval = await inviteInput.inputValue()
+  const joinerRow = page.getByRole("listitem").filter({ hasText: "Joiner" })
+  await joinerRow.getByRole("button", { name: "Remove" }).click()
+  await expect(joinerRow.getByText("The group link changes too")).toBeVisible()
+  await joinerRow.getByRole("button", { name: "Confirm" }).click()
+  await expect(joinerRow).toHaveCount(0)
+  await expect(inviteInput).not.toHaveValue(linkBeforeRemoval)
+  await signInAs("e2e-joiner")
+  await page.goto(new URL(linkBeforeRemoval).pathname)
+  await expect(page.getByRole("heading", { name: "This invite is no longer valid" })).toBeVisible()
+  await page.goto("/s/squad")
+  await expect(page.getByText(notFoundText)).toBeVisible()
 })
 
 test.describe("signed out", () => {

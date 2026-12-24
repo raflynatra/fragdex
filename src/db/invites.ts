@@ -45,9 +45,13 @@ export function listMembers(db: Db, squadId: number): MemberRow[] {
     .orderBy(sql`${squadMembers.role} = 'owner' desc`, asc(squadMembers.joinedAt), asc(users.name)).all()
 }
 
-/** Removes a Member (never the Owner). Returns whether a row went. */
+/** Removes a Member (never the Owner) and replaces the group link, which they may still have. Returns whether a row went. */
 export function removeMember(db: Db, squadId: number, userId: string): boolean {
-  return db.delete(squadMembers).where(and(eq(squadMembers.squadId, squadId), eq(squadMembers.userId, userId), eq(squadMembers.role, "member"))).run().changes > 0
+  return db.transaction((transaction) => {
+    const removed = transaction.delete(squadMembers).where(and(eq(squadMembers.squadId, squadId), eq(squadMembers.userId, userId), eq(squadMembers.role, "member"))).run().changes > 0
+    if (removed) regenerateInviteToken(transaction as unknown as Db, squadId)
+    return removed
+  }, { behavior: "immediate" })
 }
 
 /** Makes an existing Member the Owner and the current Owner a Member, in one transaction. Returns false (changing nothing) when the target is not a Member. */
